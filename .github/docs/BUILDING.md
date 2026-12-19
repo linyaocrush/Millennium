@@ -78,12 +78,19 @@ $ ./scripts/linux/destroy_devenv.sh
 打开 **Developer PowerShell for VS**，然后：
 
 ```bash
-cmake --preset windows-debug -DMILLENNIUM_BUILD_TO_STEAM_PATH # 构建到 Steam 目录中  
-# 我们还提供 `windows-release`，运行
-# cmake --list-presets 可列出所有预设
+# 默认输出到 build-debug/，并构建到 Steam 目录中
+cmake --preset windows-debug
+cmake --build build-debug
+
+# Release 构建输出到 build-release/，默认不写入 Steam 目录
+# cmake --preset windows-release
+# cmake --build build-release
 
 # 您还可以提供 -j<SOME_VALUE> 以进行多线程构建。
-cmake --build build
+# 运行 cmake --list-presets 可列出所有预设。
+# 如需启用编译缓存，可追加 -DMILLENNIUM_COMPILER_LAUNCHER=sccache 或 ccache。
 ```
 
-在 Windows 上，CMake 会自动从注册表检测您的 Steam 安装，并将二进制文件直接输出到 Steam 目录中。无需额外设置 — 只需在构建后重启 Steam 即可。
+在 Windows 上，CMake 会自动从注册表检测您的 Steam 安装。使用 `windows-debug` 时默认开启 `MILLENNIUM_BUILD_TO_STEAM_PATH`，会将二进制文件直接输出到 Steam 目录中；可将 `-DMILLENNIUM_BUILD_TO_STEAM_PATH=OFF` 传给 `cmake --preset` 命令以避免写入 Steam。无需额外设置 — 只需在构建后重启 Steam 即可。
+
+如已安装 `sccache` 或 `ccache`，可在配置时传入 `-DMILLENNIUM_COMPILER_LAUNCHER=sccache`（或 `ccache`）以加速增量编译；该功能默认关闭。

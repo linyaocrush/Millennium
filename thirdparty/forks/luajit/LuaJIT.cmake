@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.10)
 
 project(luajit C)
 set(can_use_assembler TRUE)
+# CMake >= 4.1 warns when enabling ASM with MSVC because cl.exe is not an
+# assembler. LuaJIT adds no ASM sources on Windows (lj_vm.obj is prebuilt).
+if(POLICY CMP0194)
+  cmake_policy(SET CMP0194 OLD)
+endif()
 enable_language(ASM)
 
 if(NOT LUAJIT_DIR)
@@ -480,7 +485,7 @@ if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET AND NOT(CMAKE_CROSSCOMPILING))
     COMPILE_FLAGS -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
 endif()
 
-make_directory(${CMAKE_CURRENT_BINARY_DIR}/jit)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/jit)
 set(LJ_LIBDEF_PATH ${CMAKE_CURRENT_BINARY_DIR}/lj_libdef.h)
 set(LJ_RECDEF_PATH ${CMAKE_CURRENT_BINARY_DIR}/lj_recdef.h)
 set(LJ_FFDEF_PATH ${CMAKE_CURRENT_BINARY_DIR}/lj_ffdef.h)

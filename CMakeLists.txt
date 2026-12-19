@@ -13,6 +13,18 @@ endif()
 option(MILLENNIUM_NIX_64BIT           "Build only the 64-bit Nix targets (hhx64 + bootstrap64 + pvs64)" OFF)
 option(MILLENNIUM_LINUX_X64           "Build the 64-bit Linux client tree (SteamRT3): main lib, lua host, x64 proxy" ${_linux_x64_default})
 
+if(MSVC)
+    # Treat all sources as UTF-8 regardless of the system code page (avoids C4819).
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>")
+endif()
+
+# Optional compiler cache wrapper, e.g. -DMILLENNIUM_COMPILER_LAUNCHER=sccache
+set(MILLENNIUM_COMPILER_LAUNCHER "" CACHE STRING "Optional CMake compiler launcher, e.g. sccache or ccache")
+if(MILLENNIUM_COMPILER_LAUNCHER)
+    set(CMAKE_C_COMPILER_LAUNCHER   "${MILLENNIUM_COMPILER_LAUNCHER}")
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${MILLENNIUM_COMPILER_LAUNCHER}")
+endif()
+
 if(MILLENNIUM_NIX_64BIT)
     set(MILLENNIUM_LINUX_X64 OFF)
     message(STATUS "[MLNM] MILLENNIUM_NIX_64BIT=ON builds only the 64-bit helpers; MILLENNIUM_LINUX_X64 is disabled")

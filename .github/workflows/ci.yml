@@ -97,19 +97,19 @@ jobs:
           popd
 
           cmake --preset=windows-release -DGITHUB_ACTION_BUILD=ON -DMILLENNIUM_RUN_TESTS_ON_BUILD=OFF
-          cmake --build build
+          cmake --build build-release
 
           New-Item -ItemType Directory -Force -Path D:/a/millennium-build/millennium/lib
           New-Item -ItemType Directory -Force -Path D:/a/millennium-build/millennium/bin
-          Copy-Item ./build/millennium.bootstrap64.dll    D:/a/millennium-build/wsock32.dll
-          Copy-Item ./build/millennium.dll               D:/a/millennium-build/millennium/lib/millennium.dll
-          Copy-Item ./build/millennium.hhx64.dll         D:/a/millennium-build/millennium/lib/millennium.hhx64.dll
-          Copy-Item ./build/millennium.luavm64.exe        D:/a/millennium-build/millennium/bin/millennium.luavm64.exe
-          Copy-Item ./build/millennium.crashhandler64.exe D:/a/millennium-build/millennium/bin/millennium.crashhandler64.exe
+          Copy-Item ./build-release/millennium.bootstrap64.dll    D:/a/millennium-build/wsock32.dll
+          Copy-Item ./build-release/millennium.dll               D:/a/millennium-build/millennium/lib/millennium.dll
+          Copy-Item ./build-release/millennium.hhx64.dll         D:/a/millennium-build/millennium/lib/millennium.hhx64.dll
+          Copy-Item ./build-release/millennium.luavm64.exe        D:/a/millennium-build/millennium/bin/millennium.luavm64.exe
+          Copy-Item ./build-release/millennium.crashhandler64.exe D:/a/millennium-build/millennium/bin/millennium.crashhandler64.exe
 
           # Collect PDB files for debug symbols
           New-Item -ItemType Directory -Force -Path D:/a/pdb
-          Get-ChildItem -Path ./build -Recurse -Filter *.pdb | Copy-Item -Destination D:/a/pdb/
+          Get-ChildItem -Path ./build-release -Recurse -Filter *.pdb | Copy-Item -Destination D:/a/pdb/
 
       - name: Upload Unsigned Build Artifact
         id: upload-unsigned-artifact

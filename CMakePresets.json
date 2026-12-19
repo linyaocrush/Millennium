@@ -37,6 +37,7 @@
     {
       "inherits": "windows",
       "name": "windows-release",
+      "binaryDir": "${sourceDir}/build-release",
       "displayName": "windows-release",
       "description": "windows release build.",
       "cacheVariables": {
@@ -48,6 +49,7 @@
     {
       "inherits": "windows",
       "name": "windows-debug",
+      "binaryDir": "${sourceDir}/build-debug",
       "displayName": "windows-debug",
       "description": "windows debug build.",
       "cacheVariables": {
@@ -74,6 +76,7 @@
     {
       "inherits": "windows-clang",
       "name": "windows-clang-release",
+      "binaryDir": "${sourceDir}/build-release",
       "displayName": "windows-clang-release",
       "description": "windows release build (clang-cl).",
       "cacheVariables": {
@@ -85,6 +88,7 @@
     {
       "inherits": "windows-clang",
       "name": "windows-clang-debug",
+      "binaryDir": "${sourceDir}/build-debug",
       "displayName": "windows-clang-debug",
       "description": "windows debug build (clang-cl).",
       "cacheVariables": {

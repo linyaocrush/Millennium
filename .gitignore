@@ -1,5 +1,7 @@
 # Build files
 **/build
+**/build-debug
+**/build-release
 **/build64
 **/build64-*
 **/build32
