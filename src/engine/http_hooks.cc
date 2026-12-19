@@ -41,6 +41,9 @@
 #include "millennium/target_url.h"
 
 #include <nlohmann/json_fwd.hpp>
+#include <chrono>
+#include <filesystem>
+#include <mutex>
 #include <thread>
 
 std::atomic<unsigned long long> g_hookedModuleId{ 0 };
@@ -59,20 +62,26 @@ json make_headers(const std::vector<std::pair<std::string, std::string>>& header
 
 void network_hook_ctl::register_virtual_resource(const std::string& url, std::function<std::string()> producer)
 {
-    std::unique_lock lock(m_virtual_res_mtx);
-    m_virtual_resources[url] = std::move(producer);
+    {
+        std::unique_lock lock(m_virtual_res_mtx);
+        m_virtual_resources[url] = std::move(producer);
+    }
+    clear_vfs_cache();
 }
 
 void network_hook_ctl::unregister_virtual_resource(const std::string& url)
 {
-    std::unique_lock lock(m_virtual_res_mtx);
-    m_virtual_resources.erase(url);
+    {
+        std::unique_lock lock(m_virtual_res_mtx);
+        m_virtual_resources.erase(url);
+    }
+    clear_vfs_cache();
 }
 
-std::vector<network_hook_ctl::hook_item> network_hook_ctl::get_hook_list() const
+std::shared_ptr<const std::vector<network_hook_ctl::hook_item>> network_hook_ctl::get_hook_list() const
 {
     std::shared_lock<std::shared_mutex> lock(m_hook_list_mtx);
-    return m_hook_list_ptr ? *m_hook_list_ptr : std::vector<hook_item>();
+    return m_hook_list_ptr;
 }
 
 unsigned long long network_hook_ctl::add_hook(const hook_t& hook)
@@ -80,11 +89,14 @@ unsigned long long network_hook_ctl::add_hook(const hook_t& hook)
     std::unique_lock<std::shared_mutex> lock(m_hook_list_mtx);
     hook_item item{ hook, g_hookedModuleId.fetch_add(1) };
 
-    if (m_hook_list_ptr) {
-        m_hook_list_ptr->push_back(item);
-    }
+    auto next = std::make_shared<std::vector<hook_item>>();
+    if (m_hook_list_ptr) next->reserve(m_hook_list_ptr->size() + 1);
+    if (m_hook_list_ptr) next->assign(m_hook_list_ptr->begin(), m_hook_list_ptr->end());
+    next->push_back(std::move(item));
+    const unsigned long long id = next->back().id;
+    m_hook_list_ptr = std::move(next);
 
-    return item.id;
+    return id;
 }
 
 bool network_hook_ctl::remove_hook(unsigned long long moduleId)
@@ -92,22 +104,73 @@ bool network_hook_ctl::remove_hook(unsigned long long moduleId)
     std::unique_lock<std::shared_mutex> lock(m_hook_list_mtx);
     if (!m_hook_list_ptr) return false;
 
-    size_t originalSize = m_hook_list_ptr->size();
-    auto newEnd = std::remove_if(m_hook_list_ptr->begin(), m_hook_list_ptr->end(), [moduleId](const hook_item& hook)
-    {
-        return hook.id == moduleId;
-    });
-    m_hook_list_ptr->erase(newEnd, m_hook_list_ptr->end());
-    return m_hook_list_ptr->size() < originalSize;
+    auto next = std::make_shared<std::vector<hook_item>>();
+    next->reserve(m_hook_list_ptr->size());
+    for (const auto& hook : *m_hook_list_ptr) {
+        if (hook.id != moduleId) next->push_back(hook);
+    }
+    if (next->size() == m_hook_list_ptr->size()) return false;
+
+    m_hook_list_ptr = std::move(next);
+    return true;
 }
 
 bool network_hook_ctl::is_vfs_request(const nlohmann::basic_json<>& message)
 {
-    return std::any_of(std::begin(m_ftpUrls), std::end(m_ftpUrls), [&](const auto& url)
-    {
-        /** check if requested url is a virtual fetch */
-        return message["request"]["url"].get<std::string>().find(url) != std::string::npos;
-    });
+    const auto& url_value = message["request"]["url"];
+    if (!url_value.is_string()) return false;
+    const std::string& request_url = url_value.get_ref<const std::string&>();
+
+    for (const auto* url : m_ftpUrls) {
+        if (request_url.find(url) != std::string::npos) return true;
+    }
+    return false;
+}
+
+bool network_hook_ctl::lookup_vfs_cache(const std::string& key, bool has_stamp, uint64_t file_size, int64_t file_mtime, std::string& out_base64,
+                                        mime::file_type& out_type) const
+{
+    std::lock_guard<std::mutex> lock(m_vfs_cache_mutex);
+    auto it = m_vfs_cache.find(key);
+    if (it == m_vfs_cache.end()) return false;
+
+    const auto& entry = it->second;
+    if (entry.has_file_stamp != has_stamp) return false;
+    if (has_stamp && (entry.file_size != file_size || entry.file_mtime != file_mtime)) return false;
+
+    out_base64 = entry.base64;
+    out_type = entry.file_type;
+    return true;
+}
+
+void network_hook_ctl::store_vfs_cache(const std::string& key, vfs_cache_entry entry)
+{
+    constexpr std::size_t kMaxCacheEntries = 256;
+    constexpr std::size_t kMaxCacheBytes = 16u * 1024u * 1024u;
+
+    std::lock_guard<std::mutex> lock(m_vfs_cache_mutex);
+    auto existing = m_vfs_cache.find(key);
+    if (existing != m_vfs_cache.end()) {
+        m_vfs_cache_bytes -= existing->second.base64.size();
+        m_vfs_cache.erase(existing);
+    }
+
+    if (entry.base64.size() > kMaxCacheBytes) return;
+
+    while (!m_vfs_cache.empty() && (m_vfs_cache.size() >= kMaxCacheEntries || m_vfs_cache_bytes + entry.base64.size() > kMaxCacheBytes)) {
+        m_vfs_cache_bytes -= m_vfs_cache.begin()->second.base64.size();
+        m_vfs_cache.erase(m_vfs_cache.begin());
+    }
+
+    m_vfs_cache_bytes += entry.base64.size();
+    m_vfs_cache.emplace(key, std::move(entry));
+}
+
+void network_hook_ctl::clear_vfs_cache()
+{
+    std::lock_guard<std::mutex> lock(m_vfs_cache_mutex);
+    m_vfs_cache.clear();
+    m_vfs_cache_bytes = 0;
 }
 
 std::filesystem::path network_hook_ctl::path_from_url(const std::string& requestUrl)
@@ -140,75 +203,120 @@ void network_hook_ctl::vfs_request_handler(const nlohmann::basic_json<>& message
     http_code responseCode = http_code::OK;
     std::string responseMessage = "OK millennium";
 
-    const std::string strRequestFile = message["request"]["url"];
+    const auto& request_url_value = message["request"]["url"];
+    if (!request_url_value.is_string()) return;
+    const std::string& strRequestFile = request_url_value.get_ref<const std::string&>();
 
     /** Handle packed plugin virtual resources */
-    {
-        std::shared_lock lock(m_virtual_res_mtx);
-        auto it = m_virtual_resources.find(strRequestFile);
-        if (it != m_virtual_resources.end()) {
-            try {
-                fileType = mime::file_type::JS;
-                fileContent = Base64Encode(it->second());
-            } catch (const std::exception& ex) {
-                LOG_ERROR("virtual resource '{}' producer threw: {}", strRequestFile, ex.what());
-            } catch (...) {
-                LOG_ERROR("virtual resource '{}' producer threw unknown exception", strRequestFile);
+    if (lookup_vfs_cache("virt:" + strRequestFile, false, 0, 0, fileContent, fileType)) {
+        /* cache hit */
+    } else {
+        std::shared_ptr<std::string> encoded;
+        {
+            std::shared_lock lock(m_virtual_res_mtx);
+            auto it = m_virtual_resources.find(strRequestFile);
+            if (it != m_virtual_resources.end()) {
+                try {
+                    fileType = mime::file_type::JS;
+                    encoded = std::make_shared<std::string>(Base64Encode(it->second()));
+                } catch (const std::exception& ex) {
+                    LOG_ERROR("virtual resource '{}' producer threw: {}", strRequestFile, ex.what());
+                } catch (...) {
+                    LOG_ERROR("virtual resource '{}' producer threw unknown exception", strRequestFile);
+                }
             }
+        }
+        if (encoded && !encoded->empty()) {
+            fileContent = *encoded;
+            store_vfs_cache("virt:" + strRequestFile, vfs_cache_entry{ *encoded, fileType, 0, 0, false });
         }
     }
 
     /** Handle internal virtual FS request (pull virtfs from memory) */
     if (fileContent.empty()) {
-        auto it = INTERNAL_FTP_CALL_DATA.find(strRequestFile);
-        if (it != INTERNAL_FTP_CALL_DATA.end()) {
-            fileType = mime::file_type::JS;
-            fileContent = Base64Encode(it->second());
+        if (lookup_vfs_cache("intftp:" + strRequestFile, false, 0, 0, fileContent, fileType)) {
+            /* cache hit */
+        } else {
+            auto it = INTERNAL_FTP_CALL_DATA.find(strRequestFile);
+            if (it != INTERNAL_FTP_CALL_DATA.end()) {
+                fileType = mime::file_type::JS;
+                std::string encoded = Base64Encode(it->second());
+                if (!encoded.empty()) {
+                    store_vfs_cache("intftp:" + strRequestFile, vfs_cache_entry{ encoded, fileType, 0, 0, false });
+                }
+                fileContent = std::move(encoded);
+            }
         }
     }
 
     /** Handle normal disk request */
     if (fileContent.empty()) {
         std::filesystem::path localFilePath = this->path_from_url(strRequestFile);
-        std::ifstream localFileStream(localFilePath);
-
-        bool bFailedRead = !localFileStream.is_open();
-        if (bFailedRead) {
-            responseCode = http_code::NOT_FOUND;
-            responseMessage = "millennium couldn't read " + localFilePath.string();
-        }
-
-        fileType = mime::get_file_type(localFilePath.string());
-        if (fileType == mime::file_type::UNKNOWN) {
-            const std::filesystem::path requestPath = this->path_from_url(strRequestFile);
-            fileType = mime::get_file_type(requestPath);
-        }
-
-        if (is_bin_file(fileType)) {
-            try {
-                fileContent = Base64Encode(platform::read_file_bytes(localFilePath.string()));
-            } catch (const std::exception& error) {
-                LOG_ERROR("Failed to read file bytes from disk: {}", error.what());
-                bFailedRead = true; /** force fail even if the file exists. */
+        std::error_code stat_ec;
+        uint64_t file_size = 0;
+        int64_t file_mtime = 0;
+        bool has_stamp = false;
+        if (std::filesystem::is_regular_file(localFilePath, stat_ec) && !stat_ec) {
+            const auto size = std::filesystem::file_size(localFilePath, stat_ec);
+            const auto mtime = std::filesystem::last_write_time(localFilePath, stat_ec);
+            if (!stat_ec) {
+                file_size = size;
+                file_mtime = static_cast<int64_t>(mtime.time_since_epoch().count());
+                has_stamp = true;
             }
+        }
+
+        const bool remap_classes = has_stamp && this->should_remap_theme_classes(message, localFilePath);
+        const std::string cache_key = localFilePath.generic_string() + (remap_classes ? "|remap" : "|raw");
+
+        if (has_stamp && lookup_vfs_cache(cache_key, true, file_size, file_mtime, fileContent, fileType)) {
+            /* cache hit, file content unchanged */
         } else {
-            std::string text((std::istreambuf_iterator<char>(localFileStream)), std::istreambuf_iterator<char>());
-            if (fileType == mime::file_type::CSS && !text.empty() && this->should_remap_theme_classes(message, localFilePath)) {
-                theme_class_remapper::stats counters;
-                text = m_class_remapper->rewrite(text, &counters);
-                if (counters.remapped || counters.expanded) {
-                    logger.log("theme class remapper: {} remapped, {} expanded, {} unmapped in {}", counters.remapped, counters.expanded, counters.unmapped, localFilePath.filename().string());
-                }
+            std::ifstream localFileStream(localFilePath);
+
+            bool bFailedRead = !localFileStream.is_open();
+            if (bFailedRead) {
+                responseCode = http_code::NOT_FOUND;
+                responseMessage = "millennium couldn't read " + localFilePath.string();
             }
-            if (fileType == mime::file_type::JS && !text.empty() && this->should_remap_theme_classes(message, localFilePath)) {
-                theme_class_remapper::stats counters;
-                const bool is_plugin_frontend = localFilePath.generic_string().ends_with("/.millennium/Dist/index.js");
-                text = m_class_remapper->rewrite_script(text, &counters, !is_plugin_frontend);
-                if (counters.remapped || counters.unmapped) {
-                    logger.log("theme class remapper: {} remapped, {} unmapped in {}", counters.remapped, counters.unmapped, localFilePath.filename().string());
-                }
+
+            fileType = mime::get_file_type(localFilePath.string());
+            if (fileType == mime::file_type::UNKNOWN) {
+                const std::filesystem::path requestPath = this->path_from_url(strRequestFile);
+                fileType = mime::get_file_type(requestPath);
             }
-            fileContent = Base64Encode(text);
+
+            if (is_bin_file(fileType)) {
+                try {
+                    fileContent = Base64Encode(platform::read_file_bytes(localFilePath.string()));
+                } catch (const std::exception& error) {
+                    LOG_ERROR("Failed to read file bytes from disk: {}", error.what());
+                    bFailedRead = true; /** force fail even if the file exists. */
+                }
+            } else {
+                std::string text((std::istreambuf_iterator<char>(localFileStream)), std::istreambuf_iterator<char>());
+                if (fileType == mime::file_type::CSS && !text.empty() && remap_classes) {
+                    theme_class_remapper::stats counters;
+                    text = m_class_remapper->rewrite(text, &counters);
+                    if (counters.remapped || counters.expanded) {
+                        logger.log("theme class remapper: {} remapped, {} expanded, {} unmapped in {}", counters.remapped, counters.expanded, counters.unmapped,
+                                   localFilePath.filename().string());
+                    }
+                }
+                if (fileType == mime::file_type::JS && !text.empty() && remap_classes) {
+                    theme_class_remapper::stats counters;
+                    const bool is_plugin_frontend = localFilePath.generic_string().ends_with("/.millennium/Dist/index.js");
+                    text = m_class_remapper->rewrite_script(text, &counters, !is_plugin_frontend);
+                    if (counters.remapped || counters.unmapped) {
+                        logger.log("theme class remapper: {} remapped, {} unmapped in {}", counters.remapped, counters.unmapped, localFilePath.filename().string());
+                    }
+                }
+                fileContent = Base64Encode(text);
+            }
+
+            if (has_stamp && responseCode == http_code::OK && !bFailedRead) {
+                store_vfs_cache(cache_key, vfs_cache_entry{ fileContent, fileType, file_size, file_mtime, true });
+            }
         }
     }
 
@@ -299,10 +407,11 @@ network_hook_ctl::processed_hooks network_hook_ctl::apply_user_webkit_hooks(cons
 {
     processed_hooks result;
     auto hookList = get_hook_list();
+    if (!hookList) return result;
     bool anyHookMatched = false;
     bool safe_for_js = target.is_safe_for_js();
 
-    for (const auto& hook : hookList) {
+    for (const auto& hook : *hookList) {
         if (!std::regex_match(target.raw_url(), hook.hook.url_pattern)) continue;
         
         if (hook.hook.type == TagTypes::JAVASCRIPT && !safe_for_js) {
@@ -415,7 +524,7 @@ void network_hook_ctl::shutdown()
 
 network_hook_ctl::network_hook_ctl(std::shared_ptr<plugin_manager> plugin_manager)
     : m_plugin_manager(std::move(plugin_manager)), m_thread_pool(std::make_unique<thread_pool>(std::thread::hardware_concurrency())),
-      m_hook_list_ptr(std::make_shared<std::vector<hook_item>>())
+      m_hook_list_ptr(std::make_shared<const std::vector<hook_item>>())
 {
     m_class_remapper = std::make_unique<theme_class_remapper>(
         []()

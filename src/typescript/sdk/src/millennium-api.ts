@@ -55,19 +55,33 @@ interface ResponsePayload {
 	error?: string;
 }
 
+const ffiDebugCallerEnabled = (): boolean => {
+	try {
+		return (window as any).MILLENNIUM_FFI_DEBUG_CALLER === true;
+	} catch {
+		return false;
+	}
+};
+
+const createCallSite = (): Error | undefined => (ffiDebugCallerEnabled() ? new Error() : undefined);
+
 class FFI_Binder {
 	private pendingRequests = new Map<
 		number,
 		{
 			resolve: (value: any) => void;
 			reject: (error: Error) => void;
-			callSite: Error;
+			callSite?: Error;
 			raw?: boolean;
 		}
 	>();
 	private nextId = 0;
 
-	private static rejectWithCallSite(pending: { reject: (reason?: any) => void; callSite: Error }, message: string) {
+	private static rejectWithCallSite(pending: { reject: (reason?: any) => void; callSite?: Error }, message: string) {
+		if (!pending.callSite) {
+			pending.reject(new Error(message));
+			return;
+		}
 		pending.callSite.message = message;
 		const stack = pending.callSite.stack ?? '';
 		const nl = stack.indexOf('\n');
@@ -75,8 +89,9 @@ class FFI_Binder {
 		pending.reject(pending.callSite);
 	}
 
-	/** Capture the full call stack. */
+	/** Capture the full call stack (only when diagnostics are enabled). */
 	private getCaller(): string {
+		if (!ffiDebugCallerEnabled()) return '';
 		try {
 			const stack = new Error().stack;
 			if (!stack) return '';
@@ -99,7 +114,7 @@ class FFI_Binder {
 		}
 
 		const requestId = this.nextId++;
-		if (!callSite) callSite = new Error();
+		if (!callSite) callSite = createCallSite();
 		const caller = this.getCaller();
 
 		return new Promise((resolve, reject) => {
@@ -203,8 +218,7 @@ export function callable(pluginNameOrRoute: string | ((...args: any[]) => any), 
 	}
 	const [pname, r] = route !== undefined ? [pluginNameOrRoute, route] : ['', pluginNameOrRoute];
 	return (...args: any[]) => {
-		const callSite = new Error();
-		return Millennium.callServerMethod(pname, r, args[0], callSite);
+		return Millennium.callServerMethod(pname, r, args[0]);
 	};
 }
 
@@ -213,11 +227,10 @@ export function ffi<Params extends unknown[] = unknown[], Return = unknown>(plug
 export function ffi(pluginNameOrRoute: string, route?: string): (...args: any[]) => Promise<any> {
 	const [pname, r] = route !== undefined ? [pluginNameOrRoute, route] : ['', pluginNameOrRoute];
 	return (...args: any[]) => {
-		const callSite = new Error();
 		const frontend = r.startsWith('frontend:');
 		const method = frontend ? IpcMethod.CALL_FRONTEND_METHOD : IpcMethod.CALL_SERVER_METHOD;
 		const methodName = frontend ? r.substring(9) : r;
-		return ffiBinder.call(method, pname, methodName, args, callSite, true);
+		return ffiBinder.call(method, pname, methodName, args, undefined, true);
 	};
 }
 
@@ -363,11 +376,15 @@ declare global {
 }
 
 let _cdpNextId = 0;
-const _cdpPending = new Map<number, { resolve: (value: any) => void; reject: (reason?: any) => void; callSite: Error }>();
+const _cdpPending = new Map<number, { resolve: (value: any) => void; reject: (reason?: any) => void; callSite?: Error }>();
 const _cdpEventDispatchers = new Set<(data: any) => void>();
 let _cdpBusInitialized = false;
 
-function _rejectCdpWithCallSite(pending: { reject: (reason?: any) => void; callSite: Error }, message: string) {
+function _rejectCdpWithCallSite(pending: { reject: (reason?: any) => void; callSite?: Error }, message: string) {
+	if (!pending.callSite) {
+		pending.reject(new Error(message));
+		return;
+	}
 	pending.callSite.message = message;
 	const stack = pending.callSite.stack ?? '';
 	const nl = stack.indexOf('\n');
@@ -476,7 +493,7 @@ export class MillenniumChromeDevToolsProtocol {
 		sessionId?: string,
 	): Promise<ProtocolMapping.Commands[T]['returnType']> {
 		if (method.startsWith('Extensions.')) return this._sendViaExtensionRoute(method, params, sessionId);
-		const callSite = new Error();
+		const callSite = createCallSite();
 		return new Promise((resolve, reject) => {
 			const callbackId = _cdpNextId++;
 			_cdpPending.set(callbackId, { resolve, reject, callSite });
@@ -492,7 +509,7 @@ export class MillenniumChromeDevToolsProtocol {
 		params: ProtocolMapping.Commands[T]['paramsType'][0],
 		sessionId?: string,
 	): Promise<ProtocolMapping.Commands[T]['returnType']> {
-		const callSite = new Error();
+		const callSite = createCallSite();
 		return new Promise((resolve, reject) => {
 			const id = _cdpNextId++;
 			_cdpPending.set(id, { resolve, reject, callSite });

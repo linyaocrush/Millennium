@@ -43,16 +43,6 @@ ffi_recorder& ffi_recorder::instance()
 
 void ffi_recorder::record(ffi_call_entry entry)
 {
-    {
-        std::lock_guard<std::mutex> lock(m_ring_mutex);
-        if (m_ring.size() < RING_SIZE) {
-            m_ring.push_back(entry);
-        } else {
-            m_ring[m_write_pos % RING_SIZE] = entry;
-        }
-        ++m_write_pos;
-    }
-
     std::vector<listener_fn> targets;
     {
         std::lock_guard<std::mutex> lock(m_listener_mutex);
@@ -69,6 +59,25 @@ void ffi_recorder::record(ffi_call_entry entry)
         } catch (...) {
         }
     }
+
+    {
+        std::lock_guard<std::mutex> lock(m_ring_mutex);
+        if (m_ring.size() < RING_SIZE) {
+            m_ring.push_back(std::move(entry));
+        } else {
+            m_ring[m_write_pos % RING_SIZE] = std::move(entry);
+        }
+        ++m_write_pos;
+    }
+}
+
+bool ffi_recorder::has_listener_for(const std::string& plugin) const
+{
+    std::lock_guard<std::mutex> lock(m_listener_mutex);
+    for (const auto& [id, pair] : m_listeners) {
+        if (pair.first == plugin) return true;
+    }
+    return false;
 }
 
 std::vector<ffi_call_entry> ffi_recorder::get_recent(const std::string& plugin, std::size_t max) const

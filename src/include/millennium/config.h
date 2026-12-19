@@ -32,9 +32,15 @@
 #include "nlohmann/json.hpp"
 #include "millennium/singleton.h"
 #include "millennium/types.h"
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <mutex>
+#include <string>
+#include <thread>
 
 class config_manager : public singleton<config_manager>
 {
@@ -56,13 +62,21 @@ class config_manager : public singleton<config_manager>
     void merge_default_config(json& current, const json& incoming, const std::string& path);
 
     json get(std::initializer_list<std::string> segments, const json& def = nullptr);
+    std::string get_string(std::initializer_list<std::string> segments, const std::string& def = {});
+    bool get_bool(std::initializer_list<std::string> segments, bool def = false);
+    std::int64_t get_int(std::initializer_list<std::string> segments, std::int64_t def = 0);
     void set(std::initializer_list<std::string> segments, const json& value, bool skipPropagation = false);
 
     config_manager();
     ~config_manager();
 
+    /** Flush any pending debounced save and stop the background writer. */
+    void shutdown_writer();
+
   private:
     void notify_listeners(const std::string& key, const json& old_value, const json& new_value);
+    void schedule_save();
+    void writer_loop();
 
     std::recursive_mutex _mutex;
     std::mutex _save_mutex;
@@ -77,6 +91,13 @@ class config_manager : public singleton<config_manager>
      * data with in-memory defaults.
      */
     bool _save_disabled = false;
+
+    std::atomic<bool> _dirty_save{ false };
+    std::mutex _writer_mutex;
+    std::condition_variable _writer_cv;
+    std::chrono::steady_clock::time_point _next_save{};
+    bool _writer_stop = false;
+    std::thread _writer_thread;
 };
 
 #define CONFIG config_manager::get_instance()

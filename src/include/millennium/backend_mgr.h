@@ -33,8 +33,10 @@
 #include "millennium/plugin_manager.h"
 #include "millennium/child_process.h"
 
+#include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 
 class backend_manager
@@ -71,8 +73,22 @@ class backend_manager
     std::unordered_map<std::string, PluginProcess::process_metrics> get_all_plugin_metrics();
 
   private:
-    std::unordered_map<std::string, std::unique_ptr<PluginProcess>> m_processes;
+    /** Snapshot the process handle under the lock, then call without holding it. */
+    std::shared_ptr<PluginProcess> find_process(const std::string& pluginName);
+
+    void metrics_sampler_loop();
+    void sample_metrics_once();
+    void request_metrics_refresh();
+
+    std::unordered_map<std::string, std::shared_ptr<PluginProcess>> m_processes;
     std::mutex m_processes_mutex;
+
+    std::mutex m_metrics_mutex;
+    std::condition_variable m_metrics_cv;
+    std::unordered_map<std::string, PluginProcess::process_metrics> m_metrics_cache;
+    std::thread m_metrics_thread;
+    bool m_metrics_stop = false;
+    bool m_metrics_refresh_requested = false;
 
     PluginProcess::request_handler m_child_request_handler;
 

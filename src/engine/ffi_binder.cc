@@ -479,6 +479,20 @@ void ffi_binder::binding_call_hdlr(const json& params)
 
         const auto request_id = payload["call_id"].get<int>();
 
+        std::string plugin;
+        std::string method;
+        const auto data_it = payload.find("data");
+        if (data_it != payload.end() && data_it->is_object()) {
+            plugin = data_it->value("pluginName", std::string{});
+            /** PLUGIN_CONFIG calls carry the numeric config_method enum as methodName, every other call a string */
+            if (const auto method_it = data_it->find("methodName"); method_it != data_it->end()) {
+                if (method_it->is_string())
+                    method = method_it->get<std::string>();
+                else if (method_it->is_number_integer())
+                    method = std::format("plugin_config:{}", method_it->get<int>());
+            }
+        }
+
         const auto t0 = std::chrono::steady_clock::now();
         const auto result = m_ipc_main->process_message(payload);
         const auto t1 = std::chrono::steady_clock::now();
@@ -490,21 +504,17 @@ void ffi_binder::binding_call_hdlr(const json& params)
         try {
             const int msg_id = payload.value("id", -1);
             const double dur = std::chrono::duration<double, std::milli>(t1 - t0).count();
-            const json data = payload.value("data", json::object());
-            std::string plugin = data.value("pluginName", std::string{});
-
-            /** PLUGIN_CONFIG calls carry the numeric config_method enum as methodName, every other call a string */
-            std::string method;
-            if (const auto it = data.find("methodName"); it != data.end()) {
-                if (it->is_string())
-                    method = it->get<std::string>();
-                else if (it->is_number_integer())
-                    method = std::format("plugin_config:{}", it->get<int>());
-            }
 
             if (!plugin.empty() && msg_id != ipc_main::ipc_method::FRONT_END_LOADED) {
-                mep::ffi_recorder::instance().record({ plugin, method, "fe_to_be", data.dump(), result.dump(), dur, std::chrono::system_clock::now(),
-                                                       payload.value("caller", std::string{}) });
+                auto& recorder = mep::ffi_recorder::instance();
+                std::string args_json;
+                std::string result_json;
+                if (recorder.has_listener_for(plugin)) {
+                    args_json = payload["data"].dump();
+                    result_json = result.dump();
+                }
+                recorder.record({ std::move(plugin), std::move(method), "fe_to_be", std::move(args_json), std::move(result_json), dur,
+                                  std::chrono::system_clock::now(), payload.value("caller", std::string{}) });
             }
         } catch (const std::exception& e) {
             LOG_ERROR("ffi_binder: failed to record ffi call: {}", e.what());

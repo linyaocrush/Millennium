@@ -75,6 +75,17 @@ class millennium_lifecycle
     gate terminate;
 
     std::atomic<bool> disconnect_frontend{ false }; // Windows only
+    std::mutex disconnect_frontend_mtx;
+    std::condition_variable disconnect_frontend_cv;
+
+    void notify_disconnect_frontend()
+    {
+        {
+            std::lock_guard<std::mutex> lock(disconnect_frontend_mtx);
+            disconnect_frontend.store(true);
+        }
+        disconnect_frontend_cv.notify_all();
+    }
 
     millennium_lifecycle(const millennium_lifecycle&) = delete;
     millennium_lifecycle& operator=(const millennium_lifecycle&) = delete;

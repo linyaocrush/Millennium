@@ -83,19 +83,26 @@ class Bootstrap {
 	}
 
 	waitForClientReady(): Promise<void> {
-		const checkReady = async (resolve: () => void, interval: ReturnType<typeof setInterval>) => {
+		const isReady = () => {
 			// TODO: Remove the second variant, removed in the 2026-07-24 beta
 			// @ts-expect-error Part of the builtin Steam Client API.
-			if (!(window.App?.BFinishedInitBeforeLogin?.() ?? window.App?.BFinishedInitStageOne?.())) return;
-            clearInterval(interval);
-			this.logger.log('Finished stage one of Steam startup.');
-            await this.injectLegacyReactGlobals();
-			this.logger.log('Finished injecting React globals');
-			resolve();
+			return !!(window.App?.BFinishedInitBeforeLogin?.() ?? window.App?.BFinishedInitStageOne?.());
 		};
 
 		return new Promise((resolve) => {
-			const interval = setInterval(() => checkReady(resolve, interval), 0);
+			let delay = 25;
+			const checkReady = async () => {
+				if (!isReady()) {
+					setTimeout(checkReady, delay);
+					delay = Math.min(delay * 2, 100);
+					return;
+				}
+				this.logger.log('Finished stage one of Steam startup.');
+				await this.injectLegacyReactGlobals();
+				this.logger.log('Finished injecting React globals');
+				resolve();
+			};
+			checkReady();
 		});
 	}
 

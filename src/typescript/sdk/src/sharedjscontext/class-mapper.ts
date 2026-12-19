@@ -19,12 +19,30 @@ const MIN_EXPORTED_MAP_NAMES = 3;
 
 function scanLiveClasses(): Set<string> {
 	const found = new Set<string>();
-	const pattern = /\.(-?[_a-zA-Z][\w-]*)/g;
+
+	const isClassChar = (code: number) => code === 45 || code === 95 || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+
+	const scanSelector = (selector: string) => {
+		const length = selector.length;
+		for (let i = 0; i < length; i++) {
+			if (selector.charCodeAt(i) !== 46 /* '.' */) continue;
+			let j = i + 1;
+			const first = selector.charCodeAt(j);
+			if (first === 45 /* '-' */) j++;
+			const startCode = selector.charCodeAt(j);
+			if (!((startCode >= 65 && startCode <= 90) || (startCode >= 97 && startCode <= 122) || startCode === 95)) continue;
+			j++;
+			while (j < length && isClassChar(selector.charCodeAt(j))) j++;
+			found.add(selector.slice(i + 1, j));
+			i = j - 1;
+		}
+	};
 
 	const visit = (rules: CSSRuleList) => {
-		for (const rule of Array.from(rules)) {
+		for (let i = 0; i < rules.length; i++) {
+			const rule = rules[i];
 			const selector = (rule as CSSStyleRule).selectorText;
-			if (selector) for (const match of selector.matchAll(pattern)) found.add(match[1]);
+			if (selector) scanSelector(selector);
 			const nested = (rule as CSSGroupingRule).cssRules;
 			if (nested) visit(nested);
 		}
@@ -94,7 +112,7 @@ const table: TableModule[] = liveClasses ? [...createExportedModules(liveClasses
 
 export const classMapList: ClassModule[] = legacyClassMapList.length > 0 ? legacyClassMapList : table.map((m) => m.values);
 
-export const classMap: ClassModule = Object.assign({}, ...classMapList.map((obj) => Object.fromEntries(Object.entries(obj).map(([key, value]) => [key, value]))));
+export const classMap: ClassModule = Object.assign({}, ...classMapList);
 
 function presenceView(module: TableModule): ClassModule {
 	return new Proxy(module.values, {

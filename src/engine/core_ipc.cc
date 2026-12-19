@@ -42,6 +42,33 @@
 
 using namespace std::placeholders;
 
+/** One-time helper installed in the frontend document; backend→frontend calls only pass JSON data. */
+const char* get_frontend_dispatcher_script()
+{
+    static constexpr const char* kScript = R"JS(
+(function () {
+    if (typeof window === 'undefined') return;
+    if (typeof window.MillenniumFrontEndError === 'undefined') {
+        window.MillenniumFrontEndError = class MillenniumFrontEndError extends Error {
+            constructor(message) {
+                super(message);
+                this.name = 'MillenniumFrontEndError';
+            }
+        };
+    }
+    if (typeof window.__millennium_dispatch !== 'function') {
+        window.__millennium_dispatch = function (plugin, method, args) {
+            if (typeof window.PLUGIN_LIST === 'undefined' || !window.PLUGIN_LIST || !window.PLUGIN_LIST[plugin]) {
+                throw new window.MillenniumFrontEndError('frontend not loaded yet!');
+            }
+            return window.PLUGIN_LIST[plugin][method].apply(window.PLUGIN_LIST[plugin], args);
+        };
+    }
+})();
+)JS";
+    return kScript;
+}
+
 json ipc_main::javascript_evaluation_result::to_json(const std::string& pluginName) const
 {
     return {
@@ -83,44 +110,15 @@ ipc_main::javascript_evaluation_result ipc_main::evaluate_javascript_expression(
 
 const std::string ipc_main::compile_javascript_expression(std::string plugin, std::string methodName, std::vector<javascript_parameter> fnParams)
 {
-    constexpr std::string_view error_handler = R"(
-        if (typeof window !== 'undefined' && typeof window.MillenniumFrontEndError === 'undefined') {{
-            window.MillenniumFrontEndError = class MillenniumFrontEndError extends Error {{
-                constructor(message) {{
-                    super(message);
-                    this.name = 'MillenniumFrontEndError';
-                }}
-            }}
-        }}
-        if (typeof PLUGIN_LIST === 'undefined' || !PLUGIN_LIST?.['{0}']) {{
-            throw new window.MillenniumFrontEndError('frontend not loaded yet!');
-        }}
-    )";
-
-    std::string expression;
-    expression.reserve(error_handler.size() + 256);
-
-    expression = std::vformat(error_handler, std::make_format_args(plugin));
-    expression += std::format("window.PLUGIN_LIST['{}'].{}(", plugin, methodName);
-
-    for (size_t i = 0; i < fnParams.size(); ++i) {
-        if (i > 0) expression += ", ";
-
-        expression += std::visit([](auto&& arg) -> std::string
+    json args = json::array();
+    for (const auto& param : fnParams) {
+        std::visit([&args](auto&& arg)
         {
-            using T = std::decay_t<decltype(arg)>;
-            if constexpr (std::is_same_v<T, std::string>) {
-                /** if the param is a string, the best way to escape it
-                 * is to just pass it as base64 and decode it on the frontend */
-                return std::format(R"(atob("{}"))", Base64Encode(arg));
-            } else {
-                return std::format("{}", arg);
-            }
-        }, fnParams[i]);
+            args.push_back(std::forward<decltype(arg)>(arg));
+        }, param);
     }
 
-    expression += ");";
-    return expression;
+    return "window.__millennium_dispatch(" + json(plugin).dump() + ", " + json(methodName).dump() + ", " + args.dump() + ");";
 }
 
 /**
@@ -316,17 +314,24 @@ ordered_json ipc_main::call_frontend_method(const json& call)
     const auto t0 = std::chrono::steady_clock::now();
     auto eval_result = this->evaluate_javascript_expression(script, return_by_value);
     const auto t1 = std::chrono::steady_clock::now();
+    auto result_json = eval_result.to_json(pluginName);
 
     /* record the FFI call (backend → frontend). */
     if (!pluginName.empty()) {
         const double dur = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        json result_json = eval_result.to_json(pluginName);
 
-        mep::ffi_recorder::instance().record(
-            { pluginName, methodName, "be_to_fe", call["data"].dump(), result_json.dump(), dur, std::chrono::system_clock::now(), call["data"].value("caller", std::string{}) });
+        auto& recorder = mep::ffi_recorder::instance();
+        std::string args_json;
+        std::string result_dump;
+        if (recorder.has_listener_for(pluginName)) {
+            args_json = call["data"].dump();
+            result_dump = result_json.dump();
+        }
+        recorder.record({ pluginName, methodName, "be_to_fe", std::move(args_json), std::move(result_dump), dur, std::chrono::system_clock::now(),
+                          call["data"].value("caller", std::string{}) });
     }
 
-    return eval_result.to_json(pluginName);
+    return result_json;
 }
 
 /**
@@ -343,17 +348,19 @@ ordered_json ipc_main::call_frontend_method(const json& call)
 ordered_json ipc_main::process_message(const json payload)
 {
     try {
-        const std::unordered_map<int, std::function<nlohmann::ordered_json(nlohmann::json)>> handlers = {
-            { ipc_main::ipc_method::CALL_SERVER_METHOD,   std::bind(&ipc_main::call_server_method,   this, _1) },
-            { ipc_main::ipc_method::FRONT_END_LOADED,     std::bind(&ipc_main::on_front_end_loaded,  this, _1) },
-            { ipc_main::ipc_method::CALL_FRONTEND_METHOD, std::bind(&ipc_main::call_frontend_method, this, _1) },
-            { ipc_main::ipc_method::PLUGIN_CONFIG,        std::bind(&ipc_main::plugin_config_method, this, _1) }
-        };
-
-        int messageId = payload["id"].get<int>();
-        auto it = handlers.find(messageId);
-
-        return it != handlers.end() ? it->second(payload) : nlohmann::ordered_json{};
+        const int messageId = payload["id"].get<int>();
+        switch (messageId) {
+            case ipc_main::ipc_method::CALL_SERVER_METHOD:
+                return this->call_server_method(payload);
+            case ipc_main::ipc_method::FRONT_END_LOADED:
+                return this->on_front_end_loaded(payload);
+            case ipc_main::ipc_method::CALL_FRONTEND_METHOD:
+                return this->call_frontend_method(payload);
+            case ipc_main::ipc_method::PLUGIN_CONFIG:
+                return this->plugin_config_method(payload);
+            default:
+                return nlohmann::ordered_json{};
+        }
     } catch (const nlohmann::detail::exception& ex) {
         return {
             { "error", std::format("JSON parsing error: {}", ex.what()) },

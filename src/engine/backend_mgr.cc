@@ -76,6 +76,7 @@ static std::string get_socket_path(const std::string& pluginName)
 backend_manager::backend_manager(std::shared_ptr<plugin_manager> plugin_manager, std::shared_ptr<backend_event_dispatcher> event_dispatcher)
     : m_plugin_manager(std::move(plugin_manager)), m_backend_event_dispatcher(std::move(event_dispatcher))
 {
+    m_metrics_thread = std::thread(&backend_manager::metrics_sampler_loop, this);
 }
 
 backend_manager::~backend_manager()
@@ -83,35 +84,98 @@ backend_manager::~backend_manager()
     this->shutdown();
 }
 
+void backend_manager::metrics_sampler_loop()
+{
+    while (true) {
+        sample_metrics_once();
+
+        std::unique_lock<std::mutex> lock(m_metrics_mutex);
+        m_metrics_cv.wait_for(lock, std::chrono::seconds(2), [this]
+        {
+            return m_metrics_stop || m_metrics_refresh_requested;
+        });
+        if (m_metrics_stop) break;
+        m_metrics_refresh_requested = false;
+    }
+}
+
+void backend_manager::sample_metrics_once()
+{
+    std::vector<std::pair<std::string, std::shared_ptr<PluginProcess>>> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(m_processes_mutex);
+        snapshot.reserve(m_processes.size());
+        for (const auto& [name, process] : m_processes) {
+            snapshot.emplace_back(name, process);
+        }
+    }
+
+    std::unordered_map<std::string, PluginProcess::process_metrics> sampled;
+    for (const auto& [name, process] : snapshot) {
+        if (!process) continue;
+        sampled[name] = process->get_metrics();
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(m_metrics_mutex);
+        if (m_metrics_stop) return;
+        m_metrics_cache = std::move(sampled);
+    }
+}
+
+void backend_manager::request_metrics_refresh()
+{
+    {
+        std::lock_guard<std::mutex> lock(m_metrics_mutex);
+        if (m_metrics_stop) return;
+        m_metrics_refresh_requested = true;
+    }
+    m_metrics_cv.notify_all();
+}
+
 void backend_manager::shutdown()
 {
     if (m_has_shutdown.exchange(true)) return;
 
-    std::lock_guard<std::mutex> lock(m_processes_mutex);
-    logger.warn("Unloading {} plugin(s) and preparing for exit...", m_processes.size());
+    std::unordered_map<std::string, std::shared_ptr<PluginProcess>> processes;
+    {
+        std::lock_guard<std::mutex> lock(m_processes_mutex);
+        processes.swap(m_processes);
+    }
+
+    logger.warn("Unloading {} plugin(s) and preparing for exit...", processes.size());
 
     const auto startTime = std::chrono::steady_clock::now();
 
     /* Send SHUTDOWN RPCs to all plugins in parallel so the total grace period
        is ~5 s regardless of plugin count, not 5 s × N sequentially. */
     std::vector<std::thread> shutdown_threads;
-    shutdown_threads.reserve(m_processes.size());
+    shutdown_threads.reserve(processes.size());
 
-    for (auto& kv : m_processes) {
-        auto& name = kv.first;
-        auto& process = kv.second;
-        shutdown_threads.emplace_back([&name, &process]()
+    for (auto& [name, process] : processes) {
+        shutdown_threads.emplace_back([&name, process]()
         {
             logger.log("Shutting down plugin '{}'...", name);
             process->shutdown();
         });
     }
 
+    {
+        std::lock_guard<std::mutex> lock(m_metrics_mutex);
+        m_metrics_stop = true;
+    }
+    m_metrics_cv.notify_all();
+
     for (auto& t : shutdown_threads) {
         if (t.joinable()) t.join();
     }
 
-    m_processes.clear();
+    if (m_metrics_thread.joinable()) m_metrics_thread.join();
+
+    {
+        std::lock_guard<std::mutex> lock(m_metrics_mutex);
+        m_metrics_cache.clear();
+    }
 
     logger.log("Finished shutdown! Bye bye!");
     logger.log("Shutdown took {} ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - startTime).count());
@@ -190,17 +254,23 @@ bool backend_manager::spawn_plugin(plugin_manager::plugin_t& plugin)
         return false;
     }
 
+    auto shared_process = std::shared_ptr<PluginProcess>(std::move(process));
     {
         std::lock_guard<std::mutex> lock(m_processes_mutex);
-        m_processes[plugin.plugin_name] = std::move(process);
+        m_processes[plugin.plugin_name] = shared_process;
     }
+    {
+        std::lock_guard<std::mutex> lock(m_metrics_mutex);
+        if (!m_metrics_stop) m_metrics_cache[plugin.plugin_name] = {};
+    }
+    request_metrics_refresh();
 
     return true;
 }
 
 bool backend_manager::destroy_plugin(const std::string& pluginName, bool isShuttingDown)
 {
-    std::unique_ptr<PluginProcess> process;
+    std::shared_ptr<PluginProcess> process;
 
     {
         std::lock_guard<std::mutex> lock(m_processes_mutex);
@@ -209,6 +279,10 @@ bool backend_manager::destroy_plugin(const std::string& pluginName, bool isShutt
             process = std::move(it->second);
             m_processes.erase(it);
         }
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_metrics_mutex);
+        m_metrics_cache.erase(pluginName);
     }
 
     if (process) {
@@ -248,11 +322,17 @@ bool backend_manager::destroy_all_plugins(bool isShuttingDown)
     return true;
 }
 
-nlohmann::json backend_manager::evaluate(const std::string& pluginName, const nlohmann::json& script)
+std::shared_ptr<PluginProcess> backend_manager::find_process(const std::string& pluginName)
 {
     std::lock_guard<std::mutex> lock(m_processes_mutex);
     auto it = m_processes.find(pluginName);
-    if (it == m_processes.end()) {
+    return it == m_processes.end() ? nullptr : it->second;
+}
+
+nlohmann::json backend_manager::evaluate(const std::string& pluginName, const nlohmann::json& script)
+{
+    auto process = find_process(pluginName);
+    if (!process) {
         return {
             { "success", false                               },
             { "error",   "plugin not running: " + pluginName }
@@ -260,7 +340,7 @@ nlohmann::json backend_manager::evaluate(const std::string& pluginName, const nl
     }
 
     try {
-        return it->second->call(plugin_ipc::parent_method::EVALUATE, script);
+        return process->call(plugin_ipc::parent_method::EVALUATE, script);
     } catch (const std::exception& e) {
         return {
             { "success", false                 },
@@ -271,20 +351,16 @@ nlohmann::json backend_manager::evaluate(const std::string& pluginName, const nl
 
 void backend_manager::notify_frontend_loaded(const std::string& pluginName)
 {
-    std::lock_guard<std::mutex> lock(m_processes_mutex);
-    auto it = m_processes.find(pluginName);
-    if (it == m_processes.end()) return;
-
-    it->second->notify_child(plugin_ipc::parent_method::ON_FRONTEND_LOADED);
+    auto process = find_process(pluginName);
+    if (!process) return;
+    process->notify_child(plugin_ipc::parent_method::ON_FRONTEND_LOADED);
 }
 
 void backend_manager::notify_child(const std::string& pluginName, const std::string& method, const nlohmann::json& params)
 {
-    std::lock_guard<std::mutex> lock(m_processes_mutex);
-    auto it = m_processes.find(pluginName);
-    if (it == m_processes.end()) return;
-
-    it->second->notify_child(method, params);
+    auto process = find_process(pluginName);
+    if (!process) return;
+    process->notify_child(method, params);
 }
 
 void backend_manager::set_child_request_handler(PluginProcess::request_handler handler)
@@ -300,18 +376,13 @@ void backend_manager::set_child_request_handler(PluginProcess::request_handler h
 
 PluginProcess::process_metrics backend_manager::get_plugin_metrics(const std::string& pluginName)
 {
-    std::lock_guard<std::mutex> lock(m_processes_mutex);
-    auto it = m_processes.find(pluginName);
-    if (it == m_processes.end()) return {};
-    return it->second->get_metrics();
+    std::lock_guard<std::mutex> lock(m_metrics_mutex);
+    auto it = m_metrics_cache.find(pluginName);
+    return it == m_metrics_cache.end() ? PluginProcess::process_metrics{} : it->second;
 }
 
 std::unordered_map<std::string, PluginProcess::process_metrics> backend_manager::get_all_plugin_metrics()
 {
-    std::lock_guard<std::mutex> lock(m_processes_mutex);
-    std::unordered_map<std::string, PluginProcess::process_metrics> result;
-    for (auto& [name, process] : m_processes) {
-        result[name] = process->get_metrics();
-    }
-    return result;
+    std::lock_guard<std::mutex> lock(m_metrics_mutex);
+    return m_metrics_cache;
 }

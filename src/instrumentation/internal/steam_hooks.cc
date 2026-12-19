@@ -630,7 +630,7 @@ VOID install_create_process_hook()
  */
 VOID handle_steam_unload()
 {
-    millennium_lifecycle::get().disconnect_frontend.store(true);
+    millennium_lifecycle::get().notify_disconnect_frontend();
     logger.warn("Terminate condition variable signaled, exiting...");
 }
 

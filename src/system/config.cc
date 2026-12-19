@@ -36,6 +36,7 @@
 #include <format>
 #include <fstream>
 #include <chrono>
+#include <cstdlib>
 #include <ctime>
 #include <thread>
 #ifdef _WIN32
@@ -60,6 +61,40 @@ nlohmann::json config_manager::get(std::initializer_list<std::string> segments, 
     }
 
     return def;
+}
+
+namespace
+{
+const nlohmann::json* find_config_segment(const nlohmann::json& root, std::initializer_list<std::string> segments)
+{
+    const nlohmann::json* current = &root;
+    for (const auto& segment : segments) {
+        if (!current->is_object() || !current->contains(segment)) return nullptr;
+        current = &(*current)[segment];
+    }
+    return current;
+}
+} // namespace
+
+std::string config_manager::get_string(std::initializer_list<std::string> segments, const std::string& def)
+{
+    std::lock_guard<std::recursive_mutex> lock(_mutex);
+    const auto* value = find_config_segment(_data, segments);
+    return value && value->is_string() ? value->get<std::string>() : def;
+}
+
+bool config_manager::get_bool(std::initializer_list<std::string> segments, bool def)
+{
+    std::lock_guard<std::recursive_mutex> lock(_mutex);
+    const auto* value = find_config_segment(_data, segments);
+    return value && value->is_boolean() ? value->get<bool>() : def;
+}
+
+std::int64_t config_manager::get_int(std::initializer_list<std::string> segments, std::int64_t def)
+{
+    std::lock_guard<std::recursive_mutex> lock(_mutex);
+    const auto* value = find_config_segment(_data, segments);
+    return value && value->is_number_integer() ? value->get<std::int64_t>() : def;
 }
 
 static std::string join_segments(std::initializer_list<std::string> segments)
@@ -98,7 +133,7 @@ void config_manager::set(std::initializer_list<std::string> segments, const nloh
         (*current)[*last] = value;
         if (!skipPropagation) {
             notify_listeners(join_segments(segments), old_value, value);
-            save_to_disk();
+            schedule_save();
         }
     }
 }
@@ -196,17 +231,76 @@ void config_manager::load_from_disk()
     save_to_disk();
 }
 
+void config_manager::schedule_save()
+{
+    {
+        std::lock_guard<std::mutex> lock(_writer_mutex);
+        if (_writer_stop) return;
+        _dirty_save.store(true, std::memory_order_release);
+        _next_save = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+    }
+    _writer_cv.notify_one();
+}
+
+void config_manager::writer_loop()
+{
+    std::unique_lock<std::mutex> lock(_writer_mutex);
+    while (!_writer_stop) {
+        _writer_cv.wait(lock, [this]
+        {
+            return _writer_stop || _dirty_save.load(std::memory_order_acquire);
+        });
+        if (_writer_stop) break;
+
+        auto deadline = _next_save;
+        while (!_writer_stop) {
+            const bool changed = _writer_cv.wait_until(lock, deadline, [this, deadline]
+            {
+                return _writer_stop || _next_save != deadline;
+            });
+            if (_writer_stop) break;
+            if (changed) {
+                deadline = _next_save;
+                continue;
+            }
+            break;
+        }
+        if (_writer_stop) break;
+
+        lock.unlock();
+        save_to_disk();
+        lock.lock();
+    }
+}
+
+void config_manager::shutdown_writer()
+{
+    {
+        std::lock_guard<std::mutex> lock(_writer_mutex);
+        _writer_stop = true;
+    }
+    _writer_cv.notify_all();
+    if (_writer_thread.joinable()) _writer_thread.join();
+    if (_dirty_save.load(std::memory_order_acquire)) {
+        save_to_disk();
+    }
+}
+
 void config_manager::save_to_disk()
 {
     // Serialize all file I/O operations to prevent concurrent writes
     std::lock_guard<std::mutex> save_lock(_save_mutex);
-    std::lock_guard<std::recursive_mutex> lock(_mutex);
-
-    if (_save_disabled) return;
+    std::string serialized;
+    {
+        std::lock_guard<std::recursive_mutex> lock(_mutex);
+        if (_save_disabled) return;
+        _dirty_save.store(false, std::memory_order_release);
+        serialized = _data.dump(2);
+    }
 
     /**
-     * Use atomic write pattern: write to temp file, then rename
-     * This prevents corruption if the app is terminated mid-write
+     * Use atomic write pattern: write to temp file, then rename.
+     * All file I/O and rename retries run without holding the config data lock.
      */
     std::string tempFilename = _filename + ".tmp";
 
@@ -217,7 +311,7 @@ void config_manager::save_to_disk()
             return;
         }
 
-        file << _data.dump(2);
+        file << serialized;
         file.flush();
 
         if (file.fail()) {
@@ -264,7 +358,7 @@ nlohmann::json config_manager::set_all(const nlohmann::json& newConfig, bool ski
             }
         }
 
-        save_to_disk();
+        schedule_save();
         return _data;
     } catch (const std::exception& e) {
         LOG_ERROR("Failed to set entire config: {}", e.what());
@@ -298,11 +392,17 @@ config_manager::config_manager()
     }
 
     load_from_disk();
+
+    _writer_thread = std::thread(&config_manager::writer_loop, this);
+    std::atexit([]
+    {
+        config_manager::get_instance().shutdown_writer();
+    });
 }
 
 config_manager::~config_manager()
 {
-    save_to_disk();
+    shutdown_writer();
 }
 
 void config_manager::notify_listeners(const std::string& key, const nlohmann::json& old_value, const nlohmann::json& new_value)

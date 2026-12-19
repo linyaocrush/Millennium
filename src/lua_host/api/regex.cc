@@ -29,8 +29,36 @@
  */
 
 #include <lua.hpp>
+#include <memory>
+#include <mutex>
 #include <regex>
 #include <string>
+#include <unordered_map>
+
+namespace
+{
+std::shared_ptr<const std::regex> get_compiled_regex(const std::string& pattern, std::regex::flag_type flags = std::regex::ECMAScript)
+{
+    constexpr std::size_t kMaxCachedRegexes = 256;
+    static std::mutex cache_mutex;
+    static std::unordered_map<std::string, std::shared_ptr<const std::regex>> cache;
+
+    std::string key = std::to_string(static_cast<unsigned>(flags)) + ":" + pattern;
+    {
+        std::lock_guard<std::mutex> lock(cache_mutex);
+        auto it = cache.find(key);
+        if (it != cache.end()) return it->second;
+    }
+
+    auto compiled = std::make_shared<const std::regex>(pattern, flags);
+    {
+        std::lock_guard<std::mutex> lock(cache_mutex);
+        if (cache.size() >= kMaxCachedRegexes) cache.clear();
+        cache.emplace(std::move(key), compiled);
+    }
+    return compiled;
+}
+} // namespace
 
 int Lua_RegexMatch(lua_State* L)
 {
@@ -38,8 +66,8 @@ int Lua_RegexMatch(lua_State* L)
     const char* pattern = luaL_checkstring(L, 2);
 
     try {
-        std::regex re(pattern);
-        bool matches = std::regex_match(str, re);
+        auto re = get_compiled_regex(pattern);
+        bool matches = std::regex_match(str, *re);
         lua_pushboolean(L, matches);
         return 1;
     } catch (const std::regex_error& e) {
@@ -55,11 +83,11 @@ int Lua_RegexSearch(lua_State* L)
     const char* pattern = luaL_checkstring(L, 2);
 
     try {
-        std::regex re(pattern);
+        auto re = get_compiled_regex(pattern);
         std::smatch match;
         std::string s(str);
 
-        if (std::regex_search(s, match, re)) {
+        if (std::regex_search(s, match, *re)) {
             lua_newtable(L);
 
             lua_pushstring(L, match[0].str().c_str());
@@ -94,9 +122,9 @@ int Lua_RegexFindAll(lua_State* L)
     const char* pattern = luaL_checkstring(L, 2);
 
     try {
-        std::regex re(pattern);
+        auto re = get_compiled_regex(pattern);
         std::string s(str);
-        std::sregex_iterator iter(s.begin(), s.end(), re);
+        std::sregex_iterator iter(s.begin(), s.end(), *re);
         std::sregex_iterator end;
 
         lua_newtable(L);
@@ -138,9 +166,9 @@ int Lua_RegexReplace(lua_State* L)
     const char* replacement = luaL_checkstring(L, 3);
 
     try {
-        std::regex re(pattern);
+        auto re = get_compiled_regex(pattern);
         std::string s(str);
-        std::string result = std::regex_replace(s, re, replacement);
+        std::string result = std::regex_replace(s, *re, replacement);
 
         lua_pushstring(L, result.c_str());
         return 1;
@@ -158,11 +186,11 @@ int Lua_RegexReplaceFirst(lua_State* L)
     const char* replacement = luaL_checkstring(L, 3);
 
     try {
-        std::regex re(pattern);
+        auto re = get_compiled_regex(pattern);
         std::string s(str);
         std::smatch match;
 
-        if (std::regex_search(s, match, re)) {
+        if (std::regex_search(s, match, *re)) {
             std::string result = match.prefix().str() + replacement + match.suffix().str();
             lua_pushstring(L, result.c_str());
             return 1;
@@ -183,9 +211,9 @@ int Lua_RegexSplit(lua_State* L)
     const char* pattern = luaL_checkstring(L, 2);
 
     try {
-        std::regex re(pattern);
+        auto re = get_compiled_regex(pattern);
         std::string s(str);
-        std::sregex_token_iterator iter(s.begin(), s.end(), re, -1);
+        std::sregex_token_iterator iter(s.begin(), s.end(), *re, -1);
         std::sregex_token_iterator end;
 
         lua_newtable(L);
@@ -256,8 +284,8 @@ int Lua_RegexTest(lua_State* L)
             }
         }
 
-        std::regex re(pattern, flags_type);
-        bool matches = std::regex_search(str, re);
+        auto re = get_compiled_regex(pattern, flags_type);
+        bool matches = std::regex_search(str, *re);
         lua_pushboolean(L, matches);
         return 1;
     } catch (const std::regex_error& e) {

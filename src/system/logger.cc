@@ -150,6 +150,7 @@ plugin_logger::plugin_logger(const std::string& pluginName) : pluginName(pluginN
 
 plugin_logger::~plugin_logger()
 {
+    file.flush();
     file.close();
 }
 
@@ -194,9 +195,8 @@ void plugin_logger::log(const std::string& message, bool onlyBuffer, uint64_t ti
         if (!onlyBuffer) {
             std::cout << std::format("{} \033[1m\033[34m{}\033[0m\033[0m", get_local_time(), formatted) << message << "\n";
             file << formatted << message << "\n";
-            file.flush();
         }
-        logBuffer.push_back(entry);
+        append_log_buffer(entry);
     }
     // Listeners may collect logs or log again; never call them with log_mutex held.
     notify_listeners(entry);
@@ -211,9 +211,8 @@ void plugin_logger::warn(const std::string& message, bool onlyBuffer, uint64_t t
         if (!onlyBuffer) {
             std::cout << COL_YELLOW << formatted << COL_RESET << '\n';
             file << formatted;
-            file.flush();
         }
-        logBuffer.push_back(entry);
+        append_log_buffer(entry);
     }
     notify_listeners(entry);
 }
@@ -227,9 +226,8 @@ void plugin_logger::error(const std::string& message, bool onlyBuffer, uint64_t 
         if (!onlyBuffer) {
             std::cout << COL_RED << formatted << COL_RESET << '\n';
             file << formatted;
-            file.flush();
         }
-        logBuffer.push_back(entry);
+        append_log_buffer(entry);
     }
     notify_listeners(entry);
 }
@@ -240,8 +238,7 @@ void plugin_logger::print(const std::string& message)
     {
         std::lock_guard<std::mutex> lock(log_mutex);
         file << message;
-        file.flush();
-        logBuffer.push_back(entry);
+        append_log_buffer(entry);
     }
     notify_listeners(entry);
 }
@@ -249,7 +246,7 @@ void plugin_logger::print(const std::string& message)
 std::vector<logger_base::log_entry> plugin_logger::collect_logs()
 {
     std::lock_guard<std::mutex> lock(log_mutex);
-    return logBuffer;
+    return std::vector<log_entry>(logBuffer.begin(), logBuffer.end());
 }
 
 std::string plugin_logger::get_plugin_name(bool upperCase)

@@ -30,6 +30,7 @@
 
 #include "mep/exception_capture.h"
 #include <algorithm>
+#include <memory>
 
 namespace mep
 {
@@ -86,6 +87,41 @@ void exception_capture::on_exception_event(const nlohmann::json& params)
     }
 }
 
+std::shared_ptr<const std::vector<exception_capture::plugin_path_entry>> exception_capture::get_plugin_index() const
+{
+    if (!m_pm) return {};
+
+    const std::uint64_t revision = m_pm->plugins_revision();
+    {
+        std::lock_guard<std::mutex> lock(m_index_mutex);
+        if (m_index_initialized && m_index_revision == revision) {
+            return m_plugin_index;
+        }
+    }
+
+    auto index = std::make_shared<std::vector<plugin_path_entry>>();
+    for (const auto& p : m_pm->get_all_plugins()) {
+        if (p.is_internal) continue;
+        std::string base = p.plugin_base_dir.generic_string();
+        if (!base.empty()) {
+            index->push_back({ std::move(base), p.plugin_name });
+        }
+    }
+    std::sort(index->begin(), index->end(), [](const plugin_path_entry& a, const plugin_path_entry& b)
+    {
+        return a.base.size() > b.base.size();
+    });
+
+    std::shared_ptr<const std::vector<plugin_path_entry>> result = std::move(index);
+    {
+        std::lock_guard<std::mutex> lock(m_index_mutex);
+        m_plugin_index = result;
+        m_index_revision = revision;
+        m_index_initialized = true;
+    }
+    return result;
+}
+
 std::string exception_capture::attribute_plugin(const nlohmann::json& params) const
 {
     if (!m_pm) return "millennium";
@@ -96,15 +132,14 @@ std::string exception_capture::attribute_plugin(const nlohmann::json& params) co
     }
     if (!details) return "millennium";
 
-    const auto plugins = m_pm->get_all_plugins();
+    auto plugins = get_plugin_index();
+    if (!plugins || plugins->empty()) return "millennium";
 
     auto check_url = [&](const std::string& url) -> std::string
     {
-        for (const auto& p : plugins) {
-            if (p.is_internal) continue;
-            const std::string base = p.plugin_base_dir.generic_string();
-            if (!base.empty() && url.find(base) != std::string::npos) {
-                return p.plugin_name;
+        for (const auto& p : *plugins) {
+            if (url.find(p.base) != std::string::npos) {
+                return p.name;
             }
         }
         return {};
@@ -112,7 +147,7 @@ std::string exception_capture::attribute_plugin(const nlohmann::json& params) co
 
     /* check the direct exception url first */
     if (details->contains("url") && (*details)["url"].is_string()) {
-        auto result = check_url((*details)["url"].get<std::string>());
+        auto result = check_url((*details)["url"].get_ref<const std::string&>());
         if (!result.empty()) return result;
     }
 
@@ -120,7 +155,7 @@ std::string exception_capture::attribute_plugin(const nlohmann::json& params) co
     if (details->contains("stackTrace") && (*details)["stackTrace"].contains("callFrames")) {
         for (const auto& frame : (*details)["stackTrace"]["callFrames"]) {
             if (!frame.contains("url") || !frame["url"].is_string()) continue;
-            auto result = check_url(frame["url"].get<std::string>());
+            auto result = check_url(frame["url"].get_ref<const std::string&>());
             if (!result.empty()) return result;
         }
     }

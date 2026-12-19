@@ -35,6 +35,7 @@
 
 #include <array>
 #include <atomic>
+#include <deque>
 #include <ctime>
 #include <format>
 #include <functional>
@@ -107,7 +108,16 @@ class logger_base
 
   protected:
     std::mutex log_mutex;
-    std::vector<log_entry> logBuffer;
+    std::deque<log_entry> logBuffer;
+
+    /** Upper bound for the in-memory log buffer so long-running sessions do not grow without limit. */
+    static constexpr std::size_t kMaxLogBufferEntries = 2000;
+
+    void append_log_buffer(const log_entry& entry)
+    {
+        if (logBuffer.size() >= kMaxLogBufferEntries) logBuffer.pop_front();
+        logBuffer.push_back(entry);
+    }
 
     std::string get_local_time(bool withHours = false);
     std::string get_local_date_str();

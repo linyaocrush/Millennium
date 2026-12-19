@@ -235,6 +235,26 @@ static void send_patches_to_parent(lua_State* L)
 constexpr int kMaxTableDepth = 64;
 constexpr size_t kMaxReturnValueSize = plugin_ipc::MAX_FRAME_SIZE / 2;
 
+/** Upper-bound msgpack size of a JSON value without serializing it. */
+static size_t json_msgpack_size_estimate(const json& value)
+{
+    if (value.is_string()) return value.get_ref<const std::string&>().size() + 5;
+    if (value.is_array()) {
+        size_t size = 5;
+        for (const auto& item : value) size += json_msgpack_size_estimate(item);
+        return size;
+    }
+    if (value.is_object()) {
+        size_t size = 5;
+        for (auto it = value.begin(); it != value.end(); ++it) {
+            size += it.key().size() + 5 + json_msgpack_size_estimate(it.value());
+        }
+        return size;
+    }
+    if (value.is_number()) return 9;
+    return 1;
+}
+
 static int lua_abs_index(lua_State* L, int idx)
 {
     if (idx > 0 || idx <= LUA_REGISTRYINDEX) return idx;
@@ -481,7 +501,7 @@ static json handle_evaluate(lua_State* L, const json& params)
             auto converted = lua_table_to_json(L, -1, 0);
             lua_settop(L, stack_base);
 
-            const size_t wire_size = nlohmann::json::to_msgpack(converted).size();
+            const size_t wire_size = json_msgpack_size_estimate(converted);
             if (wire_size > kMaxReturnValueSize) {
                 return {
                     { "success", false                                                                                                                       },
@@ -515,7 +535,7 @@ static json handle_evaluate(lua_State* L, const json& params)
 
         lua_settop(L, stack_base);
 
-        const size_t wire_size = nlohmann::json::to_msgpack(result).size();
+        const size_t wire_size = json_msgpack_size_estimate(result);
         if (wire_size > kMaxReturnValueSize) {
             return {
                 { "success", false                                                                                                                       },

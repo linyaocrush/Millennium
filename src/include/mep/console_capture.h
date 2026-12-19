@@ -34,7 +34,9 @@
 #include "millennium/plugin_manager.h"
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -74,7 +76,19 @@ class console_capture
     void on_console_event(const nlohmann::json& params);
     std::string attribute_plugin(const nlohmann::json& params) const;
 
+    struct plugin_path_entry
+    {
+        std::string base;
+        std::string name;
+    };
+    std::shared_ptr<const std::vector<plugin_path_entry>> get_plugin_index() const;
+
     static constexpr std::size_t RING_SIZE = 512;
+
+    mutable std::mutex m_index_mutex;
+    mutable std::shared_ptr<const std::vector<plugin_path_entry>> m_plugin_index;
+    mutable std::uint64_t m_index_revision = 0;
+    mutable bool m_index_initialized = false;
 
     mutable std::mutex m_ring_mutex;
     std::vector<console_entry> m_ring;

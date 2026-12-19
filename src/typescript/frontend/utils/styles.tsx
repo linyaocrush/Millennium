@@ -279,6 +279,11 @@ html body .MillenniumButton.MillenniumIconButton.MillenniumIconButtonWithText {
 	font-family: Consolas, "Courier New", monospace;
 }
 
+.MillenniumLogs_Text > span {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 1.5em;
+}
+
 /**
  * Plugins
  */

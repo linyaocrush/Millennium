@@ -128,3 +128,6 @@ class ipc_main
     std::weak_ptr<backend_manager> m_backend_manager;
     std::weak_ptr<head::millennium_backend> m_millennium_backend;
 };
+
+/** Script that installs window.__millennium_dispatch used by backend→frontend calls. */
+const char* get_frontend_dispatcher_script();

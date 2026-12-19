@@ -37,8 +37,10 @@
 #include "millennium/thread_pool.h"
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <mutex>
 #include <utility>
 #include <format>
 #include <memory>
@@ -48,6 +50,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include "millennium/mime_types.h"
 
 
 extern std::atomic<unsigned long long> g_hookedModuleId;
@@ -90,7 +94,7 @@ class network_hook_ctl
     void init();
     unsigned long long add_hook(const hook_t& hook);
     bool remove_hook(unsigned long long hookId);
-    std::vector<hook_item> get_hook_list() const;
+    std::shared_ptr<const std::vector<hook_item>> get_hook_list() const;
 
     void set_dynamic_css_provider(std::function<std::pair<std::string, std::string>()> provider);
 
@@ -156,7 +160,26 @@ class network_hook_ctl
     std::atomic<bool> m_shutdown{ false };
     mutable std::shared_mutex m_hook_list_mtx;
     std::unique_ptr<thread_pool> m_thread_pool;
-    std::shared_ptr<std::vector<hook_item>> m_hook_list_ptr;
+    /** Immutable snapshot replaced on add/remove so readers never copy regexes. */
+    std::shared_ptr<const std::vector<hook_item>> m_hook_list_ptr;
+
+    struct vfs_cache_entry
+    {
+        std::string base64;
+        mime::file_type file_type = mime::file_type::UNKNOWN;
+        uint64_t file_size = 0;
+        int64_t file_mtime = 0;
+        bool has_file_stamp = false;
+    };
+
+    bool lookup_vfs_cache(const std::string& key, bool has_stamp, uint64_t file_size, int64_t file_mtime, std::string& out_base64,
+                          mime::file_type& out_type) const;
+    void store_vfs_cache(const std::string& key, vfs_cache_entry entry);
+    void clear_vfs_cache();
+
+    mutable std::mutex m_vfs_cache_mutex;
+    mutable std::unordered_map<std::string, vfs_cache_entry> m_vfs_cache;
+    mutable std::size_t m_vfs_cache_bytes = 0;
 
     const char* m_ftp_url = "https://millennium.ftp/";
     const char* m_themes_url = "https://millennium.host/v1/themes/";

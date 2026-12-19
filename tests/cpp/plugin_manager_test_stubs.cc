@@ -18,6 +18,9 @@ config_manager::config_manager()
 
 config_manager::~config_manager() = default;
 
+void config_manager::register_listener(config_manager::listener) {}
+void config_manager::unregister_listener(config_manager::listener) {}
+
 nlohmann::json config_manager::get(std::initializer_list<std::string> segments, const nlohmann::json& def)
 {
     std::lock_guard<std::recursive_mutex> lock(_mutex);

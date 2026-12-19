@@ -139,7 +139,7 @@ void head::theme_config_store::validate_theme()
 {
     if (CONFIG.get({ "themes", "activeTheme" }).is_null()) CONFIG.set({ "themes", "activeTheme" }, "default");
 
-    std::string active = CONFIG.get({ "themes", "activeTheme" }).get<std::string>();
+    std::string active = CONFIG.get_string({ "themes", "activeTheme" }, "default");
     if (active != "default" && !head::Themes::IsValid(active)) {
         logger.log("Theme '" + active + "' is invalid. Resetting to default.");
         CONFIG.set({ "themes", "activeTheme" }, "default");
@@ -181,12 +181,12 @@ void head::theme_config_store::change_theme(const std::string& theme_name)
 
 nlohmann::json head::theme_config_store::get_accent_color()
 {
-    return head::system_accent_color::plat_get_accent_color(CONFIG.get({ "general", "accentColor" }).get<std::string>());
+    return head::system_accent_color::plat_get_accent_color(CONFIG.get_string({ "general", "accentColor" }, "DEFAULT_ACCENT_COLOR"));
 }
 
 nlohmann::ordered_json head::theme_config_store::get_active_theme()
 {
-    std::string active = CONFIG.get({ "themes", "activeTheme" }).get<std::string>();
+    std::string active = CONFIG.get_string({ "themes", "activeTheme" }, "default");
     std::filesystem::path path = themes_path / active / "skin.json";
 
     try {
@@ -207,7 +207,7 @@ nlohmann::ordered_json head::theme_config_store::get_active_theme()
 void head::theme_config_store::setup_theme_hooks()
 {
     theme_data = get_active_theme();
-    active_theme_name = CONFIG.get({ "themes", "activeTheme" }).get<std::string>();
+    active_theme_name = CONFIG.get_string({ "themes", "activeTheme" }, "default");
 
     setup_conditionals();
     start_webkit_hook(theme_data, active_theme_name);
@@ -497,7 +497,7 @@ std::set<std::string> head::theme_config_store::get_all_imports(const std::files
     buffer << file.rdbuf();
     std::string content = buffer.str();
 
-    std::regex import_regex(R"(@import\s+(?:url\()?['"]?(.*?)['"]?\)?;)");
+    static const std::regex import_regex(R"(@import\s+(?:url\()?['"]?(.*?)['"]?\)?;)");
     std::smatch match;
 
     std::string::const_iterator search_start(content.cbegin());

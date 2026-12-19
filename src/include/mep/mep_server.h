@@ -32,10 +32,14 @@
 
 #include "mep_router.h"
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
+#include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 namespace mep
@@ -71,6 +75,8 @@ class server
   private:
     void accept_loop();
     void handle_client(socket_t client_fd);
+    void dispatch_client(socket_t client_fd);
+    void worker_loop();
 
     bool read_frame(socket_t fd, std::vector<uint8_t>& out) const;
     bool write_frame(socket_t fd, const std::vector<uint8_t>& data) const;
@@ -80,6 +86,14 @@ class server
     socket_t m_server_fd = -1;
     std::atomic<bool> m_running{ false };
     std::thread m_accept_thread;
+
+    std::mutex m_workers_mutex;
+    std::condition_variable m_workers_cv;
+    std::deque<socket_t> m_client_queue;
+    std::unordered_set<socket_t> m_client_fds;
+    std::vector<std::thread> m_workers;
+    std::size_t m_idle_workers = 0;
+    bool m_workers_stop = false;
 };
 
 } // namespace mep

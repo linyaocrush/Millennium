@@ -28,7 +28,11 @@
  * SOFTWARE.
  */
 
+#include <algorithm>
+#include <chrono>
 #include <fstream>
+#include <mutex>
+#include <vector>
 #include "head/scan.h"
 #include "mep/crash_event_bus.h"
 
@@ -105,10 +109,59 @@ bool head::Themes::IsValid(const std::string& theme_native_name)
  * Find all themes in the skins directory.
  * @return A JSON array of themes, each containing "native" (the theme folder name) and "data" (and skin data) fields.
  */
+namespace
+{
+std::string compute_themes_fingerprint(const std::filesystem::path& path)
+{
+    std::string fingerprint = path.generic_string();
+    fingerprint.push_back('\n');
+
+    std::error_code ec;
+    std::vector<std::string> entries;
+    for (std::filesystem::directory_iterator it(path, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code stat_ec;
+        if (!it->is_directory(stat_ec)) continue;
+
+        std::string description = it->path().filename().string();
+        const auto skin_json = it->path() / "skin.json";
+        std::error_code skin_ec;
+        if (std::filesystem::is_regular_file(skin_json, skin_ec) && !skin_ec) {
+            const auto size = std::filesystem::file_size(skin_json, skin_ec);
+            const auto mtime = std::filesystem::last_write_time(skin_json, skin_ec).time_since_epoch().count();
+            description += "|" + std::to_string(size) + "|" + std::to_string(mtime);
+        } else {
+            description += "|none";
+        }
+        entries.push_back(std::move(description));
+    }
+
+    std::sort(entries.begin(), entries.end());
+    for (const auto& entry : entries) {
+        fingerprint += entry;
+        fingerprint.push_back('\n');
+    }
+    return fingerprint;
+}
+} // namespace
+
 nlohmann::ordered_json head::Themes::FindAllThemes()
 {
     auto path = platform::get_millennium_path() / "themes";
     std::filesystem::create_directories(path);
+
+    const std::string fingerprint = compute_themes_fingerprint(path);
+
+    static std::mutex cache_mutex;
+    static std::string cached_fingerprint;
+    static bool cache_ready = false;
+    static nlohmann::ordered_json cached_themes = nlohmann::ordered_json::array();
+
+    {
+        std::lock_guard<std::mutex> lock(cache_mutex);
+        if (cache_ready && cached_fingerprint == fingerprint) {
+            return cached_themes;
+        }
+    }
 
     nlohmann::ordered_json themes = nlohmann::ordered_json::array();
 
@@ -141,6 +194,13 @@ nlohmann::ordered_json head::Themes::FindAllThemes()
         }
     } catch (const std::filesystem::filesystem_error& e) {
         logger.log("Filesystem error: " + std::string(e.what()));
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(cache_mutex);
+        cached_themes = themes;
+        cached_fingerprint = fingerprint;
+        cache_ready = true;
     }
 
     return themes;

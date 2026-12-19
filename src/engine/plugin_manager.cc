@@ -36,13 +36,95 @@
 #include "millennium/plugin_deps.h"
 #include "millennium/semver.h"
 #include "millennium/star_parser.h"
+#include <algorithm>
 #include <format>
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
-plugin_manager::plugin_manager()
+namespace
 {
+std::unordered_set<std::string> read_enabled_plugin_names()
+{
+    const nlohmann::json enabledPluginsJson = CONFIG.get({ "plugins", "enabledPlugins" }, std::vector<std::string>{});
+
+    std::unordered_set<std::string> names;
+    if (enabledPluginsJson.is_array()) {
+        for (const auto& plugin : enabledPluginsJson) {
+            if (plugin.is_string()) {
+                names.insert(plugin.get<std::string>());
+            }
+        }
+    }
+    return names;
+}
+
+std::string compute_plugin_fingerprint(const std::filesystem::path& plugin_path)
+{
+    std::string fingerprint = plugin_path.generic_string();
+    fingerprint.push_back('\n');
+
+    std::error_code ec;
+    std::vector<std::string> entries;
+    std::filesystem::directory_iterator it(plugin_path, std::filesystem::directory_options::skip_permission_denied, ec);
+    if (ec) return fingerprint;
+
+    for (const auto& end = std::filesystem::directory_iterator{}; it != end; it.increment(ec)) {
+        if (ec) break;
+
+        std::error_code stat_ec;
+        std::string description = it->path().filename().string();
+        if (it->is_regular_file(stat_ec) && it->path().extension() == ".star") {
+            const auto size = it->file_size(stat_ec);
+            const auto mtime = std::filesystem::last_write_time(it->path(), stat_ec).time_since_epoch().count();
+            description += "|star|" + std::to_string(size) + "|" + std::to_string(mtime);
+        } else if (it->is_directory(stat_ec)) {
+            const auto plugin_config = it->path() / plugin_manager::plugin_config_file;
+            std::error_code config_ec;
+            if (std::filesystem::exists(plugin_config, config_ec)) {
+                const auto size = std::filesystem::file_size(plugin_config, config_ec);
+                const auto mtime = std::filesystem::last_write_time(plugin_config, config_ec).time_since_epoch().count();
+                description += "|dir|" + std::to_string(size) + "|" + std::to_string(mtime);
+            } else {
+                description += "|dir|none";
+            }
+        } else {
+            continue;
+        }
+        entries.push_back(std::move(description));
+    }
+
+    std::sort(entries.begin(), entries.end());
+    for (const auto& entry : entries) {
+        fingerprint += entry;
+        fingerprint.push_back('\n');
+    }
+    return fingerprint;
+}
+} // namespace
+
+plugin_manager::plugin_manager() : m_enabled_cache(std::make_shared<enabled_plugin_cache>())
+{
+    refresh_enabled_plugins();
+
+    std::weak_ptr<enabled_plugin_cache> weak_cache = m_enabled_cache;
+    CONFIG.register_listener([weak_cache](const std::string& key, const nlohmann::json&, const nlohmann::json&)
+    {
+        if (key != "plugins.enabledPlugins" && key != "plugins") return;
+        if (auto cache = weak_cache.lock()) {
+            auto names = read_enabled_plugin_names();
+            std::unique_lock<std::shared_mutex> lock(cache->mutex);
+            cache->names = std::move(names);
+        }
+    });
+}
+
+void plugin_manager::refresh_enabled_plugins()
+{
+    auto names = read_enabled_plugin_names();
+    std::unique_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
+    m_enabled_cache->names = std::move(names);
+    m_plugins_revision.fetch_add(1, std::memory_order_acq_rel);
 }
 
 nlohmann::json reset_enabled_plugins()
@@ -68,6 +150,7 @@ int plugin_manager::init()
             break;
         }
     }
+    refresh_enabled_plugins();
     return 0;
 }
 
@@ -103,6 +186,15 @@ bool plugin_manager::set_plugin_enabled(std::string pluginName, bool enabled)
     }
 
     CONFIG.set({ "plugins", "enabledPlugins" }, enabledPlugins);
+
+    /* Config listeners refresh the cache in production, but sync directly as well so
+       stubs/tests without listener dispatch stay consistent. */
+    {
+        std::unordered_set<std::string> names(enabledPlugins.begin(), enabledPlugins.end());
+        std::unique_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
+        m_enabled_cache->names = std::move(names);
+        m_plugins_revision.fetch_add(1, std::memory_order_acq_rel);
+    }
     return true;
 }
 
@@ -110,20 +202,10 @@ bool plugin_manager::set_plugin_enabled(std::string pluginName, bool enabled)
  * @brief Check if a plugin is enabled.
  * @param plugin_name The name of the plugin.
  */
-bool plugin_manager::is_enabled(std::string plugin_name)
+bool plugin_manager::is_enabled(const std::string& plugin_name)
 {
-    nlohmann::json enabledPluginsJson = CONFIG.get({ "plugins", "enabledPlugins" }, std::vector<std::string>{});
-
-    if (!enabledPluginsJson.is_array()) {
-        return false;
-    }
-
-    for (const auto& plugin : enabledPluginsJson) {
-        if (plugin.is_string() && plugin.get<std::string>() == plugin_name) {
-            return true;
-        }
-    }
-    return false;
+    std::shared_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
+    return m_enabled_cache->names.find(plugin_name) != m_enabled_cache->names.end();
 }
 
 /**
@@ -179,7 +261,6 @@ plugin_manager::plugin_t plugin_manager::get_plugin_internal_metadata(nlohmann::
 
 std::vector<plugin_manager::plugin_t> plugin_manager::get_all_plugins()
 {
-    std::vector<plugin_manager::plugin_t> plugins;
     const auto plugin_path = std::filesystem::path(platform::environment::get("MILLENNIUM__PLUGINS_PATH"));
 
     try {
@@ -188,6 +269,16 @@ std::vector<plugin_manager::plugin_t> plugin_manager::get_all_plugins()
     } catch (const std::exception& exception) {
         LOG_ERROR("An error occurred creating plugin directories -> {}", exception.what());
     }
+
+    const std::string fingerprint = compute_plugin_fingerprint(plugin_path);
+    {
+        std::lock_guard<std::mutex> lock(m_plugin_cache_mutex);
+        if (m_plugin_cache_ready && m_plugin_cache_fingerprint == fingerprint) {
+            return m_plugin_cache;
+        }
+    }
+
+    std::vector<plugin_manager::plugin_t> plugins;
 
     /** Find the remaining plugins from the user plugins folder. */
     try {
@@ -227,7 +318,14 @@ std::vector<plugin_manager::plugin_t> plugin_manager::get_all_plugins()
         LOG_ERROR("Fall back exception caught trying to parse plugins. {}", ex.what());
     }
 
-    return plugins;
+    {
+        std::lock_guard<std::mutex> lock(m_plugin_cache_mutex);
+        m_plugin_cache = plugins;
+        m_plugin_cache_fingerprint = fingerprint;
+        m_plugin_cache_ready = true;
+        m_plugins_revision.fetch_add(1, std::memory_order_acq_rel);
+        return plugins;
+    }
 }
 
 /**

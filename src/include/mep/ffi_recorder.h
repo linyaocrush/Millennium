@@ -62,6 +62,9 @@ class ffi_recorder
 
     void record(ffi_call_entry entry);
 
+    /** True when at least one subscriber is listening for this plugin's FFI calls. */
+    bool has_listener_for(const std::string& plugin) const;
+
     std::vector<ffi_call_entry> get_recent(const std::string& plugin, std::size_t max = 200) const;
 
     int add_listener(const std::string& plugin, listener_fn fn);
@@ -76,7 +79,7 @@ class ffi_recorder
     std::vector<ffi_call_entry> m_ring;
     std::size_t m_write_pos = 0;
 
-    std::mutex m_listener_mutex;
+    mutable std::mutex m_listener_mutex;
     std::unordered_map<int, std::pair<std::string, listener_fn>> m_listeners;
     std::atomic<int> m_id_counter{ 0 };
 };

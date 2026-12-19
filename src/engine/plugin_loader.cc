@@ -395,6 +395,11 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
     {
         cdp->send_host("Runtime.enable", json::object(), shared_session).get();
 
+        const json dispatcher_params = {
+            { "expression", get_frontend_dispatcher_script() }
+        };
+        cdp->send_host("Runtime.evaluate", dispatcher_params, shared_session).get();
+
         const json add_binding_params = {
             { "name", ffi_constants::binding_name }
         };
@@ -427,11 +432,21 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
         if (isolated_ctx_script.empty()) return;
 
         const auto plugins = self->m_plugin_manager->get_enabled_plugins();
+        if (plugins.empty()) return;
+
+        std::string frame_id;
+        try {
+            auto frame_result = cdp->send_host("Page.getFrameTree", json::object(), shared_session).get();
+            frame_id = frame_result["frameTree"]["frame"]["id"].get<std::string>();
+        } catch (const cdp_cancelled&) {
+            return;
+        } catch (const std::exception& e) {
+            LOG_ERROR("Failed to get frame tree for isolated worlds: {}", e.what());
+            return;
+        }
+
         for (const auto& plugin : plugins) {
             try {
-                auto frame_result = cdp->send_host("Page.getFrameTree", json::object(), shared_session).get();
-                const std::string frame_id = frame_result["frameTree"]["frame"]["id"].get<std::string>();
-
                 const json create_world_params = {
                     { "frameId", frame_id },
                     { "worldName", std::format("millennium-{}", plugin.plugin_name) },
@@ -517,7 +532,7 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
         }
 
         json params = {
-            { "source", self->cdp_generate_shim_module() }
+            { "source", std::string(get_frontend_dispatcher_script()) + "\n" + self->cdp_generate_shim_module() }
         };
 
         auto result = cdp->send_host("Page.addScriptToEvaluateOnNewDocument", params, shared_session).get();
@@ -583,13 +598,17 @@ void plugin_loader::start_plugin_frontends()
 
 #ifdef _WIN32
     {
-        auto start = std::chrono::steady_clock::now();
-        while (std::chrono::steady_clock::now() - start < std::chrono::seconds(10)) {
-            if (millennium_lifecycle::get().disconnect_frontend.load()) {
-                logger.log("Steam is shutting down, terminating frontend thread pool...");
-                return;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        auto& lifecycle = millennium_lifecycle::get();
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        std::unique_lock<std::mutex> lock(lifecycle.disconnect_frontend_mtx);
+        while (!lifecycle.disconnect_frontend.load() && !lifecycle.terminate.flag.load()) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= deadline) break;
+            lifecycle.disconnect_frontend_cv.wait_for(lock, std::min<std::chrono::steady_clock::duration>(deadline - now, std::chrono::milliseconds(100)));
+        }
+        if (lifecycle.disconnect_frontend.load()) {
+            logger.log("Steam is shutting down, terminating frontend thread pool...");
+            return;
         }
     }
 #elif __linux__

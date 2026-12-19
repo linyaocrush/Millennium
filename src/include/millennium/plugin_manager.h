@@ -31,10 +31,14 @@
 #pragma once
 #include "nlohmann/json.hpp" // IWYU pragma: keep
 #include "millennium/types.h"
+#include <atomic>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <set>
+#include <shared_mutex>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 class plugin_manager
@@ -94,18 +98,42 @@ class plugin_manager
      */
     std::vector<std::string> get_enabled_dependents(const std::string& plugin_name);
 
-    bool is_enabled(std::string pluginName);
+    bool is_enabled(const std::string& pluginName);
     bool set_plugin_enabled(std::string pluginName, bool enabled);
     int init();
+
+    /** Monotonic revision bumped whenever the cached plugin list or enabled set is refreshed. */
+    std::uint64_t plugins_revision() const
+    {
+        return m_plugins_revision.load(std::memory_order_acquire);
+    }
 
     plugin_manager();
 
   private:
+    struct enabled_plugin_cache
+    {
+        mutable std::shared_mutex mutex;
+        std::unordered_set<std::string> names;
+    };
+
     void lint_plugin(json json, std::string pluginName);
     plugin_t get_plugin_internal_metadata(json json, std::filesystem::directory_entry entry);
+
+    void refresh_enabled_plugins();
 
     bool should_log_once(const std::string& key);
 
     std::mutex m_warning_mutex;
     std::set<std::string> m_logged_dependency_warnings;
+
+    /** Cached enabled plugin names, synced from config changes. */
+    std::shared_ptr<enabled_plugin_cache> m_enabled_cache;
+
+    /** Cached plugin metadata, invalidated by a filesystem fingerprint (names + mtimes/sizes). */
+    mutable std::mutex m_plugin_cache_mutex;
+    std::vector<plugin_t> m_plugin_cache;
+    std::string m_plugin_cache_fingerprint;
+    bool m_plugin_cache_ready = false;
+    std::atomic<std::uint64_t> m_plugins_revision{ 0 };
 };

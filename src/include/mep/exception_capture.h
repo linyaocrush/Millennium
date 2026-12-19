@@ -34,7 +34,9 @@
 #include "millennium/plugin_manager.h"
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -72,6 +74,18 @@ class exception_capture
 
     void on_exception_event(const nlohmann::json& params);
     std::string attribute_plugin(const nlohmann::json& params) const;
+
+    struct plugin_path_entry
+    {
+        std::string base;
+        std::string name;
+    };
+    std::shared_ptr<const std::vector<plugin_path_entry>> get_plugin_index() const;
+
+    mutable std::mutex m_index_mutex;
+    mutable std::shared_ptr<const std::vector<plugin_path_entry>> m_plugin_index;
+    mutable std::uint64_t m_index_revision = 0;
+    mutable bool m_index_initialized = false;
 
     static constexpr std::size_t RING_SIZE = 256;
 

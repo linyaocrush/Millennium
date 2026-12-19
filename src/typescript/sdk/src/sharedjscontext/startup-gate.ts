@@ -49,7 +49,7 @@ interface StartupGateState {
 	popupHookInstalled: boolean;
 	pluginTimer: ReturnType<typeof setTimeout> | null;
 	overallTimer: ReturnType<typeof setTimeout> | null;
-	pollTimer: ReturnType<typeof setInterval> | null;
+	pollTimer: ReturnType<typeof setTimeout> | null;
 	hiddenWindows: Set<Window>;
 	themedWindows: Set<Window>;
 }
@@ -154,7 +154,7 @@ function removeGateFromWindow(windowRef?: Window | null) {
 }
 
 function clearTimers(current: StartupGateState) {
-	if (current.pollTimer) clearInterval(current.pollTimer);
+	if (current.pollTimer) clearTimeout(current.pollTimer);
 	if (current.overallTimer) clearTimeout(current.overallTimer);
 	if (current.pluginTimer) clearTimeout(current.pluginTimer);
 	current.pollTimer = null;
@@ -187,10 +187,10 @@ function finishGate(reason: string) {
 	}
 }
 
-function checkReadyToReveal() {
+function checkReadyToReveal(resolvedWindows?: Window[]) {
 	if (!state || state.revealed || !state.pluginsReady) return;
 
-	const windows = resolveStartupWindows();
+	const windows = resolvedWindows ?? resolveStartupWindows();
 	if (windows.length === 0) return;
 	if (!windows.every((windowRef) => state?.themedWindows.has(windowRef) || hasThemeApplied(getDocument(windowRef)))) return;
 
@@ -238,11 +238,12 @@ function installPopupManagerHook() {
 function scanAndHideStartupWindows() {
 	if (!state || state.revealed) return;
 
-	installPopupManagerHook();
-	checkReadyToReveal();
+	if (!state.popupHookInstalled) installPopupManagerHook();
+	const windows = resolveStartupWindows();
+	checkReadyToReveal(windows);
 	if (!state || state.revealed) return;
 
-	for (const windowRef of resolveStartupWindows()) {
+	for (const windowRef of windows) {
 		if (applyGateToWindow(windowRef)) {
 			state.hiddenWindows.add(windowRef);
 		}
@@ -279,8 +280,23 @@ export function armStartupGate(expectedPluginNames: string[] = []) {
 	};
 
 	state.overallTimer = setTimeout(() => finishGate('startup-timeout'), OVERALL_TIMEOUT_MS);
-	state.pollTimer = setInterval(scanAndHideStartupWindows, POLL_INTERVAL_MS);
+
+	/* Event-driven first: the popup callback above catches new windows as they appear.
+	   Keep a backed-off polling fallback for when the popup manager API is not ready yet. */
+	installPopupManagerHook();
+	let pollDelay = POLL_INTERVAL_MS;
+	const schedulePoll = () => {
+		if (!state || state.revealed) return;
+		state.pollTimer = setTimeout(() => {
+			if (!state || state.revealed) return;
+			scanAndHideStartupWindows();
+			if (!state || state.revealed) return;
+			pollDelay = Math.min(pollDelay * 2, 100);
+			schedulePoll();
+		}, pollDelay);
+	};
 	scanAndHideStartupWindows();
+	if (state && !state.revealed) schedulePoll();
 }
 
 export function notifyPluginsInjectionStarted() {

@@ -170,7 +170,7 @@ json head::css_parser::generate_color_metadata(const std::map<std::string, std::
 }
 std::string head::css_parser::extract_root_block(const std::string& fileContent)
 {
-    std::regex rootRegex(R"(:root\s*\{([\s\S]*)\})", std::regex::ECMAScript);
+    static const std::regex rootRegex(R"(:root\s*\{([\s\S]*)\})", std::regex::ECMAScript);
     std::smatch match;
     if (std::regex_search(fileContent, match, rootRegex)) return match[1].str();
     return "";
@@ -199,7 +199,7 @@ void head::css_parser::parse_properties(const std::string& block, std::map<std::
             continue;
         }
 
-        std::regex propRegex(R"(([\w-]+)\s*:\s*([^;]+);)");
+        static const std::regex propRegex(R"(([\w-]+)\s*:\s*([^;]+);)");
         std::smatch match;
         if (std::regex_match(line, match, propRegex)) {
             std::string propName = match[1].str();
@@ -208,8 +208,8 @@ void head::css_parser::parse_properties(const std::string& block, std::map<std::
 
             std::string name, description;
             if (!lastComment.empty()) {
-                std::regex nameRegex(R"(@name\s+([^\*]+))");
-                std::regex descRegex(R"(@description\s+([^\*]+))");
+                static const std::regex nameRegex(R"(@name\s+([^\*]+))");
+                static const std::regex descRegex(R"(@description\s+([^\*]+))");
                 std::smatch nameMatch, descMatch;
                 if (std::regex_search(lastComment, nameMatch, nameRegex)) name = trim(nameMatch[1].str());
                 if (std::regex_search(lastComment, descMatch, descRegex)) description = trim(descMatch[1].str());

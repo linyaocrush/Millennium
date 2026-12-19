@@ -272,7 +272,64 @@ void server::start()
     }
 #endif
 
+    {
+        std::lock_guard<std::mutex> lock(m_workers_mutex);
+        m_workers_stop = false;
+        m_idle_workers = 0;
+        m_client_queue.clear();
+        m_client_fds.clear();
+    }
+
     m_accept_thread = std::thread(&server::accept_loop, this);
+}
+
+void server::dispatch_client(socket_t client_fd)
+{
+    bool spawn_worker = false;
+    {
+        std::lock_guard<std::mutex> lock(m_workers_mutex);
+        m_client_fds.insert(client_fd);
+        m_client_queue.push_back(client_fd);
+        if (m_idle_workers == 0) {
+            spawn_worker = true;
+        }
+    }
+    if (spawn_worker) {
+        std::lock_guard<std::mutex> lock(m_workers_mutex);
+        if (m_idle_workers == 0 && !m_workers_stop) {
+            m_workers.emplace_back(&server::worker_loop, this);
+        }
+    }
+    m_workers_cv.notify_one();
+}
+
+void server::worker_loop()
+{
+    while (true) {
+        socket_t client_fd = static_cast<socket_t>(-1);
+        {
+            std::unique_lock<std::mutex> lock(m_workers_mutex);
+            ++m_idle_workers;
+            m_workers_cv.wait(lock, [this]
+            {
+                return m_workers_stop || !m_client_queue.empty();
+            });
+            --m_idle_workers;
+            if (m_client_queue.empty()) {
+                if (m_workers_stop) return;
+                continue;
+            }
+            client_fd = m_client_queue.front();
+            m_client_queue.pop_front();
+        }
+
+        handle_client(client_fd);
+        {
+            std::lock_guard<std::mutex> lock(m_workers_mutex);
+            m_client_fds.erase(client_fd);
+        }
+        close_socket(client_fd);
+    }
 }
 
 void server::stop()
@@ -307,6 +364,29 @@ void server::stop()
 
     if (m_accept_thread.joinable()) m_accept_thread.join();
 
+    /* Close active client sockets so any worker blocked in recv() returns. */
+    {
+        std::lock_guard<std::mutex> lock(m_workers_mutex);
+        m_workers_stop = true;
+        for (socket_t fd : m_client_fds) {
+#ifdef _WIN32
+            ::shutdown(fd, SD_BOTH);
+#else
+            ::shutdown(fd, SHUT_RDWR);
+#endif
+        }
+    }
+    m_workers_cv.notify_all();
+
+    std::vector<std::thread> workers;
+    {
+        std::lock_guard<std::mutex> lock(m_workers_mutex);
+        workers.swap(m_workers);
+    }
+    for (auto& worker : workers) {
+        if (worker.joinable()) worker.join();
+    }
+
 #ifdef _WIN32
     WSACleanup();
 #endif
@@ -339,11 +419,7 @@ void server::accept_loop()
 
         set_noinherit(client_fd);
 
-        std::thread([this, client_fd]()
-        {
-            handle_client(client_fd);
-            close_socket(client_fd);
-        }).detach();
+        dispatch_client(client_fd);
     }
 }
 
@@ -351,10 +427,13 @@ void server::handle_client(socket_t fd)
 {
     auto subs = std::make_shared<client_subscriptions>();
     auto ctx = std::make_shared<client_context>();
+    auto write_mutex = std::make_shared<std::mutex>();
 
-    ctx->push = [this, fd](const nlohmann::json& event) -> bool
+    ctx->push = [this, fd, write_mutex](const nlohmann::json& event) -> bool
     {
-        return write_frame(fd, nlohmann::json::to_msgpack(event));
+        auto payload = nlohmann::json::to_msgpack(event);
+        std::lock_guard<std::mutex> lock(*write_mutex);
+        return write_frame(fd, payload);
     };
     ctx->subscribe = [subs, fd](std::function<void()> cancel_fn) -> std::string
     {
@@ -373,18 +452,26 @@ void server::handle_client(socket_t fd)
         try {
             j = nlohmann::json::from_msgpack(payload);
         } catch (...) {
-            write_frame(fd, nlohmann::json::to_msgpack(response_t::err("", "invalid msgpack").to_json()));
+            auto response = nlohmann::json::to_msgpack(response_t::err("", "invalid msgpack").to_json());
+            std::lock_guard<std::mutex> lock(*write_mutex);
+            write_frame(fd, response);
             break;
         }
 
         auto maybe_req = request_t::from_json(j);
         if (!maybe_req) {
-            write_frame(fd, nlohmann::json::to_msgpack(response_t::err("", "malformed request").to_json()));
+            auto response = nlohmann::json::to_msgpack(response_t::err("", "malformed request").to_json());
+            std::lock_guard<std::mutex> lock(*write_mutex);
+            write_frame(fd, response);
             break;
         }
 
         const response_t resp = m_router.dispatch(*maybe_req, ctx);
-        if (!write_frame(fd, nlohmann::json::to_msgpack(resp.to_json()))) break;
+        {
+            auto response = nlohmann::json::to_msgpack(resp.to_json());
+            std::lock_guard<std::mutex> lock(*write_mutex);
+            if (!write_frame(fd, response)) break;
+        }
     }
 
     subs->cancel_all();
