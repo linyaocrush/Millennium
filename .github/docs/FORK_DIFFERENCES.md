@@ -36,6 +36,20 @@
 - **构建文档**：`.github/docs/BUILDING.md` 更新 Windows 构建说明，补充 `MILLENNIUM_BUILD_TO_STEAM_PATH` 的默认值说明及 `sccache`/`ccache` 用法。
 - **开发者指南**：新增 `AGENTS.md`，记录仓库架构、构建与验证方式、变更约定和 CI 现状。
 
+### 3. Fork 更新源与版本发布
+
+- Millennium 本体版本重置为 `1.0.0`（`scripts/version`、`packages/arch/PKGBUILD`）。
+- 本体更新检查指向 `linyaocrush/Millennium` 的 GitHub Releases，并分页查找 Stable/Beta 通道；插件与主题更新仍使用官方 `steambrew.app` 接口。
+- 更新下载仅接受当前 Release 对应的平台资产，强制核对大小与配套 SHA-256 文件；校验或解压失败时恢复已移动的锁定文件。
+- Windows CI 仅在提供 `SIGNPATH_API_TOKEN` 时调用 SignPath 签名，否则发布未签名构建；首次发布前校验 `scripts/version` 与 semantic-release 计算的版本一致。
+- Linux 更新脚本改从本仓库 `scripts/install.sh` 下载本仓库 Releases。
+
+### 4. 下载与解压安全
+
+- ZIP 解压前验证所有条目路径，拒绝绝对路径、盘符、`../` 与反斜杠穿越，并验证解压父目录未跳出目标目录；任一条目失败时返回失败而不是成功。
+- HTTP GET/POST 将非 2xx 状态视为错误；下载检查 HTTP 状态、连接/低速超时和预期文件大小。
+- 新增 Release 选择、资产定位、SHA-256 解析/文件摘要、ZIP 路径穿越与解压失败的 C++ 单元测试。
+
 ### 1. 安全与稳定性加固
 
 - **认证 Token 生成**（`src/engine/auth.cc`、`src/include/millennium/auth.h`）：

@@ -29,6 +29,7 @@
  */
 
 #pragma once
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -38,4 +39,7 @@ constexpr std::string_view STORED_SENTINEL = "__SET__";
 std::string encrypt(const std::string& plaintext);
 std::string decrypt(const std::string& ciphertext);
 bool is_encrypted(const std::string& value);
+
+/** Stream a file through SHA-256 and return its lowercase hexadecimal digest. */
+std::string sha256_file(const std::filesystem::path& path);
 }

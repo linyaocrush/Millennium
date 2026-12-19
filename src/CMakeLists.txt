@@ -61,6 +61,7 @@ set(SOURCE_FILES
     engine/plugin_webkit_world_mgr.cc
     engine/target_url.cc
     engine/thread_pool.cc
+    engine/update_release.cc
     util/cmdline_parser.cc
     util/file_watcher.cc
     util/semver.cc

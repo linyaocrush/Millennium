@@ -39,131 +39,241 @@
 #include "millennium/zip.h"
 #include "millennium/logger.h"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
+namespace
+{
+struct ZipReaderGuard
+{
+    void* handle{ mz_zip_reader_create() };
+
+    ~ZipReaderGuard()
+    {
+        if (handle) {
+            mz_zip_reader_close(handle);
+            mz_zip_reader_delete(&handle);
+        }
+    }
+
+    ZipReaderGuard() = default;
+    ZipReaderGuard(const ZipReaderGuard&) = delete;
+    ZipReaderGuard& operator=(const ZipReaderGuard&) = delete;
+};
+
+bool normalize_entry_path(std::string_view filename, std::filesystem::path& relative)
+{
+    if (filename.empty() || filename.front() == '/' || filename.front() == '\\') return false;
+    if (filename.size() >= 2 && std::isalpha(static_cast<unsigned char>(filename[0])) && filename[1] == ':') return false;
+
+    std::string normalized(filename);
+    std::replace(normalized.begin(), normalized.end(), '\\', '/');
+
+    size_t start = 0;
+    while (start <= normalized.size()) {
+        const size_t end = normalized.find('/', start);
+        const std::string_view part = std::string_view(normalized).substr(start, end == std::string::npos ? std::string::npos : end - start);
+        if (part == "..") return false;
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+
+    relative = std::filesystem::path(normalized).lexically_normal();
+    if (relative.empty() || relative.is_absolute() || relative.has_root_path()) return false;
+    for (const auto& part : relative) {
+        if (part == "..") return false;
+    }
+    return true;
+}
+
+bool path_is_within(const std::filesystem::path& base, const std::filesystem::path& candidate)
+{
+    auto base_it = base.begin();
+    auto candidate_it = candidate.begin();
+    for (; base_it != base.end(); ++base_it, ++candidate_it) {
+        if (candidate_it == candidate.end() || *base_it != *candidate_it) return false;
+    }
+    return true;
+}
+
+bool read_entry_path(void* zip_reader, mz_zip_file*& info, std::filesystem::path& relative)
+{
+    if (mz_zip_reader_entry_get_info(zip_reader, &info) != MZ_OK || info == nullptr || info->filename == nullptr) return false;
+    return normalize_entry_path(info->filename, relative);
+}
+} // namespace
+
 bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& dest_dir, ProgressCallback progress_cb)
 {
-    void* zip_reader = mz_zip_reader_create();
-    if (zip_reader == nullptr) return false;
+    try {
+        ZipReaderGuard reader;
+        if (!reader.handle) return false;
 
-    int32_t err = mz_zip_reader_open_file(zip_reader, zip_path.c_str());
-    if (err != MZ_OK) {
-        logger.log("Failed to open zip file: {} (error: {})", zip_path, err);
-        mz_zip_reader_delete(&zip_reader);
-        return false;
-    }
-
-    /** get file count */
-    int32_t file_count = 0;
-    err = mz_zip_reader_goto_first_entry(zip_reader);
-    while (err == MZ_OK) {
-        file_count++;
-        err = mz_zip_reader_goto_next_entry(zip_reader);
-    }
-
-    std::filesystem::create_directories(dest_dir);
-
-    /** Pre-allocate containers for better performance */
-    std::unordered_set<std::string> created_dirs;
-    created_dirs.reserve(file_count / 4);
-    std::string out_path;
-    out_path.reserve(dest_dir.length() + 256);
-
-    int32_t file_index = 0;
-    int32_t failed_count = 0;
-    mz_zip_file* file_info = nullptr;
-
-    err = mz_zip_reader_goto_first_entry(zip_reader);
-    while (err == MZ_OK) {
-        mz_zip_reader_entry_get_info(zip_reader, &file_info);
-
-        out_path.clear();
-        out_path += dest_dir;
-        out_path += '/';
-        out_path += file_info->filename;
-
-        if (file_info->filename[strlen(file_info->filename) - 1] == '/') {
-            if (created_dirs.insert(out_path).second) {
-                std::filesystem::create_directories(out_path);
-            }
-        } else {
-            std::string parent_path = std::filesystem::path(out_path).parent_path().string();
-            if (created_dirs.insert(parent_path).second) {
-                std::filesystem::create_directories(parent_path);
-            }
-
-            int32_t extract_err = mz_zip_reader_entry_save_file(zip_reader, out_path.c_str());
-            if (extract_err != MZ_OK) {
-                logger.warn("Failed to extract file: {} (error code: {})", out_path, extract_err);
-                failed_count++;
-            }
+        int32_t err = mz_zip_reader_open_file(reader.handle, zip_path.c_str());
+        if (err != MZ_OK) {
+            logger.log("Failed to open zip file: {} (error: {})", zip_path, err);
+            return false;
         }
 
-        file_index++;
-        if (progress_cb) progress_cb(file_index, file_count, file_info->filename);
+        /** Validate every entry before creating or overwriting any files. */
+        int32_t file_count = 0;
+        mz_zip_file* file_info = nullptr;
+        std::filesystem::path relative;
+        err = mz_zip_reader_goto_first_entry(reader.handle);
+        while (err == MZ_OK) {
+            if (!read_entry_path(reader.handle, file_info, relative)) {
+                logger.warn("Refusing archive '{}' with invalid or unsafe entry path", zip_path);
+                return false;
+            }
+            file_count++;
+            err = mz_zip_reader_goto_next_entry(reader.handle);
+        }
+        if (err != MZ_END_OF_LIST) {
+            logger.warn("Failed to enumerate zip file: {} (error: {})", zip_path, err);
+            return false;
+        }
 
-        err = mz_zip_reader_goto_next_entry(zip_reader);
+        std::error_code ec;
+        std::filesystem::create_directories(dest_dir, ec);
+        if (ec) {
+            logger.warn("Failed to create extraction directory {}: {}", dest_dir, ec.message());
+            return false;
+        }
+        const auto canonical_dest = std::filesystem::weakly_canonical(std::filesystem::absolute(dest_dir, ec), ec);
+        if (ec) {
+            logger.warn("Failed to resolve extraction directory {}: {}", dest_dir, ec.message());
+            return false;
+        }
+
+        /** Pre-allocate containers for better performance */
+        std::unordered_set<std::string> created_dirs;
+        created_dirs.reserve(static_cast<size_t>(file_count) / 4 + 1);
+        std::string out_path;
+        out_path.reserve(dest_dir.length() + 256);
+
+        int32_t file_index = 0;
+        int32_t failed_count = 0;
+        err = mz_zip_reader_goto_first_entry(reader.handle);
+        while (err == MZ_OK) {
+            if (!read_entry_path(reader.handle, file_info, relative)) {
+                logger.warn("Refusing archive '{}' with invalid or unsafe entry path", zip_path);
+                return false;
+            }
+
+            const std::string_view filename(file_info->filename);
+            const bool is_directory = filename.back() == '/' || filename.back() == '\\';
+            const auto output_path = canonical_dest / relative;
+            if (!path_is_within(canonical_dest, output_path)) {
+                logger.warn("Refusing archive entry outside destination: {}", filename);
+                return false;
+            }
+
+            if (is_directory) {
+                const std::string directory = output_path.string();
+                if (created_dirs.insert(directory).second) {
+                    std::filesystem::create_directories(output_path, ec);
+                    if (ec) {
+                        logger.warn("Failed to create directory {}: {}", directory, ec.message());
+                        failed_count++;
+                    }
+                }
+            } else {
+                const auto parent_path = output_path.parent_path();
+                const std::string parent_string = parent_path.string();
+                if (created_dirs.insert(parent_string).second) {
+                    std::filesystem::create_directories(parent_path, ec);
+                    if (ec) {
+                        logger.warn("Failed to create directory {}: {}", parent_string, ec.message());
+                        failed_count++;
+                        err = mz_zip_reader_goto_next_entry(reader.handle);
+                        continue;
+                    }
+                }
+
+                const auto canonical_parent = std::filesystem::weakly_canonical(parent_path, ec);
+                if (ec || !path_is_within(canonical_dest, canonical_parent)) {
+                    logger.warn("Refusing archive entry escaping destination through parent path: {}", filename);
+                    return false;
+                }
+
+                out_path = (canonical_parent / relative.filename()).string();
+                const int32_t extract_err = mz_zip_reader_entry_save_file(reader.handle, out_path.c_str());
+                if (extract_err != MZ_OK) {
+                    logger.warn("Failed to extract file: {} (error code: {})", out_path, extract_err);
+                    failed_count++;
+                }
+            }
+
+            file_index++;
+            if (progress_cb) progress_cb(file_index, file_count, file_info->filename);
+
+            err = mz_zip_reader_goto_next_entry(reader.handle);
+        }
+
+        if (err != MZ_END_OF_LIST) {
+            logger.warn("Extraction of '{}' stopped unexpectedly (error code: {})", zip_path, err);
+            return false;
+        }
+        if (failed_count > 0) {
+            logger.warn("Extraction completed with {} failed files", failed_count);
+            return false;
+        }
+        return true;
+    } catch (const std::exception& e) {
+        logger.warn("Failed to extract zip file '{}': {}", zip_path, e.what());
+        return false;
     }
-
-    mz_zip_reader_close(zip_reader);
-    mz_zip_reader_delete(&zip_reader);
-
-    if (failed_count > 0) {
-        logger.warn("Extraction completed with {} failed files", failed_count);
-    }
-
-    return (err == MZ_END_OF_LIST || err == MZ_OK);
 }
 
 std::vector<std::string> Util::GetLockedFiles(const std::string& zip_path, const std::string& dest_dir)
 {
     std::vector<std::string> locked_files;
 
-    void* zip_reader = mz_zip_reader_create();
-    if (zip_reader == nullptr) return locked_files;
+    try {
+        ZipReaderGuard reader;
+        if (!reader.handle) return locked_files;
 
-    int32_t err = mz_zip_reader_open_file(zip_reader, zip_path.c_str());
-    if (err != MZ_OK) {
-        logger.log("Failed to open zip file: {} (error: {})", zip_path, err);
-        mz_zip_reader_delete(&zip_reader);
-        return locked_files;
-    }
-
-    std::string out_path;
-    out_path.reserve(dest_dir.length() + 256);
-    mz_zip_file* file_info = nullptr;
-
-    err = mz_zip_reader_goto_first_entry(zip_reader);
-    while (err == MZ_OK) {
-        mz_zip_reader_entry_get_info(zip_reader, &file_info);
-
-        /** Skip directories */
-        if (file_info->filename[strlen(file_info->filename) - 1] != '/') {
-            out_path.clear();
-            out_path += dest_dir;
-            out_path += '/';
-            out_path += file_info->filename;
-
-            /** Check if file exists at destination */
-            if (std::filesystem::exists(out_path)) {
-                /** Try to open the file with exclusive write access */
-                std::ofstream file(out_path, std::ios::binary | std::ios::in | std::ios::out);
-                if (!file.is_open()) {
-                    locked_files.push_back(out_path);
-                }
-            }
+        const int32_t err = mz_zip_reader_open_file(reader.handle, zip_path.c_str());
+        if (err != MZ_OK) {
+            logger.log("Failed to open zip file: {} (error: {})", zip_path, err);
+            return locked_files;
         }
 
-        err = mz_zip_reader_goto_next_entry(zip_reader);
-    }
+        mz_zip_file* file_info = nullptr;
+        std::filesystem::path relative;
+        int32_t next_err = mz_zip_reader_goto_first_entry(reader.handle);
+        while (next_err == MZ_OK) {
+            if (read_entry_path(reader.handle, file_info, relative)) {
+                const std::string_view filename(file_info->filename);
+                const bool is_directory = filename.back() == '/' || filename.back() == '\\';
+                if (!is_directory) {
+                    const auto out_path = std::filesystem::path(dest_dir) / relative;
 
-    mz_zip_reader_close(zip_reader);
-    mz_zip_reader_delete(&zip_reader);
+                    /** Check if file exists at destination */
+                    if (std::filesystem::exists(out_path)) {
+                        /** Try to open the file with exclusive write access */
+                        std::ofstream file(out_path, std::ios::binary | std::ios::in | std::ios::out);
+                        if (!file.is_open()) {
+                            locked_files.push_back(out_path.string());
+                        }
+                    }
+                }
+            } else {
+                logger.warn("Skipping invalid or unsafe zip entry while checking locked files: {}", zip_path);
+            }
+
+            next_err = mz_zip_reader_goto_next_entry(reader.handle);
+        }
+    } catch (const std::exception& e) {
+        logger.warn("Failed to inspect locked files in '{}': {}", zip_path, e.what());
+    }
 
     return locked_files;
 }

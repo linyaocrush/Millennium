@@ -35,6 +35,8 @@
 #include "millennium/filesystem.h"
 #include "millennium/logger.h"
 #include "millennium/encoding.h"
+#include "millennium/crypto.h"
+#include "millennium/update_release.h"
 #include "millennium/zip.h"
 #ifdef _WIN32
 #include "millennium/plat_msg.h"
@@ -102,41 +104,46 @@ void millennium_updater::check_for_updates(const std::string& channel_override)
         return;
     }
 
+    if (channel != "stable" && channel != "beta") {
+        logger.warn("Unknown Millennium update channel '{}', skipping update check.", channel);
+        return;
+    }
+
     logger.log("Checking for updates on {} channel...", channel);
     std::string response;
 
     try {
-        response = Http::Get(GITHUB_API_URL, false);
-        if (response.empty()) {
-            LOG_ERROR("Empty response from GitHub API, skipping update check.");
-            return;
-        }
-        auto response_data = nlohmann::json::parse(response);
-        if (!response_data.is_array() || response_data.empty()) {
-            LOG_ERROR("Invalid response from GitHub API: expected non-empty array.");
-            return;
-        }
-
         nlohmann::json latest_release;
-        for (auto& release : response_data) {
-            if (!release.is_object()) {
-                logger.warn("Skipping invalid release data in API response.");
-                continue;
+        constexpr size_t per_page = 100;
+
+        for (size_t page = 1; ; ++page) {
+            const std::string request_url = std::format("{}?per_page={}&page={}", GITHUB_API_URL, per_page, page);
+            response = Http::Get(request_url.c_str(), false);
+            if (response.empty()) {
+                LOG_ERROR("Empty response from GitHub API, skipping update check.");
+                return;
             }
 
-            if (channel == "beta") {
-                latest_release = release;
-                break;
+            auto response_data = nlohmann::json::parse(response);
+            if (!response_data.is_array()) {
+                LOG_ERROR("Invalid response from GitHub API: expected an array.");
+                return;
             }
+            if (response_data.empty()) break;
 
-            if (!release.value("prerelease", true)) {
-                latest_release = release;
+            auto selected = update_release::select_latest(response_data, channel);
+            if (selected.has_value()) {
+                latest_release = std::move(*selected);
                 break;
             }
+            if (response_data.size() < per_page) break;
         }
 
-        if (latest_release.empty()) {
-            logger.warn("No stable releases found in GitHub API response.");
+        if (latest_release.is_null() || latest_release.empty()) {
+            logger.warn("No eligible Millennium releases found for channel '{}'.", channel);
+            std::lock_guard<std::mutex> lock(m_state_mutex);
+            m_has_updates = false;
+            m_latest_version = nlohmann::json{};
             return;
         }
 
@@ -205,11 +212,7 @@ std::optional<nlohmann::json> millennium_updater::find_asset(const nlohmann::jso
     return std::nullopt;
 #endif
 
-    std::string target_name = "millennium-" + release_info.value("tag_name", "") + "-" + platform_suffix;
-    for (auto& asset : release_info["assets"]) {
-        if (asset.value("name", "") == target_name) return asset;
-    }
-    return std::nullopt;
+    return update_release::find_platform_asset(release_info, platform_suffix);
 }
 
 void millennium_updater::dispatch_progress_to_frontend(std::string status, double progress, bool is_complete)
@@ -278,14 +281,15 @@ void millennium_updater::cleanup()
 #endif
 }
 
-void millennium_updater::win32_move_old_millennium_version([[maybe_unused]] std::vector<std::string> lockedFiles)
+std::vector<std::pair<std::filesystem::path, std::filesystem::path>> millennium_updater::win32_move_old_millennium_version([[maybe_unused]] std::vector<std::string> lockedFiles)
 {
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moved_files;
 #ifdef _WIN32
     std::filesystem::path steam_path = platform::get_steam_path();
 
     if (steam_path.empty()) {
         logger.warn("Steam path not found, skipping old Millennium cleanup.");
-        return;
+        return moved_files;
     }
 
     std::filesystem::path temp_path = steam_path / MILLENNIUM_UPDATER_TEMP_DIR;
@@ -295,7 +299,7 @@ void millennium_updater::win32_move_old_millennium_version([[maybe_unused]] std:
     std::filesystem::create_directories(temp_path, ec);
     if (ec) {
         logger.warn("Failed to create temporary directory for moving old Millennium files: {}", ec.message());
-        return;
+        return moved_files;
     }
 
     bool any_files_moved = false;
@@ -329,6 +333,7 @@ void millennium_updater::win32_move_old_millennium_version([[maybe_unused]] std:
 
         logger.log("Successfully moved old file {} to {} and queued for deletion", source_path.string(), dest_path.string());
         any_files_moved = true;
+        moved_files.emplace_back(source_path, dest_path);
     }
 
     // No files were moved, so delete the temporary directory
@@ -341,11 +346,32 @@ void millennium_updater::win32_move_old_millennium_version([[maybe_unused]] std:
 
     logger.log("Old Millennium version cleanup completed. Files moved: {}", any_files_moved);
 #endif
+    return moved_files;
 }
 
-void millennium_updater::update_impl(const std::string& downloadUrl, const size_t downloadSize)
+void millennium_updater::update_impl(const std::string& downloadUrl, const size_t downloadSize, const std::string& checksumUrl)
 {
     std::filesystem::path tempFilePath;
+#ifdef _WIN32
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> movedFiles;
+
+    auto restore_moved_files = [&movedFiles]()
+    {
+        for (auto it = movedFiles.rbegin(); it != movedFiles.rend(); ++it) {
+            if (!MoveFileExW(it->second.wstring().c_str(), it->first.wstring().c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                const DWORD error = GetLastError();
+                logger.warn("Failed to restore {} from {} (error: {})", it->first.string(), it->second.string(), error);
+            } else {
+                logger.log("Restored locked file {} after failed update", it->first.string());
+            }
+        }
+        movedFiles.clear();
+    };
+#else
+    auto restore_moved_files = []()
+    {
+    };
+#endif
 
     auto cleanup_temp_file = [&tempFilePath]()
     {
@@ -392,9 +418,30 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
             this->dispatch_progress_to_frontend("Downloading update assets...", progress, false);
         });
 
+        if (downloadSize > 0) {
+            std::error_code size_ec;
+            const auto actual_size = std::filesystem::file_size(tempFilePath, size_ec);
+            if (size_ec || actual_size != downloadSize) {
+                throw std::runtime_error(std::format("Update archive size mismatch: expected {}, got {}", downloadSize, actual_size));
+            }
+        }
+
+        this->dispatch_progress_to_frontend("Verifying update checksum...", 50.0, false);
+        const std::string checksum_response = Http::Get(checksumUrl.c_str(), false);
+        auto expected_checksum = update_release::parse_sha256(checksum_response);
+        if (!expected_checksum.has_value()) {
+            throw std::runtime_error("Invalid or empty SHA-256 checksum for Millennium update");
+        }
+
+        const std::string actual_checksum = Crypto::sha256_file(tempFilePath);
+        if (actual_checksum.empty() || actual_checksum != *expected_checksum) {
+            throw std::runtime_error(std::format("Millennium update SHA-256 mismatch: expected {}, got {}", *expected_checksum, actual_checksum));
+        }
+        logger.log("Verified Millennium update SHA-256: {}", actual_checksum);
+
 #ifdef _WIN32
         auto lockedFiles = Util::GetLockedFiles(tempFilePath.string(), platform::get_steam_path().generic_string());
-        win32_move_old_millennium_version(lockedFiles);
+        movedFiles = win32_move_old_millennium_version(lockedFiles);
 #endif
         logger.log("Extracting to {}", platform::get_steam_path().generic_string());
         bool extracted = Util::ExtractZipArchive(tempFilePath.string(), platform::get_steam_path().generic_string(), [this](int current, int total, const char*)
@@ -405,7 +452,8 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
         });
 
         if (!extracted) {
-            throw std::runtime_error("Failed to extract update archive. The download may be corrupt or an unsupported format.");
+            restore_moved_files();
+            throw std::runtime_error("Failed to extract update archive. The download may be corrupt, unsafe, or an unsupported format.");
         }
 
         std::error_code ec;
@@ -419,12 +467,14 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
 
     } catch (const std::exception& e) {
         LOG_ERROR("Update failed: {}", e.what());
+        restore_moved_files();
         this->dispatch_progress_to_frontend(std::format("Update failed: {}", e.what()), 0.0f, true);
         cleanup_temp_file();
         update_state(false);
         throw;
     } catch (...) {
         LOG_ERROR("Update failed with unknown exception.");
+        restore_moved_files();
         this->dispatch_progress_to_frontend("Update failed with unknown error", 0.0f, true);
         cleanup_temp_file();
         update_state(false);
@@ -440,6 +490,7 @@ bool millennium_updater::is_pending_restart()
 
 void millennium_updater::update(const std::string& downloadUrl, const size_t downloadSize, bool background)
 {
+    std::string checksumUrl;
     {
         std::lock_guard<std::mutex> lock(m_state_mutex);
 
@@ -453,13 +504,27 @@ void millennium_updater::update(const std::string& downloadUrl, const size_t dow
             return;
         }
 
+        auto asset = find_asset(m_latest_version);
+        if (!asset.has_value() || asset->value("browser_download_url", std::string{}) != downloadUrl) {
+            throw std::runtime_error("Refusing update: download URL does not match the latest verified platform asset");
+        }
+
+        auto checksum_asset = update_release::find_checksum_asset(m_latest_version, *asset);
+        if (!checksum_asset.has_value()) {
+            throw std::runtime_error("Refusing update: release does not provide a SHA-256 checksum asset");
+        }
+        checksumUrl = checksum_asset->value("browser_download_url", std::string{});
+        if (checksumUrl.empty()) {
+            throw std::runtime_error("Refusing update: checksum asset has no download URL");
+        }
+
         m_update_in_progress = true;
     }
 
-    const auto start_update = [this, downloadUrl, downloadSize]()
+    const auto start_update = [this, downloadUrl, downloadSize, checksumUrl]()
     {
         try {
-            update_impl(downloadUrl, downloadSize);
+            update_impl(downloadUrl, downloadSize, checksumUrl);
         } catch (const std::exception& e) {
             LOG_ERROR("Background update thread caught exception: {}", e.what());
         } catch (...) {

@@ -11,7 +11,11 @@ set(TEST_SOURCES
   rpc_test.cc
   plugin_manager_test.cc
   plugin_manager_test_stubs.cc
+  release_updater_test.cc
   ${CMAKE_SOURCE_DIR}/src/engine/auth.cc
+  ${CMAKE_SOURCE_DIR}/src/engine/update_release.cc
+  ${CMAKE_SOURCE_DIR}/src/system/crypto.cc
+  ${CMAKE_SOURCE_DIR}/src/util/zip.cc
   ${CMAKE_SOURCE_DIR}/src/engine/plugin_manager.cc
   ${CMAKE_SOURCE_DIR}/src/engine/star_parser.cc
   ${CMAKE_SOURCE_DIR}/src/engine/target_url.cc
@@ -43,11 +47,11 @@ target_include_directories(millennium_cpp_tests PRIVATE
   ${luajit_SOURCE_DIR}/src
 )
 
-target_link_libraries(millennium_cpp_tests PRIVATE Catch2::Catch2WithMain libcurl nlohmann_json::nlohmann_json Threads::Threads luajit::lib)
+target_link_libraries(millennium_cpp_tests PRIVATE Catch2::Catch2WithMain libcurl minizip nlohmann_json::nlohmann_json Threads::Threads luajit::lib)
 
 if(WIN32)
   target_compile_definitions(millennium_cpp_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
-  target_link_libraries(millennium_cpp_tests PRIVATE bcrypt advapi32 ws2_32)
+  target_link_libraries(millennium_cpp_tests PRIVATE bcrypt crypt32 advapi32 ws2_32)
 else()
   target_compile_definitions(millennium_cpp_tests PRIVATE _GNU_SOURCE)
   find_package(OpenSSL REQUIRED)

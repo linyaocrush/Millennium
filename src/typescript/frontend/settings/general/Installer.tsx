@@ -246,7 +246,13 @@ export class Installer {
 			}, []);
 
 			useEffect(() => {
-				event?.isComplete && setTimeout(() => OnInstallComplete(), 1000);
+				if (!event?.isComplete) return;
+				if (event.success === false) {
+					ShowMessageBox(event.status || locale.errorFailedToStartThemeInstaller, locale.errorMessageTitle);
+					return;
+				}
+				const timeout = setTimeout(() => OnInstallComplete(), 1000);
+				return () => clearTimeout(timeout);
 			}, [event]);
 
 			return <renderProps.onProgressUpdate status={event?.status ?? locale.strUnknown} />;

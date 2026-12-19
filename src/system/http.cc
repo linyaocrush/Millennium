@@ -36,6 +36,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <memory>
 #include <stdexcept>
 #include <thread>
 
@@ -80,77 +81,125 @@ static void apply_proxy(CURL* curl)
     }
 }
 
+namespace
+{
+struct CurlDeleter
+{
+    void operator()(CURL* handle) const
+    {
+        if (handle) curl_easy_cleanup(handle);
+    }
+};
+using CurlHandle = std::unique_ptr<CURL, CurlDeleter>;
+
+struct FileCloser
+{
+    void operator()(FILE* file) const
+    {
+        if (file) fclose(file);
+    }
+};
+using FileHandle = std::unique_ptr<FILE, FileCloser>;
+
+long get_http_status(CURL* curl)
+{
+    long status = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    return status;
+}
+
+/** Number of times a retryable HTTP request is attempted before giving up. */
+constexpr int kMaxHttpAttempts = 3;
+
+bool is_retryable_http_failure(CURLcode res, long http_status)
+{
+    if (res != CURLE_OK) return true;
+    return http_status == 429 || http_status >= 500;
+}
+} // namespace
+
 namespace Http
 {
 
 std::string Get(const char* url, bool retry, const long timeout)
 {
-    CURL* curl;
-    CURLcode res;
+    CurlHandle curl(curl_easy_init());
+    if (!curl) throw HttpError("Failed to initialize curl for GET request");
+
+    CURLcode res = CURLE_OK;
+    long http_status = 0;
     std::string response;
 
-    curl = curl_easy_init();
-    if (curl) {
-        curl_easy_setopt(curl, CURLOPT_URL, url);
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteByteCallback);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-        curl_easy_setopt(curl, CURLOPT_USERAGENT, MILLENNIUM_USERAGENT);
-        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT, timeout);
-        apply_proxy(curl);
+    curl_easy_setopt(curl.get(), CURLOPT_URL, url);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, WriteByteCallback);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, MILLENNIUM_USERAGENT);
+    curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, timeout);
+    apply_proxy(curl.get());
 
-        while (true) {
-            res = curl_easy_perform(curl);
-            if (res == CURLE_OK) {
-                break;
-            }
-            if (!retry) {
-                curl_easy_cleanup(curl);
-                throw HttpError(std::string("curl GET failed: ") + curl_easy_strerror(res));
-            }
-            if (millennium_lifecycle::get().terminate.flag.load()) {
+    for (int attempt = 1;; ++attempt) {
+        response.clear();
+        res = curl_easy_perform(curl.get());
+        http_status = get_http_status(curl.get());
+        if (res == CURLE_OK && http_status >= 200 && http_status < 300) break;
+
+        const bool retryable = is_retryable_http_failure(res, http_status);
+        if (!retry || !retryable || attempt >= kMaxHttpAttempts || millennium_lifecycle::get().terminate.flag.load()) {
+            if (millennium_lifecycle::get().terminate.flag.load() && retry) {
                 throw HttpError("Thread termination flag is set, aborting HTTP request.");
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+            if (res == CURLE_OK) {
+                throw HttpError("curl GET failed: HTTP " + std::to_string(http_status));
+            }
+            throw HttpError(std::string("curl GET failed: ") + curl_easy_strerror(res));
         }
-        curl_easy_cleanup(curl);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
     return response;
 }
 
 std::string Post(const char* url, const std::string& postData, bool retry)
 {
-    CURL* curl;
-    CURLcode res;
+    CurlHandle curl(curl_easy_init());
+    if (!curl) throw HttpError("Failed to initialize curl for POST request");
+
+    CURLcode res = CURLE_OK;
+    long http_status = 0;
     std::string response;
 
-    curl = curl_easy_init();
-    if (curl) {
-        curl_easy_setopt(curl, CURLOPT_URL, url);
-        curl_easy_setopt(curl, CURLOPT_POST, 1L);
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, postData.c_str());
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, postData.size());
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteByteCallback);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-        curl_easy_setopt(curl, CURLOPT_USERAGENT, MILLENNIUM_USERAGENT);
-        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
-        apply_proxy(curl);
+    curl_easy_setopt(curl.get(), CURLOPT_URL, url);
+    curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, postData.c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE, postData.size());
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, WriteByteCallback);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, MILLENNIUM_USERAGENT);
+    curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, 30L);
+    apply_proxy(curl.get());
 
-        while (true) {
-            res = curl_easy_perform(curl);
-            if (!retry || res == CURLE_OK) {
-                break;
-            }
+    for (int attempt = 1;; ++attempt) {
+        response.clear();
+        res = curl_easy_perform(curl.get());
+        http_status = get_http_status(curl.get());
+        if (res == CURLE_OK && http_status >= 200 && http_status < 300) break;
 
-            if (millennium_lifecycle::get().terminate.flag.load()) {
+        const bool retryable = is_retryable_http_failure(res, http_status);
+        if (!retry || !retryable || attempt >= kMaxHttpAttempts || millennium_lifecycle::get().terminate.flag.load()) {
+            if (millennium_lifecycle::get().terminate.flag.load() && retry) {
                 throw HttpError("Thread termination flag is set, aborting HTTP request.");
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+            if (res == CURLE_OK) {
+                throw HttpError("curl POST failed: HTTP " + std::to_string(http_status));
+            }
+            throw HttpError(std::string("curl POST failed: ") + curl_easy_strerror(res));
         }
-        curl_easy_cleanup(curl);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
     return response;
 }
@@ -159,48 +208,47 @@ void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, 
 {
     const auto& [url, expectedSize] = download_info;
 
-    CURL* curl = curl_easy_init();
+    CurlHandle curl(curl_easy_init());
     if (!curl) throw std::runtime_error("Failed to initialize curl");
 
-    FILE* fp = fopen(destPath.string().c_str(), "wb");
-    if (!fp) {
-        curl_easy_cleanup(curl);
-        throw std::runtime_error("Failed to open file: " + destPath.string());
-    }
+    FileHandle fp(fopen(destPath.string().c_str(), "wb"));
+    if (!fp) throw std::runtime_error("Failed to open file: " + destPath.string());
 
-    CURLcode res;
-    DownloadData downloadData = { fp, 0, progressCallback, expectedSize };
+    CURLcode res = CURLE_OK;
+    DownloadData downloadData = { fp.get(), 0, progressCallback, expectedSize };
+
+    curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_LIMIT, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME, 30L);
+    apply_proxy(curl.get());
 
     if (!expectedSize) {
-        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
-        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-        apply_proxy(curl);
-
-        res = curl_easy_perform(curl);
+        curl_easy_setopt(curl.get(), CURLOPT_NOBODY, 1L);
+        res = curl_easy_perform(curl.get());
         if (res == CURLE_OK) {
-            curl_off_t contentLength;
-            if (curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &contentLength) == CURLE_OK && contentLength > 0) {
+            curl_off_t contentLength = 0;
+            if (curl_easy_getinfo(curl.get(), CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &contentLength) == CURLE_OK && contentLength > 0) {
                 downloadData.totalSize = static_cast<size_t>(contentLength);
             }
         }
     }
 
-    curl_easy_setopt(curl, CURLOPT_NOBODY, 0L);
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteFileCallback);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &downloadData);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, MILLENNIUM_USERAGENT);
-    apply_proxy(curl);
+    curl_easy_setopt(curl.get(), CURLOPT_NOBODY, 0L);
+    curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, WriteFileCallback);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &downloadData);
+    curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, MILLENNIUM_USERAGENT);
+    apply_proxy(curl.get());
 
-    res = curl_easy_perform(curl);
+    res = curl_easy_perform(curl.get());
+    const long response_code = get_http_status(curl.get());
+    const size_t downloaded = downloadData.downloaded;
+    const size_t total_size = downloadData.totalSize;
 
-    long response_code = 0;
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
-
-    fclose(fp);
-    curl_easy_cleanup(curl);
+    fp.reset();
 
     if (res != CURLE_OK) {
         std::filesystem::remove(destPath);
@@ -212,8 +260,13 @@ void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, 
         throw std::runtime_error("Download failed: HTTP " + std::to_string(response_code));
     }
 
+    if (expectedSize > 0 && downloaded != expectedSize) {
+        std::filesystem::remove(destPath);
+        throw std::runtime_error("Download failed: expected " + std::to_string(expectedSize) + " bytes, received " + std::to_string(downloaded));
+    }
+
     if (progressCallback) {
-        progressCallback(downloadData.downloaded, downloadData.totalSize);
+        progressCallback(downloaded, total_size);
     }
 }
 

@@ -32,9 +32,12 @@
 #include "millennium/types.h"
 #include "millennium/fwd_decl.h"
 #include "millennium/thread_pool.h"
+#include <filesystem>
 #include <string>
 #include <mutex>
 #include <optional>
+#include <utility>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 class millennium_updater
@@ -46,17 +49,17 @@ class millennium_updater
     json has_any_updates();
     bool is_pending_restart();
     void update(const std::string& downloadUrl, const size_t downloadSize, bool background);
-    void win32_move_old_millennium_version(std::vector<std::string> lockedFiles);
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> win32_move_old_millennium_version(std::vector<std::string> lockedFiles);
     void win32_update_legacy_shims();
     void cleanup();
     void shutdown();
     void set_ipc_main(std::shared_ptr<ipc_main> ipc_main);
 
   private:
-    static constexpr const char* GITHUB_API_URL = "https://api.github.com/repos/SteamClientHomebrew/Millennium/releases";
+    static constexpr const char* GITHUB_API_URL = "https://api.github.com/repos/linyaocrush/Millennium/releases";
 
     std::string parse_version(const std::string& version);
-    void update_impl(const std::string& downloadUrl, const size_t downloadSize);
+    void update_impl(const std::string& downloadUrl, const size_t downloadSize, const std::string& checksumUrl);
     std::optional<json> find_asset(const json& release_info);
     void dispatch_progress_to_frontend(std::string status, double progress, bool is_complete);
 

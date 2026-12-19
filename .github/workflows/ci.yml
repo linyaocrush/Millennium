@@ -43,6 +43,14 @@ jobs:
         id: get_version
         run: |
           cd scripts && npx semantic-release --dry-run --no-ci
+          cd ..
+          NEXT_VERSION=$(awk -F= '/^version=/{value=$2} END{print value}' "$GITHUB_OUTPUT")
+          CURRENT_VERSION=$(sed -n '2s/^v//p' scripts/version | tr -d '\r')
+          if [ -n "$NEXT_VERSION" ] && ! git tag --list "v$CURRENT_VERSION" | grep -q . && [ "$NEXT_VERSION" != "$CURRENT_VERSION" ]; then
+            echo "Release baseline mismatch: scripts/version is v$CURRENT_VERSION, but semantic-release wants v$NEXT_VERSION." >&2
+            echo "For a new fork baseline, remove inherited upstream tags or fix the version calculation before releasing." >&2
+            exit 1
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -54,6 +62,10 @@ jobs:
       pull-requests: write
 
     runs-on: windows-latest
+    env:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    outputs:
+      windows_artifact: ${{ steps.select_artifact.outputs.name }}
 
     steps:
       - name: Checkout repository
@@ -127,9 +139,10 @@ jobs:
 
       - name: Sign Millennium Build
         id: sign_artifact
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         uses: signpath/github-action-submit-signing-request@v1.1
         with:
-          api-token: "${{ secrets.SIGNPATH_API_TOKEN }}"
+          api-token: "${{ env.SIGNPATH_API_TOKEN }}"
           organization-id: "f90532fc-e58c-4863-bc0d-72623720335f"
           project-slug: "Millennium"
           signing-policy-slug: "release-signing"
@@ -140,11 +153,22 @@ jobs:
 
       - name: Upload Signed Build Release
         id: upload-signed-artifact
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         uses: actions/upload-artifact@v4
         with:
           include-hidden-files: true
           name: signed-millennium-windows
           path: D:\a\Millennium\Millennium\signed-millennium
+
+      - name: Select Windows release artifact
+        id: select_artifact
+        shell: pwsh
+        run: |
+          if ($env:SIGNPATH_API_TOKEN) {
+            "name=signed-millennium-windows" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "name=unsigned-millennium-windows" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
 
   build-linux:
     needs: prepare
@@ -347,7 +371,7 @@ jobs:
       - name: Download Windows Build
         uses: actions/download-artifact@v4
         with:
-          name: signed-millennium-windows
+          name: ${{ needs.build-windows.outputs.windows_artifact }}
           path: ./artifacts/windows
 
       - name: Download Linux Build

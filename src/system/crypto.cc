@@ -30,11 +30,24 @@
 
 #include "millennium/crypto.h"
 
+#include <array>
 #include <cstdint>
+#include <fstream>
 #include <string>
 #include <vector>
 
 static constexpr std::string_view BLOB_PREFIX = "MGCRYPT:v1:";
+
+static std::string digest_to_hex(const uint8_t* digest, size_t size)
+{
+    static constexpr char hex[] = "0123456789abcdef";
+    std::string result(size * 2, '0');
+    for (size_t i = 0; i < size; ++i) {
+        result[i * 2] = hex[(digest[i] >> 4) & 0x0F];
+        result[i * 2 + 1] = hex[digest[i] & 0x0F];
+    }
+    return result;
+}
 
 static const char kB64Chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -100,6 +113,52 @@ static std::vector<uint8_t> base64_decode(const std::string& s)
 
 #include <windows.h>
 #include <wincrypt.h>
+#include <bcrypt.h>
+
+std::string Crypto::sha256_file(const std::filesystem::path& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return {};
+
+    struct algorithm_guard
+    {
+        BCRYPT_ALG_HANDLE handle{};
+        ~algorithm_guard()
+        {
+            if (handle) BCryptCloseAlgorithmProvider(handle, 0);
+        }
+    } algorithm;
+
+    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm.handle, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) return {};
+
+    DWORD object_size = 0;
+    DWORD bytes_returned = 0;
+    if (!BCRYPT_SUCCESS(BCryptGetProperty(algorithm.handle, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&object_size), sizeof(object_size), &bytes_returned, 0))) return {};
+
+    std::vector<uint8_t> hash_object(object_size);
+    struct hash_guard
+    {
+        BCRYPT_HASH_HANDLE handle{};
+        ~hash_guard()
+        {
+            if (handle) BCryptDestroyHash(handle);
+        }
+    } hash;
+
+    if (!BCRYPT_SUCCESS(BCryptCreateHash(algorithm.handle, &hash.handle, hash_object.data(), static_cast<ULONG>(hash_object.size()), nullptr, 0, 0))) return {};
+
+    std::array<char, 16384> buffer{};
+    while (file) {
+        file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        const auto count = file.gcount();
+        if (count > 0 && !BCRYPT_SUCCESS(BCryptHashData(hash.handle, reinterpret_cast<const PUCHAR>(buffer.data()), static_cast<ULONG>(count), 0))) return {};
+    }
+    if (!file.eof()) return {};
+
+    std::array<uint8_t, 32> digest{};
+    if (!BCRYPT_SUCCESS(BCryptFinishHash(hash.handle, digest.data(), static_cast<ULONG>(digest.size()), 0))) return {};
+    return digest_to_hex(digest.data(), digest.size());
+}
 
 std::string Crypto::encrypt(const std::string& plaintext)
 {
@@ -172,6 +231,38 @@ static std::array<uint8_t, 32> derive_machine_key()
     EVP_DigestFinal_ex(ctx, key.data(), &out_len);
     EVP_MD_CTX_free(ctx);
     return key;
+}
+
+std::string Crypto::sha256_file(const std::filesystem::path& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return {};
+
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    if (!ctx) return {};
+    struct context_guard
+    {
+        EVP_MD_CTX* ctx;
+        ~context_guard()
+        {
+            EVP_MD_CTX_free(ctx);
+        }
+    } guard{ ctx };
+
+    if (EVP_DigestInit_ex(ctx, EVP_sha256(), nullptr) != 1) return {};
+
+    std::array<char, 16384> buffer{};
+    while (file) {
+        file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        const auto count = file.gcount();
+        if (count > 0 && EVP_DigestUpdate(ctx, buffer.data(), static_cast<size_t>(count)) != 1) return {};
+    }
+    if (!file.eof()) return {};
+
+    std::array<uint8_t, 32> digest{};
+    unsigned int digest_size = 0;
+    if (EVP_DigestFinal_ex(ctx, digest.data(), &digest_size) != 1 || digest_size != digest.size()) return {};
+    return digest_to_hex(digest.data(), digest.size());
 }
 
 std::string Crypto::encrypt(const std::string& plaintext)

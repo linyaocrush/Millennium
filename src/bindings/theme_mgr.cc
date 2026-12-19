@@ -304,7 +304,7 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
             { "owner", owner },
             { "repo",  repo  }
         };
-        auto response_str = Http::Post("https://steambrew.app/api/v2/update", postBody.dump());
+        auto response_str = Http::Post("https://steambrew.app/api/v2/update", postBody.dump(), false);
         auto response = nlohmann::json::parse(response_str);
 
         std::string downloadUrl = response.value("data", nlohmann::json::object()).value("download", "");
@@ -426,7 +426,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
             { "owner", owner },
             { "repo",  repo  }
         };
-        auto response_str = Http::Post("https://steambrew.app/api/v2/update", postBody.dump());
+        auto response_str = Http::Post("https://steambrew.app/api/v2/update", postBody.dump(), false);
         auto response = nlohmann::json::parse(response_str);
 
         std::string downloadUrl = response.value("data", nlohmann::json::object()).value("download", "");
