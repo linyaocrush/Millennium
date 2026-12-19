@@ -2,6 +2,42 @@ import { pluginSelf } from '@steambrew/sdk';
 import { CommonPatchTypes, ConditionalControlFlow, ConditionalPatch, ConditionalControlFlowType as ModuleType } from '../types';
 import { settingsManager } from '../utils/settings-manager';
 
+const RESOURCE_LOAD_TIMEOUT_MS = 5000;
+const pendingInjections = new Set<Promise<void>>();
+
+function registerInjection(task: Promise<void>): Promise<void> {
+	pendingInjections.add(task);
+	task.then(
+		() => pendingInjections.delete(task),
+		() => pendingInjections.delete(task),
+	);
+	return task;
+}
+
+function appendResourceAndWait(document: Document, element: HTMLLinkElement | HTMLScriptElement): Promise<void> {
+	return new Promise((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			element.removeEventListener('load', finish);
+			element.removeEventListener('error', finish);
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(finish, RESOURCE_LOAD_TIMEOUT_MS);
+
+		element.addEventListener('load', finish);
+		element.addEventListener('error', finish);
+
+		try {
+			(document.head ?? document.documentElement).appendChild(element);
+		} catch {
+			finish();
+		}
+	});
+}
+
 export const DOMModifier = {
 	/**
 	 * Append a StyleSheet to DOM from raw text
@@ -19,34 +55,47 @@ export const DOMModifier = {
 	 * @param document Target document to append StyleSheet to
 	 * @param localPath relative/absolute path to CSS module
 	 */
-	AddStyleSheet: async (document: Document, localPath: string) => {
-		if (!(await settingsManager.whenReady()).general.injectCSS) return;
-		if (document.querySelectorAll(`link[href='${localPath}']`).length) return;
+	AddStyleSheet: (document: Document, localPath: string): Promise<void> => {
+		const task = (async () => {
+			if (!(await settingsManager.whenReady()).general.injectCSS) return;
+			if (document.querySelectorAll(`link[href='${localPath}']`).length) return;
 
-		document.head.appendChild(
-			Object.assign(document.createElement('link'), {
+			const link = Object.assign(document.createElement('link'), {
 				href: localPath,
 				rel: 'stylesheet',
 				id: 'millennium-injected',
-			}),
-		);
+			});
+			await appendResourceAndWait(document, link);
+		})();
+		return registerInjection(task);
 	},
 	/**
 	 * Append a JavaScript module to DOM from loopbackhost or absolute URI
 	 * @param document Target document to append JavaScript to
 	 * @param localPath relative/absolute path to CSS module
 	 */
-	AddJavaScript: async (document: Document, localPath: string) => {
-		if (!(await settingsManager.whenReady()).general.injectJavascript) return;
-		if (document.querySelectorAll(`script[src='${localPath}'][type='module']`).length) return;
+	AddJavaScript: (document: Document, localPath: string): Promise<void> => {
+		const task = (async () => {
+			if (!(await settingsManager.whenReady()).general.injectJavascript) return;
+			if (document.querySelectorAll(`script[src='${localPath}'][type='module']`).length) return;
 
-		document.head.appendChild(
-			Object.assign(document.createElement('script'), {
+			const script = Object.assign(document.createElement('script'), {
 				src: localPath,
 				type: 'module',
 				id: 'millennium-injected',
-			}),
-		);
+			});
+			await appendResourceAndWait(document, script);
+		})();
+		return registerInjection(task);
+	},
+	/**
+	 * Resolves once every theme stylesheet/script injection started so far
+	 * has loaded (or hit its safety timeout).
+	 */
+	waitForInjections: async (): Promise<void> => {
+		while (pendingInjections.size) {
+			await Promise.allSettled(Array.from(pendingInjections));
+		}
 	},
 };
 

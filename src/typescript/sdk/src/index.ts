@@ -11,6 +11,7 @@ declare global {
 }
 
 import { Logger } from './sharedjscontext/logger';
+import { armStartupGate, notifyPluginsInjectionStarted, notifyPluginScriptFailed } from './sharedjscontext/startup-gate';
 
 class Bootstrap {
 	logger!: Logger;
@@ -109,9 +110,17 @@ class Bootstrap {
 		return script;
 	}
 
-	async appendShimsToDOM(shimList: string[]) {
+	async appendShimsToDOM(shimList: string[], pluginNames?: string[]) {
+		notifyPluginsInjectionStarted();
+
 		/** Inject the JavaScript shims into the DOM */
-		shimList?.forEach((shim) => this.appendScriptTag(shim));
+		shimList?.forEach((shim, index) => {
+			const script = this.appendScriptTag(shim);
+			const pluginName = pluginNames?.[index];
+			if (script && pluginName) {
+				script.addEventListener('error', () => notifyPluginScriptFailed(pluginName), { once: true });
+			}
+		});
 	}
 
 	async importShimsInContext(shimList: string[]) {
@@ -138,13 +147,14 @@ class Bootstrap {
 		await this.importShimsInContext(ctxShimList ?? []);
 	}
 
-	async startClient(version: string, plugins?: string[]) {
+	async startClient(version: string, plugins?: string[], pluginNames?: string[]) {
 		this.init(version);
+		armStartupGate(pluginNames ?? []);
 
 		await this.waitForClientReady();
 		await this.loadMillennium();
 
-		if (plugins?.length) this.appendShimsToDOM(plugins);
+		if (plugins?.length) this.appendShimsToDOM(plugins, pluginNames);
 	}
 }
 

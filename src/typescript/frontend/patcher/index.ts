@@ -1,10 +1,11 @@
-import { pluginSelf } from '@steambrew/sdk';
+import { notifyStartupThemeReady, pluginSelf } from '@steambrew/sdk';
 import { ConditionalControlFlowType as ModuleType, Patch, ThemeItem } from '../types';
 import { DOMModifier, classListMatch, constructThemePath } from './Dispatch';
 import { EvaluateConditions } from './v2/Conditions';
 import { PatchV1, EvaluateStatements } from './v1/Conditions';
 import { PatchRootMenu } from '../utils/root-menu';
 import { SteamLocale } from '../utils/localization-manager';
+import { Logger } from '../utils/Logger';
 
 const EvaluateModule = (module: string, type: ModuleType, document: Document) => {
 	const activeTheme: ThemeItem = pluginSelf.activeTheme;
@@ -82,6 +83,11 @@ export function addWindowBreadcrumbs(windowContext: any) {
 		windowContext.window.document.documentElement.classList.add(breadcrumb);
 	}
 
+	if (windowContext?.m_strName?.startsWith('SP DesktopLoginWindow')) {
+		addBreadCrumb('MillenniumWindow_DesktopLoginWindow');
+		return;
+	}
+
 	if (windowContext?.m_strName === 'SP Desktop_uid0') {
 		addBreadCrumb('MillenniumWindow_MainSteamWindow');
 		return;
@@ -113,7 +119,7 @@ export function addWindowBreadcrumbs(windowContext: any) {
 	}
 }
 
-export function patchDocumentContext(windowContext: any) {
+export async function patchDocumentContext(windowContext: any): Promise<void> {
 	addWindowBreadcrumbs(windowContext);
 
 	const document: Document = windowContext.window.document;
@@ -128,6 +134,8 @@ export function patchDocumentContext(windowContext: any) {
 	document.documentElement.setAttribute('data-millennium-plugin', pluginSelf?.enabledPlugins?.join(' '));
 
 	if (pluginSelf.isDefaultTheme) {
+		await DOMModifier.waitForInjections();
+		document.documentElement.setAttribute('data-millennium-theme-ready', 'true');
 		return;
 	}
 
@@ -150,12 +158,15 @@ export function patchDocumentContext(windowContext: any) {
 
 	/** Inject root colors */
 	pluginSelf?.RootColors && DOMModifier.AddStyleSheetFromText(document, pluginSelf.RootColors, 'RootColors');
+
+	await DOMModifier.waitForInjections();
+	document.documentElement.setAttribute('data-millennium-theme-ready', 'true');
 }
 
-export function patchMissedDocuments() {
-	for (const popup of g_PopupManager?.GetPopups()) {
-		if (popup?.window?.HAS_INJECTED_THEME === undefined) {
-			patchDocumentContext(popup);
+export async function patchMissedDocuments(): Promise<void> {
+	for (const popup of Array.from(g_PopupManager?.GetPopups?.() ?? [])) {
+		if ((popup as any)?.window?.HAS_INJECTED_THEME === undefined) {
+			await patchDocumentContext(popup);
 		}
 	}
 }
@@ -182,6 +193,21 @@ export async function onWindowCreatedCallback(windowContext: any): Promise<void>
 		window.dispatchEvent(new CustomEvent('millennium-main-window-ready'));
 	}
 
-	patchMissedDocuments();
-	patchDocumentContext(windowContext);
+	const windowName: string = windowContext?.m_strName ?? '';
+	const isStartupWindow =
+		windowName === 'SP Desktop_uid0' ||
+		windowName.startsWith('SP Desktop_uid') ||
+		windowName.startsWith('SP DesktopLoginWindow') ||
+		(!!pluginSelf.mainWindow && windowContext?.window === pluginSelf.mainWindow);
+
+	try {
+		await patchMissedDocuments();
+		await patchDocumentContext(windowContext);
+	} catch (error) {
+		Logger.Error('Failed to patch window context', error);
+	} finally {
+		if (isStartupWindow) {
+			notifyStartupThemeReady(windowContext?.window);
+		}
+	}
 }

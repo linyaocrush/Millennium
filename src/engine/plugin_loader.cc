@@ -328,18 +328,20 @@ void plugin_loader::setup_webkit_shims()
     }
 }
 
-std::string plugin_loader::cdp_generate_bootstrap_module(const std::vector<std::string>& modules)
+std::string plugin_loader::cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names)
 {
     const std::string preload_path = platform::get_millennium_preload_path();
     const std::string ftp_path = m_network_hook_ctl->get_ftp_url() + preload_path;
-    const std::string module_list = std::format(R"("{}")", join_strings(modules, R"(", ")"));
+    const std::string module_list = nlohmann::json(modules).dump();
+    const std::string plugin_list = nlohmann::json(plugin_names).dump();
 
-    return std::format("import('{}').then(m => (new m.default).startClient('{}', [{}]))", ftp_path, MILLENNIUM_VERSION, module_list);
+    return std::format("import('{}').then(m => (new m.default).startClient('{}', {}, {}))", ftp_path, MILLENNIUM_VERSION, module_list, plugin_list);
 }
 
 std::string plugin_loader::cdp_generate_shim_module()
 {
     std::vector<std::string> script_list;
+    std::vector<std::string> plugin_names;
     std::vector<plugin_manager::plugin_t> plugins = m_plugin_manager->get_all_plugins();
 
     /** Inject frontends in dependency order. Only this local list is sorted; the
@@ -349,6 +351,7 @@ std::string plugin_loader::cdp_generate_shim_module()
 
     /** Add the builtin Millennium plugin first so it starts loading before all others */
     script_list.push_back(std::format("{}{}/millennium-frontend.js", m_network_hook_ctl->get_ftp_url(), GetScrambledApiPathToken()));
+    plugin_names.push_back("core");
 
     for (auto& plugin : plugins) {
         if (!m_plugin_manager->is_enabled(plugin.plugin_name)) {
@@ -356,14 +359,18 @@ std::string plugin_loader::cdp_generate_shim_module()
         }
 
         if (plugin.format == plugin_manager::plugin_format::star) {
-            if (plugin.has_frontend_js) script_list.push_back(std::format("{}star/{}/bundle.js", m_network_hook_ctl->get_ftp_url(), plugin.plugin_name));
+            if (plugin.has_frontend_js) {
+                script_list.push_back(std::format("{}star/{}/bundle.js", m_network_hook_ctl->get_ftp_url(), plugin.plugin_name));
+                plugin_names.push_back(plugin.plugin_name);
+            }
             continue;
         }
 
         const auto frontEndAbs = plugin.plugin_frontend_dir.generic_string();
         script_list.push_back(utils::url::get_url_from_path(m_network_hook_ctl->get_ftp_url(), frontEndAbs));
+        plugin_names.push_back(plugin.plugin_name);
     }
-    return this->cdp_generate_bootstrap_module(script_list);
+    return this->cdp_generate_bootstrap_module(script_list, plugin_names);
 }
 
 void plugin_loader::inject_frontend_shims(bool reload_frontend)

@@ -1,4 +1,5 @@
 import ProtocolMapping from 'devtools-protocol/types/protocol-mapping';
+import { notifyPluginFrontendLoaded } from './sharedjscontext/startup-gate';
 
 const isClient = window.location.hostname === 'steamloopback.host';
 
@@ -24,6 +25,7 @@ const backendIPC = {
 		 * so we must ignore those to avoid sending empty-method calls.
 		 */
 		if (messageId !== 1) return { returnValue: null };
+		notifyPluginFrontendLoaded(contents?.pluginName ?? '');
 		const ffi = window.MILLENNIUM_PRIVATE_INTERNAL_FOREIGN_FUNCTION_INTERFACE_DO_NOT_USE;
 		if (!ffi) return { returnValue: null };
 		return ffi.call(messageId, contents.pluginName ?? '', '', []);

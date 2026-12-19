@@ -93,7 +93,7 @@ async function initializeMillennium(settings: SettingsProps) {
 		quickCss: settings?.quickCss ?? '',
 	});
 
-	patchMissedDocuments();
+	patchMissedDocuments().catch((error) => Logger.Error('Failed to patch existing windows', error));
 
 	notificationService.showNotifications();
 	fetchAvailableUpdates();

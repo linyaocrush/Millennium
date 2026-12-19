@@ -10,6 +10,7 @@ export * from './constSysfsExpr';
 export * from './utils';
 export * from './module-registry';
 export * from './logger';
+export { notifyStartupThemeReady } from './startup-gate';
 
 import { JSX } from 'react';
 import ErrorBoundaryHook from './hooks/error-boundary-hook';
