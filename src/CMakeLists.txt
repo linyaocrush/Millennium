@@ -262,7 +262,7 @@ if(NOT WIN32)
 endif()
 
 if(WIN32)
-    target_link_libraries(Millennium user32 ws2_32 crypt32 winhttp rpcrt4 secur32 bcrypt iphlpapi dbghelp schannel normaliz winmm)
+    target_link_libraries(Millennium user32 ws2_32 crypt32 winhttp rpcrt4 secur32 bcrypt advapi32 iphlpapi dbghelp schannel normaliz winmm)
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         target_link_options(Millennium PRIVATE /NODEFAULTLIB:LIBCMT)
     endif()

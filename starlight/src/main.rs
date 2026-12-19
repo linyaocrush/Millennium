@@ -130,7 +130,13 @@ fn main() {
     let cfg_path = resolve_config(cli.dir.as_deref(), &cli.config);
 
     let result = match cli.command.unwrap_or(Command::Pack) {
-        Command::Pack => pack::pack(&cfg_path, cli.of.as_deref(), mode, cli.source_commit.as_deref()).map(|dev| {
+        Command::Pack => pack::pack(
+            &cfg_path,
+            cli.of.as_deref(),
+            mode,
+            cli.source_commit.as_deref(),
+        )
+        .map(|dev| {
             if let Some(d) = dev {
                 mep::restart_plugin(&d.plugin_name, &d.socket, d.reload_steamui_when.is_active());
             }
@@ -141,7 +147,11 @@ fn main() {
         Command::Watch => watch::watch(
             &cfg_path,
             cli.of.as_deref(),
-            if cli.release { BuildMode::Release } else { BuildMode::Debug },
+            if cli.release {
+                BuildMode::Release
+            } else {
+                BuildMode::Debug
+            },
             cli.source_commit.as_deref(),
         ),
         Command::Lsp => {

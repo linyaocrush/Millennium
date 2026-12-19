@@ -1,6 +1,10 @@
-# Millennium
+# Millennium（个人修改版）
 
-[主页](https://steambrew.app/) • [Discord](https://steambrew.app/discord) • [文档](https://docs.steambrew.app/)
+> [!NOTE]
+> 本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的**个人修改版（Fork）**，并非官方仓库。
+> 下方的主页、Discord 和文档链接均指向**官方**资源；本仓库与原版的区别请参见 [与原版的区别](.github/docs/FORK_DIFFERENCES.md)。
+
+[主页](https://steambrew.app/)（官方） • [Discord](https://steambrew.app/discord)（官方） • [文档](https://docs.steambrew.app/)（官方）
 
 用于创建和管理 Steam 客户端主题与插件的开源模组框架。
 

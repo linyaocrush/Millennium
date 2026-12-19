@@ -76,7 +76,11 @@ pub fn scan(entries: &[SubEntry]) -> anyhow::Result<LuaScanResult> {
             fields: raw_fields
                 .into_iter()
                 .map(|(field_name, raw_type, optional)| {
-                    (field_name, parse_lua_type(&raw_type, &class_names), optional)
+                    (
+                        field_name,
+                        parse_lua_type(&raw_type, &class_names),
+                        optional,
+                    )
                 })
                 .collect(),
         })
@@ -332,7 +336,10 @@ end
 
         let fields = &raw["RpcLibraryResult"];
         assert_eq!(fields.len(), 4);
-        assert_eq!(fields[2], ("games".to_string(), "EpicGame[]|nil".to_string(), false));
+        assert_eq!(
+            fields[2],
+            ("games".to_string(), "EpicGame[]|nil".to_string(), false)
+        );
     }
 
     #[test]

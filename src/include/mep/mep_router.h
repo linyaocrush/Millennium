@@ -34,6 +34,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 
@@ -48,7 +49,7 @@ class router
     response_t dispatch(const request_t& request, const std::shared_ptr<client_context>& ctx) const;
 
   private:
-    mutable std::mutex m_mutex;
+    mutable std::shared_mutex m_mutex;
     std::unordered_map<std::string, handler_fn> m_handlers;
 };
 

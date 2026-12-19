@@ -123,7 +123,13 @@ fn walk_stmt<'a>(stmt: &Statement<'a>, ctx: &mut ScanCtx<'_>) {
                 if let Some(init) = &decl.init {
                     if let Some(name) = binding_name(&decl.id) {
                         if has_ffi_comment(ctx.source, decl.id.span().start) {
-                            if let Some(exposed) = extract_arrow_ffi(&name, init, ctx.file, ctx.source, decl.id.span().start) {
+                            if let Some(exposed) = extract_arrow_ffi(
+                                &name,
+                                init,
+                                ctx.file,
+                                ctx.source,
+                                decl.id.span().start,
+                            ) {
                                 ctx.exposed_fns.push(exposed);
                                 return;
                             }
@@ -311,7 +317,8 @@ fn extract_tuple_types(ty: &TSType) -> Vec<FfiType> {
 
 fn extract_fn_decl_ffi<'a>(fd: &Function<'a>, file: &str, source: &str) -> Option<TsExposedFn> {
     let name = fd.id.as_ref()?.name.as_str().to_string();
-    let (params, return_type, raw_params, raw_return_type) = extract_fn_signature(fd, file, source)?;
+    let (params, return_type, raw_params, raw_return_type) =
+        extract_fn_signature(fd, file, source)?;
     Some(TsExposedFn {
         name,
         params,
@@ -323,7 +330,13 @@ fn extract_fn_decl_ffi<'a>(fd: &Function<'a>, file: &str, source: &str) -> Optio
     })
 }
 
-fn extract_arrow_ffi<'a>(name: &str, expr: &Expression<'a>, file: &str, source: &str, span_start: u32) -> Option<TsExposedFn> {
+fn extract_arrow_ffi<'a>(
+    name: &str,
+    expr: &Expression<'a>,
+    file: &str,
+    source: &str,
+    span_start: u32,
+) -> Option<TsExposedFn> {
     let arrow = match expr {
         Expression::ArrowFunctionExpression(a) => a,
         _ => return None,
@@ -338,7 +351,10 @@ fn extract_arrow_ffi<'a>(name: &str, expr: &Expression<'a>, file: &str, source: 
     let raw_return_type = arrow
         .return_type
         .as_ref()
-        .map(|r| source[r.type_annotation.span().start as usize..r.type_annotation.span().end as usize].to_string())
+        .map(|r| {
+            source[r.type_annotation.span().start as usize..r.type_annotation.span().end as usize]
+                .to_string()
+        })
         .unwrap_or_else(|| "unknown".to_string());
 
     if matches!(return_type, FfiType::Unknown) {
@@ -363,7 +379,12 @@ fn extract_fn_signature<'a>(
     fd: &Function<'a>,
     file: &str,
     source: &str,
-) -> Option<(Vec<(String, FfiType)>, FfiType, Vec<(String, String)>, String)> {
+) -> Option<(
+    Vec<(String, FfiType)>,
+    FfiType,
+    Vec<(String, String)>,
+    String,
+)> {
     let name = fd
         .id
         .as_ref()
@@ -378,7 +399,10 @@ fn extract_fn_signature<'a>(
     let raw_return_type = fd
         .return_type
         .as_ref()
-        .map(|r| source[r.type_annotation.span().start as usize..r.type_annotation.span().end as usize].to_string())
+        .map(|r| {
+            source[r.type_annotation.span().start as usize..r.type_annotation.span().end as usize]
+                .to_string()
+        })
         .unwrap_or_else(|| "unknown".to_string());
 
     if matches!(return_type, FfiType::Unknown) {
@@ -391,7 +415,11 @@ fn extract_fn_signature<'a>(
     Some((params, return_type, raw_params, raw_return_type))
 }
 
-fn extract_params<'a>(params: &FormalParameters<'a>, file: &str, source: &str) -> Option<(Vec<(String, FfiType)>, Vec<(String, String)>)> {
+fn extract_params<'a>(
+    params: &FormalParameters<'a>,
+    file: &str,
+    source: &str,
+) -> Option<(Vec<(String, FfiType)>, Vec<(String, String)>)> {
     let mut result: Vec<(String, FfiType)> = Vec::new();
     let mut raw: Vec<(String, String)> = Vec::new();
     for param in &params.items {
@@ -404,7 +432,11 @@ fn extract_params<'a>(params: &FormalParameters<'a>, file: &str, source: &str) -
         let raw_ty = param
             .type_annotation
             .as_ref()
-            .map(|ann| source[ann.type_annotation.span().start as usize..ann.type_annotation.span().end as usize].to_string())
+            .map(|ann| {
+                source[ann.type_annotation.span().start as usize
+                    ..ann.type_annotation.span().end as usize]
+                    .to_string()
+            })
             .unwrap_or_else(|| "unknown".to_string());
 
         if matches!(ty, FfiType::Unknown) {
@@ -456,29 +488,57 @@ pub struct BackendCall {
 }
 
 /// Scan TS files for `backend.METHOD(...)` call expressions.
-pub fn scan_backend_calls(config_dir: &Path, entry: Option<&str>) -> anyhow::Result<Vec<BackendCall>> {
+pub fn scan_backend_calls(
+    config_dir: &Path,
+    entry: Option<&str>,
+) -> anyhow::Result<Vec<BackendCall>> {
     let mut calls = Vec::new();
     for path in find_ts_files(config_dir, entry) {
-        let source = match std::fs::read_to_string(&path) { Ok(s) => s, Err(_) => continue };
-        let rel = path.strip_prefix(config_dir).unwrap_or(&path).to_string_lossy().to_string();
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") { SourceType::tsx() } else { SourceType::ts() };
+        let source = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let rel = path
+            .strip_prefix(config_dir)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .to_string();
+        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+            SourceType::tsx()
+        } else {
+            SourceType::ts()
+        };
         let alloc = Allocator::default();
         let ret = Parser::new(&alloc, &source, source_type).parse();
-        if ret.panicked { continue; }
+        if ret.panicked {
+            continue;
+        }
         collect_backend_calls(&ret.program.body, &source, &rel, &mut calls);
     }
     Ok(calls)
 }
 
-fn collect_backend_calls<'a>(stmts: &[Statement<'a>], source: &str, file: &str, out: &mut Vec<BackendCall>) {
+fn collect_backend_calls<'a>(
+    stmts: &[Statement<'a>],
+    source: &str,
+    file: &str,
+    out: &mut Vec<BackendCall>,
+) {
     for stmt in stmts {
         collect_backend_calls_stmt(stmt, source, file, out);
     }
 }
 
-fn collect_backend_calls_stmt<'a>(stmt: &Statement<'a>, source: &str, file: &str, out: &mut Vec<BackendCall>) {
+fn collect_backend_calls_stmt<'a>(
+    stmt: &Statement<'a>,
+    source: &str,
+    file: &str,
+    out: &mut Vec<BackendCall>,
+) {
     match stmt {
-        Statement::ExpressionStatement(es) => collect_backend_calls_expr(&es.expression, source, file, out),
+        Statement::ExpressionStatement(es) => {
+            collect_backend_calls_expr(&es.expression, source, file, out)
+        }
         Statement::VariableDeclaration(vd) => {
             for decl in &vd.declarations {
                 if let Some(init) = &decl.init {
@@ -494,15 +554,29 @@ fn collect_backend_calls_stmt<'a>(stmt: &Statement<'a>, source: &str, file: &str
         Statement::IfStatement(s) => {
             collect_backend_calls_expr(&s.test, source, file, out);
             collect_backend_calls_stmt(&s.consequent, source, file, out);
-            if let Some(alt) = &s.alternate { collect_backend_calls_stmt(alt, source, file, out); }
+            if let Some(alt) = &s.alternate {
+                collect_backend_calls_stmt(alt, source, file, out);
+            }
         }
         Statement::BlockStatement(b) => collect_backend_calls(&b.body, source, file, out),
-        Statement::FunctionDeclaration(fd) => collect_backend_calls(&fd.body.as_ref().map_or([].as_slice(), |b| b.statements.as_slice()), source, file, out),
+        Statement::FunctionDeclaration(fd) => collect_backend_calls(
+            &fd.body
+                .as_ref()
+                .map_or([].as_slice(), |b| b.statements.as_slice()),
+            source,
+            file,
+            out,
+        ),
         _ => {}
     }
 }
 
-fn collect_backend_calls_expr<'a>(expr: &Expression<'a>, source: &str, file: &str, out: &mut Vec<BackendCall>) {
+fn collect_backend_calls_expr<'a>(
+    expr: &Expression<'a>,
+    source: &str,
+    file: &str,
+    out: &mut Vec<BackendCall>,
+) {
     match expr {
         Expression::CallExpression(call) => {
             // Detect `backend.METHOD(...)`
@@ -512,17 +586,26 @@ fn collect_backend_calls_expr<'a>(expr: &Expression<'a>, source: &str, file: &st
                         let method = member.property.name.to_string();
                         let arg_count = call.arguments.len();
                         let line = byte_offset_to_line(source, call.span.start as usize);
-                        out.push(BackendCall { method, arg_count, file: file.to_string(), line });
+                        out.push(BackendCall {
+                            method,
+                            arg_count,
+                            file: file.to_string(),
+                            line,
+                        });
                     }
                 }
             }
             // Recurse into callee and args
             collect_backend_calls_expr(&call.callee, source, file, out);
             for arg in &call.arguments {
-                if let Some(e) = arg.as_expression() { collect_backend_calls_expr(e, source, file, out); }
+                if let Some(e) = arg.as_expression() {
+                    collect_backend_calls_expr(e, source, file, out);
+                }
             }
         }
-        Expression::AwaitExpression(a) => collect_backend_calls_expr(&a.argument, source, file, out),
+        Expression::AwaitExpression(a) => {
+            collect_backend_calls_expr(&a.argument, source, file, out)
+        }
         Expression::ArrowFunctionExpression(af) => {
             collect_backend_calls(&af.body.statements, source, file, out);
         }
@@ -536,23 +619,45 @@ pub struct WebkitImport {
     pub line: u32,
 }
 
-pub fn scan_webkit_imports(config_dir: &Path, webkit_entry: Option<&str>) -> anyhow::Result<Vec<WebkitImport>> {
+pub fn scan_webkit_imports(
+    config_dir: &Path,
+    webkit_entry: Option<&str>,
+) -> anyhow::Result<Vec<WebkitImport>> {
     const SDK_PACKAGES: &[&str] = &["millennium"];
 
     let mut imports = Vec::new();
     for path in find_ts_files(config_dir, webkit_entry) {
-        let source = match std::fs::read_to_string(&path) { Ok(s) => s, Err(_) => continue };
-        let rel = path.strip_prefix(config_dir).unwrap_or(&path).to_string_lossy().to_string();
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") { SourceType::tsx() } else { SourceType::ts() };
+        let source = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let rel = path
+            .strip_prefix(config_dir)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .to_string();
+        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+            SourceType::tsx()
+        } else {
+            SourceType::ts()
+        };
         let alloc = Allocator::default();
         let ret = Parser::new(&alloc, &source, source_type).parse();
-        if ret.panicked { continue; }
+        if ret.panicked {
+            continue;
+        }
 
         for stmt in &ret.program.body {
             if let Statement::ImportDeclaration(import) = stmt {
                 let src = import.source.value.as_str();
-                if !SDK_PACKAGES.contains(&src) { continue; }
-                let line_num = source[..import.span.start as usize].bytes().filter(|&b| b == b'\n').count() as u32 + 1;
+                if !SDK_PACKAGES.contains(&src) {
+                    continue;
+                }
+                let line_num = source[..import.span.start as usize]
+                    .bytes()
+                    .filter(|&b| b == b'\n')
+                    .count() as u32
+                    + 1;
                 if let Some(specifiers) = &import.specifiers {
                     for spec in specifiers {
                         if let ImportDeclarationSpecifier::ImportSpecifier(s) = spec {
@@ -582,22 +687,44 @@ pub fn scan_banned_package_imports(
     entry: Option<&str>,
     banned: &[&str],
 ) -> anyhow::Result<Vec<BannedImport>> {
-
     let mut found = Vec::new();
     for path in find_ts_files(config_dir, entry) {
-        let source = match std::fs::read_to_string(&path) { Ok(s) => s, Err(_) => continue };
-        let rel = path.strip_prefix(config_dir).unwrap_or(&path).to_string_lossy().to_string();
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") { SourceType::tsx() } else { SourceType::ts() };
+        let source = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let rel = path
+            .strip_prefix(config_dir)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .to_string();
+        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+            SourceType::tsx()
+        } else {
+            SourceType::ts()
+        };
         let alloc = Allocator::default();
         let ret = Parser::new(&alloc, &source, source_type).parse();
-        if ret.panicked { continue; }
+        if ret.panicked {
+            continue;
+        }
 
         for stmt in &ret.program.body {
             if let Statement::ImportDeclaration(import) = stmt {
                 let src = import.source.value.as_str();
-                if !banned.contains(&src) { continue; }
-                let line_num = source[..import.span.start as usize].bytes().filter(|&b| b == b'\n').count() as u32 + 1;
-                found.push(BannedImport { package: src.to_string(), file: rel.clone(), line: line_num });
+                if !banned.contains(&src) {
+                    continue;
+                }
+                let line_num = source[..import.span.start as usize]
+                    .bytes()
+                    .filter(|&b| b == b'\n')
+                    .count() as u32
+                    + 1;
+                found.push(BannedImport {
+                    package: src.to_string(),
+                    file: rel.clone(),
+                    line: line_num,
+                });
             }
         }
     }

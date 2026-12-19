@@ -18,6 +18,7 @@ add_executable(millennium_child_shutdown_test
   "${_millennium_root}/src/mep/crash_event_bus.cc"
 )
 target_compile_features(millennium_child_shutdown_test PRIVATE cxx_std_23)
+target_compile_definitions(millennium_child_shutdown_test PRIVATE _GNU_SOURCE)
 # Only replace logging; use the real PluginProcess, IPC framing and child reaping.
 target_include_directories(millennium_child_shutdown_test BEFORE PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/stubs"

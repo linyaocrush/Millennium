@@ -36,16 +36,26 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-pub fn watch(config_path: &Path, out_path: Option<&Path>, mode: BuildMode, source_commit: Option<&str>) -> anyhow::Result<()> {
+pub fn watch(
+    config_path: &Path,
+    out_path: Option<&Path>,
+    mode: BuildMode,
+    source_commit: Option<&str>,
+) -> anyhow::Result<()> {
     let config_path = dunce::canonicalize(config_path)
         .map_err(|_| anyhow::anyhow!("config not found: {}", config_path.display()))?;
 
     let config_dir = config_path.parent().unwrap().to_path_buf();
     let out_owned = out_path.map(|p| p.to_path_buf());
     let source_commit_owned = source_commit.map(|s| s.to_string());
-    let dev = run_pack(&config_path, out_owned.as_deref(), mode, source_commit_owned.as_deref())
-        .ok()
-        .flatten();
+    let dev = run_pack(
+        &config_path,
+        out_owned.as_deref(),
+        mode,
+        source_commit_owned.as_deref(),
+    )
+    .ok()
+    .flatten();
 
     let session_start = Arc::new(AtomicU64::new(crate::mep::wall_us()));
     if let Some(ref d) = dev {
@@ -134,8 +144,7 @@ pub fn watch(config_path: &Path, out_path: Option<&Path>, mode: BuildMode, sourc
         // ignore changes starlight itself writes
         let millennium_dir = config_dir.join(".millennium");
         changed.retain(|p| {
-            !p.starts_with(&millennium_dir)
-                && p.extension().map_or(true, |e| e != "star")
+            !p.starts_with(&millennium_dir) && p.extension().map_or(true, |e| e != "star")
         });
         if changed.is_empty() {
             continue;
@@ -152,7 +161,12 @@ pub fn watch(config_path: &Path, out_path: Option<&Path>, mode: BuildMode, sourc
             }
         }
 
-        match run_pack(&config_path, out_owned.as_deref(), mode, source_commit_owned.as_deref()) {
+        match run_pack(
+            &config_path,
+            out_owned.as_deref(),
+            mode,
+            source_commit_owned.as_deref(),
+        ) {
             Err(()) => {}
             Ok(new_dev) => {
                 let effective_dev = new_dev.as_ref().or(dev.as_ref());

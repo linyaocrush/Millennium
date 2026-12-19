@@ -31,6 +31,7 @@
 #include "millennium/child_process.h"
 #include "millennium/logger.h"
 #include "millennium/plugin_ipc.h"
+#include "millennium/ipc_security.h"
 #include "mep/crash_event_bus.h"
 
 #include <cerrno>
@@ -563,9 +564,17 @@ std::unique_ptr<PluginProcess> spawn_plugin_process(const std::string& plugin_na
         return nullptr;
     }
 
+    if (!plugin_ipc::restrict_endpoint_to_owner(socket_path)) {
+        LOG_ERROR("[spawn] failed to restrict socket permissions for plugin '{}' ({})", plugin_name, socket_path);
+        plugin_ipc::close_fd(server_fd);
+        ::unlink(socket_path.c_str());
+        return nullptr;
+    }
+
     if (::listen(server_fd, 1) < 0) {
         LOG_ERROR("[spawn] listen() failed for plugin '{}'", plugin_name);
         plugin_ipc::close_fd(server_fd);
+        ::unlink(socket_path.c_str());
         return nullptr;
     }
 
@@ -684,6 +693,38 @@ if (client_fd >= 0) ::fcntl(client_fd, F_SETFD, FD_CLOEXEC);
     if (client_fd < 0) {
 #endif
         LOG_ERROR("[spawn] accept() failed for plugin '{}'", plugin_name);
+#ifdef _WIN32
+        TerminateProcess(hProcess, 1);
+        CloseHandle(hProcess);
+        if (hJob != INVALID_HANDLE_VALUE) CloseHandle(hJob);
+#else
+        ::kill(child_pid, SIGTERM);
+        ::waitpid(child_pid, nullptr, 0);
+#endif
+        return nullptr;
+    }
+
+    /* Reject connections that do not come from the spawned child / current user. */
+    if (!plugin_ipc::peer_is_same_user(client_fd)) {
+        LOG_ERROR("[spawn] rejected socket peer for plugin '{}': peer is not the current user", plugin_name);
+        plugin_ipc::close_fd(client_fd);
+        ::unlink(socket_path.c_str());
+#ifdef _WIN32
+        TerminateProcess(hProcess, 1);
+        CloseHandle(hProcess);
+        if (hJob != INVALID_HANDLE_VALUE) CloseHandle(hJob);
+#else
+        ::kill(child_pid, SIGTERM);
+        ::waitpid(child_pid, nullptr, 0);
+#endif
+        return nullptr;
+    }
+
+    const int64_t peer_pid = plugin_ipc::peer_process_id(client_fd);
+    if (peer_pid > 0 && static_cast<int64_t>(child_pid) != peer_pid) {
+        LOG_ERROR("[spawn] rejected socket peer for plugin '{}': expected pid {}, got {}", plugin_name, static_cast<long long>(child_pid), static_cast<long long>(peer_pid));
+        plugin_ipc::close_fd(client_fd);
+        ::unlink(socket_path.c_str());
 #ifdef _WIN32
         TerminateProcess(hProcess, 1);
         CloseHandle(hProcess);

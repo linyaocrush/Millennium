@@ -29,6 +29,9 @@
  */
 
 #include "mep/mep_server.h"
+#include "millennium/ipc_security.h"
+
+#include <stdexcept>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -228,6 +231,15 @@ void server::start()
         throw std::system_error(error, std::system_category(), "mep: bind()");
     }
 
+    if (!plugin_ipc::restrict_endpoint_to_owner(m_socket_path)) {
+        close_socket(m_server_fd);
+        m_server_fd = -1;
+        m_running = false;
+        ::DeleteFileA(m_socket_path.c_str());
+        WSACleanup();
+        throw std::runtime_error("mep: failed to restrict socket permissions");
+    }
+
     if (::listen(m_server_fd, 16) == SOCKET_ERROR) {
         const int error = WSAGetLastError();
         close_socket(m_server_fd);
@@ -244,6 +256,14 @@ void server::start()
         throw std::system_error(errno, std::generic_category(), "mep: bind()");
     }
 
+    if (!plugin_ipc::restrict_endpoint_to_owner(m_socket_path)) {
+        close_socket(m_server_fd);
+        m_server_fd = -1;
+        m_running = false;
+        ::unlink(m_socket_path.c_str());
+        throw std::runtime_error("mep: failed to restrict socket permissions");
+    }
+
     if (::listen(m_server_fd, 16) < 0) {
         close_socket(m_server_fd);
         m_server_fd = -1;
@@ -258,6 +278,19 @@ void server::start()
 void server::stop()
 {
     if (!m_running.exchange(false)) return;
+
+    /* Wake a thread blocked in accept() with a throwaway connection so shutdown
+       does not depend on platform-specific close-while-accepting behavior. */
+    if (m_accept_thread.joinable()) {
+        socket_t wake_fd = static_cast<socket_t>(::socket(AF_UNIX, SOCK_STREAM, 0));
+        if (wake_fd >= 0) {
+            sockaddr_un addr{};
+            addr.sun_family = AF_UNIX;
+            ::strncpy(addr.sun_path, m_socket_path.c_str(), sizeof(addr.sun_path) - 1);
+            ::connect(wake_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+            close_socket(wake_fd);
+        }
+    }
 
     if (m_server_fd >= 0) {
 #ifdef _WIN32
@@ -290,6 +323,17 @@ void server::accept_loop()
         socket_t client_fd = static_cast<socket_t>(::accept(m_server_fd, nullptr, nullptr));
         if (client_fd < 0) {
             if (!m_running) break;
+            continue;
+        }
+
+        if (!m_running) {
+            /* Wake-up connection used to unblock accept() during stop(). */
+            close_socket(client_fd);
+            break;
+        }
+
+        if (!plugin_ipc::peer_is_same_user(client_fd)) {
+            close_socket(client_fd);
             continue;
         }
 

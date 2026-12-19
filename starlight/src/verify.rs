@@ -355,7 +355,12 @@ fn print_section(entry: &SectionEntry, decoded: &[u8]) -> anyhow::Result<()> {
             let uncompressed = lz4_flex::block::decompress_size_prepended(&e.data)
                 .map(|v| v.len())
                 .unwrap_or(0);
-            println!("        {} ({} B compressed → {} B)", e.name, e.data.len(), uncompressed);
+            println!(
+                "        {} ({} B compressed → {} B)",
+                e.name,
+                e.data.len(),
+                uncompressed
+            );
         }
     }
     Ok(())

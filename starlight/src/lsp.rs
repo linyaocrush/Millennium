@@ -127,7 +127,10 @@ fn patch_tsconfig(plugin_dir: &Path, cfg: &crate::config::PlgConfig) -> anyhow::
                     if let Some(paths_obj) = paths.as_object_mut() {
                         paths_obj.insert(
                             "millennium".to_string(),
-                            serde_json::json!([format!("{}.millennium/lsp/webkit-ts", parent_prefix)]),
+                            serde_json::json!([format!(
+                                "{}.millennium/lsp/webkit-ts",
+                                parent_prefix
+                            )]),
                         );
                     }
 

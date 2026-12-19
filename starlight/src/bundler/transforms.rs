@@ -44,7 +44,6 @@ pub struct Rename {
     pub replacement: &'static str,
 }
 
-
 pub struct ConsoleHook {
     pub fn_name: &'static str,
     pub methods: &'static [&'static str],
@@ -253,7 +252,6 @@ fn walk_program(program: &Program<'_>, ctx: &mut Ctx<'_>) {
         walk_stmt(stmt, ctx);
     }
 }
-
 
 fn walk_stmt(stmt: &Statement<'_>, ctx: &mut Ctx<'_>) {
     match stmt {
@@ -666,13 +664,7 @@ pub fn apply_transforms(
         return source.to_string();
     }
 
-    let mut ctx = Ctx::new(
-        source,
-        inject_args,
-        renames,
-        console_hook,
-        source_map,
-    );
+    let mut ctx = Ctx::new(source, inject_args, renames, console_hook, source_map);
     walk_program(&ret.program, &mut ctx);
     apply_patches_inner(source, ctx.patches)
 }
@@ -761,7 +753,6 @@ pub static FRONTEND_RENAMES: &[Rename] = &[
         replacement: "window.PLUGIN_LIST[pluginName]",
     },
 ];
-
 
 static WEBKIT_INJECT_ARGS: &[InjectArg] = &inject_args_for_ns!("millennium");
 pub const WEBKIT_INJECT_ARGS_SLICES: &[&[InjectArg]] = &[WEBKIT_INJECT_ARGS];

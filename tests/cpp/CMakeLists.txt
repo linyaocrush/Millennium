@@ -4,22 +4,55 @@ set(TEST_SOURCES
   test_target_url.cc
   plugin_deps_test.cc
   test_theme_class_remapper.cc
-  ${CMAKE_SOURCE_DIR}/src/mep/ffi_recorder.cc
+  mep_router_test.cc
+  mep_server_test.cc
+  auth_test.cc
+  star_parser_test.cc
+  rpc_test.cc
+  plugin_manager_test.cc
+  plugin_manager_test_stubs.cc
+  ${CMAKE_SOURCE_DIR}/src/engine/auth.cc
+  ${CMAKE_SOURCE_DIR}/src/engine/plugin_manager.cc
+  ${CMAKE_SOURCE_DIR}/src/engine/star_parser.cc
   ${CMAKE_SOURCE_DIR}/src/engine/target_url.cc
   ${CMAKE_SOURCE_DIR}/src/engine/plugin_deps.cc
   ${CMAKE_SOURCE_DIR}/src/engine/theme_class_remapper.cc
+  ${CMAKE_SOURCE_DIR}/src/lua_host/rpc.cc
+  ${CMAKE_SOURCE_DIR}/src/mep/ffi_recorder.cc
+  ${CMAKE_SOURCE_DIR}/src/mep/mep_message.cc
+  ${CMAKE_SOURCE_DIR}/src/mep/mep_router.cc
+  ${CMAKE_SOURCE_DIR}/src/mep/mep_server.cc
   ${CMAKE_SOURCE_DIR}/src/util/semver.cc
 )
+
+find_package(Threads REQUIRED)
 
 add_executable(millennium_cpp_tests ${TEST_SOURCES})
 target_compile_features(millennium_cpp_tests PRIVATE cxx_std_23)
 
+# Keep the test-only logger stub ahead of the real logger header.
+target_include_directories(millennium_cpp_tests BEFORE PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+)
+
 target_include_directories(millennium_cpp_tests PRIVATE
   ${CMAKE_SOURCE_DIR}/src
   ${CMAKE_SOURCE_DIR}/src/include
+  ${CMAKE_SOURCE_DIR}/src/lua_host/include
+  ${luajit_BINARY_DIR}
+  ${luajit_SOURCE_DIR}/src
 )
 
-target_link_libraries(millennium_cpp_tests PRIVATE Catch2::Catch2WithMain libcurl nlohmann_json::nlohmann_json)
+target_link_libraries(millennium_cpp_tests PRIVATE Catch2::Catch2WithMain libcurl nlohmann_json::nlohmann_json Threads::Threads luajit::lib)
+
+if(WIN32)
+  target_compile_definitions(millennium_cpp_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+  target_link_libraries(millennium_cpp_tests PRIVATE bcrypt advapi32 ws2_32)
+else()
+  target_compile_definitions(millennium_cpp_tests PRIVATE _GNU_SOURCE)
+  find_package(OpenSSL REQUIRED)
+  target_link_libraries(millennium_cpp_tests PRIVATE OpenSSL::Crypto)
+endif()
 
 include(Catch)
 catch_discover_tests(millennium_cpp_tests)

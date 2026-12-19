@@ -99,7 +99,7 @@ pub enum Color {
 }
 
 impl Color {
-	pub fn apply(self, s: &str) -> String {
+    pub fn apply(self, s: &str) -> String {
         if !colors_enabled() {
             return s.to_owned();
         }
@@ -155,19 +155,35 @@ pub struct LogEntry {
 }
 
 pub fn entry() -> LogEntry {
-    LogEntry { tag: None, timestamp: None, overwrite: false }
+    LogEntry {
+        tag: None,
+        timestamp: None,
+        overwrite: false,
+    }
 }
 
 pub fn tag(label: impl Into<String>, color: Color) -> LogEntry {
-    LogEntry { tag: Some((label.into(), color)), timestamp: None, overwrite: false }
+    LogEntry {
+        tag: Some((label.into(), color)),
+        timestamp: None,
+        overwrite: false,
+    }
 }
 
 pub fn plugin_entry() -> LogEntry {
-    LogEntry { tag: None, timestamp: None, overwrite: false }
+    LogEntry {
+        tag: None,
+        timestamp: None,
+        overwrite: false,
+    }
 }
 
 pub fn plugin_tag(label: impl Into<String>, color: Color) -> LogEntry {
-    LogEntry { tag: Some((label.into(), color)), timestamp: None, overwrite: false }
+    LogEntry {
+        tag: Some((label.into(), color)),
+        timestamp: None,
+        overwrite: false,
+    }
 }
 
 impl LogEntry {
@@ -216,12 +232,19 @@ impl LogEntry {
                 let visible_w = label.len().max(col_w);
                 let overflow = visible_w - label.len();
                 let (pre, post) = if pad_setting > 0 {
-                    (String::new(), " ".repeat(overflow))   // left-align: pad right
+                    (String::new(), " ".repeat(overflow)) // left-align: pad right
                 } else {
-                    (" ".repeat(overflow), String::new())   // right-align: pad left
+                    (" ".repeat(overflow), String::new()) // right-align: pad left
                 };
                 let pad = " ".repeat(visible_w + 3 + time.len() + 3);
-                println!("{}{}{} › {} › {}", pre, color.apply(label), post, time_str, level.style_message(first));
+                println!(
+                    "{}{}{} › {} › {}",
+                    pre,
+                    color.apply(label),
+                    post,
+                    time_str,
+                    level.style_message(first)
+                );
                 for line in lines {
                     println!("{}{}", pad, level.style_message(line));
                 }
@@ -229,7 +252,12 @@ impl LogEntry {
             None => {
                 let pad = " ".repeat(col_w + if col_w > 0 { 3 } else { 0 } + time.len() + 3);
                 if col_w > 0 {
-                    println!("{} › {} › {}", " ".repeat(col_w), time_str, level.style_message(first));
+                    println!(
+                        "{} › {} › {}",
+                        " ".repeat(col_w),
+                        time_str,
+                        level.style_message(first)
+                    );
                 } else {
                     println!("{} › {}", time_str, level.style_message(first));
                 }

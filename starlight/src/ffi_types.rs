@@ -199,7 +199,10 @@ mod tests {
         let known = classes(&["RpcLibraryResult"]);
         assert_eq!(
             parse_lua_type("RpcLibraryResult|nil", &known),
-            FfiType::Union(vec![FfiType::Named("RpcLibraryResult".to_string()), FfiType::Nil])
+            FfiType::Union(vec![
+                FfiType::Named("RpcLibraryResult".to_string()),
+                FfiType::Nil
+            ])
         );
     }
 

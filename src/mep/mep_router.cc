@@ -35,21 +35,27 @@ namespace mep
 
 void router::register_handler(const std::string& method, handler_fn handler)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
+    std::unique_lock<std::shared_mutex> lock(m_mutex);
     m_handlers[method] = std::move(handler);
 }
 
 response_t router::dispatch(const request_t& request, const std::shared_ptr<client_context>& ctx) const
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
+    handler_fn handler;
 
-    auto it = m_handlers.find(request.method);
-    if (it == m_handlers.end()) {
-        return response_t::err(request.id, "unknown method: " + request.method);
+    {
+        std::shared_lock<std::shared_mutex> lock(m_mutex);
+        auto it = m_handlers.find(request.method);
+        if (it == m_handlers.end()) {
+            return response_t::err(request.id, "unknown method: " + request.method);
+        }
+        handler = it->second;
     }
 
+    /* Invoke the handler without holding the router lock: a slow or blocking
+       handler must not serialize unrelated method dispatches or registrations. */
     try {
-        return it->second(request, ctx);
+        return handler ? handler(request, ctx) : response_t::err(request.id, "unknown method: " + request.method);
     } catch (const std::exception& e) {
         return response_t::err(request.id, std::string("handler threw: ") + e.what());
     } catch (...) {

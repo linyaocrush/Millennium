@@ -97,13 +97,19 @@ pub fn wrap(
     let bundle_pos = shim
         .find(bundle_placeholder)
         .expect("shim.js missing __BUNDLE__");
-    let user_content = [("__LOCALES__", locales_json), ("__DEPENDENCIES__", dependencies_json)];
+    let user_content = [
+        ("__LOCALES__", locales_json),
+        ("__DEPENDENCIES__", dependencies_json),
+    ];
     let before = &substitute_once(&shim[..bundle_pos], &user_content);
 
     let iife_line_offset = before.bytes().filter(|&b| b == b'\n').count() as u32;
     let iife_col_offset = (before.len() - before.rfind('\n').map_or(0, |p| p + 1)) as u32;
 
-    let after = &substitute_once(&shim[bundle_pos + bundle_placeholder.len()..], &user_content);
+    let after = &substitute_once(
+        &shim[bundle_pos + bundle_placeholder.len()..],
+        &user_content,
+    );
     let sourcemap_comment = match source_map_url {
         Some(url) => format!("\n//# sourceMappingURL={url}"),
         None => String::new(),
@@ -119,7 +125,10 @@ fn substitute_once(template: &str, replacements: &[(&str, &str)]) -> String {
 
     while let Some((pos, placeholder, value)) = replacements
         .iter()
-        .filter_map(|(placeholder, value)| rest.find(placeholder).map(|pos| (pos, *placeholder, *value)))
+        .filter_map(|(placeholder, value)| {
+            rest.find(placeholder)
+                .map(|pos| (pos, *placeholder, *value))
+        })
         .min_by_key(|(pos, _, _)| *pos)
     {
         out.push_str(&rest[..pos]);
@@ -224,7 +233,9 @@ mod tests {
         assert!(out.contains(&format!("[pluginName] = {locales};")));
         assert!(out.contains(r#"[pluginName] = ["__LOCALES__"];"#));
         assert_eq!(
-            out.lines().nth(line_offset as usize).map(|l| l.contains("function() { return {}; }")),
+            out.lines()
+                .nth(line_offset as usize)
+                .map(|l| l.contains("function() { return {}; }")),
             Some(true),
             "bundle landed on a different line than the reported offset"
         );

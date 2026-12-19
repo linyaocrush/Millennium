@@ -22,10 +22,15 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
 
 - Windows (run from **Developer PowerShell for VS**, because presets use `cl.exe` + Ninja):
   ```powershell
-  cmake --preset windows-debug     # or windows-release; builds in build/
-  cmake --build build
+  cmake --preset windows-debug -DMILLENNIUM_BUILD_TO_STEAM_PATH=OFF
+  cmake --build build-debug
   ```
-  `windows-debug` defaults `MILLENNIUM_BUILD_TO_STEAM_PATH=ON` and writes outputs into `<Steam>/millennium/{lib,bin}` resolved from the registry; pass `-DMILLENNIUM_BUILD_TO_STEAM_PATH=OFF` to avoid touching Steam. `windows-release` defaults it OFF.
+  **Release builds must auto-install directly to Steam** using the built-in CMake option (`MILLENNIUM_BUILD_TO_STEAM_PATH=ON`), which writes outputs into `<Steam>/millennium/{lib,bin}` resolved from the registry:
+  ```powershell
+  cmake --preset windows-release -DMILLENNIUM_BUILD_TO_STEAM_PATH=ON
+  cmake --build build-release
+  ```
+  Debug builds do not need to be installed to Steam; keep `MILLENNIUM_BUILD_TO_STEAM_PATH=OFF` for `windows-debug`.
 - Linux:
   ```bash
   cmake --preset linux-debug       # or linux-release; x64 SteamRT3 in build/

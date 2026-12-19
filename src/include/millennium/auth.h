@@ -28,8 +28,13 @@
  * SOFTWARE.
  */
 
+#include <cstddef>
 #include <string>
+#include <string_view>
 
 const std::string build_random_string(size_t length);
 const std::string GetAuthToken();
 const std::string GetScrambledApiPathToken();
+
+/** Constant-time string comparison for secret/token values. */
+bool ConstantTimeEquals(std::string_view lhs, std::string_view rhs);
