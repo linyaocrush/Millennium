@@ -30,8 +30,10 @@
 
 #include "mep/mep_server.h"
 #include "millennium/ipc_security.h"
+#include "rust/mep_json_rs.h"
 
 #include <stdexcept>
+#include <string_view>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -58,30 +60,6 @@
 #include <system_error>
 #include <thread>
 #include <unordered_map>
-
-#ifdef _WIN32
-
-static inline uint32_t le32toh_compat(uint32_t x)
-{
-    return x; /* x86 is LE */
-}
-static inline uint32_t htole32_compat(uint32_t x)
-{
-    return x;
-}
-
-#else
-
-static inline uint32_t le32toh_compat(uint32_t x)
-{
-    return le32toh(x);
-}
-static inline uint32_t htole32_compat(uint32_t x)
-{
-    return htole32(x);
-}
-
-#endif
 
 namespace mep
 {
@@ -170,6 +148,59 @@ struct client_subscriptions
         cancel_map.clear();
     }
 };
+
+struct rust_mep_buffer
+{
+    uint8_t* data = nullptr;
+    size_t len = 0;
+
+    rust_mep_buffer() = default;
+    rust_mep_buffer(const rust_mep_buffer&) = delete;
+    rust_mep_buffer& operator=(const rust_mep_buffer&) = delete;
+
+    ~rust_mep_buffer()
+    {
+        if (data != nullptr) m_mep_free(data, len);
+    }
+
+    std::string_view view() const
+    {
+        return { reinterpret_cast<const char*>(data), len };
+    }
+};
+
+bool encode_response_payload(const response_t& response, std::vector<uint8_t>& out)
+{
+    const std::vector<uint8_t> result = nlohmann::json::to_msgpack(response.result);
+    rust_mep_buffer encoded;
+    char err[128] = {};
+    const std::string_view error_view = response.error ? std::string_view(*response.error) : std::string_view{};
+    const int32_t status = m_mep_encode_response_msgpack(reinterpret_cast<const uint8_t*>(response.id.data()), response.id.size(), result.data(), result.size(),
+                                                         reinterpret_cast<const uint8_t*>(error_view.data()), error_view.size(), response.error.has_value() ? 1 : 0,
+                                                         &encoded.data, &encoded.len, err, sizeof(err));
+    if (status != 0) return false;
+    out.assign(encoded.data, encoded.data + encoded.len);
+    return true;
+}
+
+std::vector<uint8_t> build_response_payload(const response_t& response)
+{
+    std::vector<uint8_t> out;
+    if (encode_response_payload(response, out)) return out;
+    /* Defensive fallback for unexpected encoder errors. */
+    return nlohmann::json::to_msgpack(response.to_json());
+}
+
+bool encode_event_payload(const nlohmann::json& event, std::vector<uint8_t>& out)
+{
+    const std::string text = event.dump();
+    rust_mep_buffer encoded;
+    char err[128] = {};
+    const int32_t status = m_mep_json_to_msgpack(reinterpret_cast<const uint8_t*>(text.data()), text.size(), &encoded.data, &encoded.len, err, sizeof(err));
+    if (status != 0) return false;
+    out.assign(encoded.data, encoded.data + encoded.len);
+    return true;
+}
 
 } // namespace
 
@@ -431,7 +462,8 @@ void server::handle_client(socket_t fd)
 
     ctx->push = [this, fd, write_mutex](const nlohmann::json& event) -> bool
     {
-        auto payload = nlohmann::json::to_msgpack(event);
+        std::vector<uint8_t> payload;
+        if (!encode_event_payload(event, payload)) return false;
         std::lock_guard<std::mutex> lock(*write_mutex);
         return write_frame(fd, payload);
     };
@@ -448,27 +480,41 @@ void server::handle_client(socket_t fd)
     while (m_running) {
         if (!read_frame(fd, payload)) break;
 
-        nlohmann::json j;
+        rust_mep_buffer id;
+        rust_mep_buffer method;
+        rust_mep_buffer params;
+        int32_t malformed = 0;
+        char err[128] = {};
+        const int32_t decode_status = m_mep_decode_request_msgpack(payload.data(), payload.size(), &id.data, &id.len, &method.data, &method.len, &params.data, &params.len,
+                                                                   &malformed, err, sizeof(err));
+        if (decode_status != 0) {
+            auto response = build_response_payload(response_t::err("", "invalid msgpack"));
+            std::lock_guard<std::mutex> lock(*write_mutex);
+            write_frame(fd, response);
+            break;
+        }
+        if (malformed != 0) {
+            auto response = build_response_payload(response_t::err("", "malformed request"));
+            std::lock_guard<std::mutex> lock(*write_mutex);
+            write_frame(fd, response);
+            break;
+        }
+
+        request_t maybe_req;
+        maybe_req.id.assign(id.view());
+        maybe_req.method.assign(method.view());
         try {
-            j = nlohmann::json::from_msgpack(payload);
+            maybe_req.params = nlohmann::json::from_msgpack(params.data, params.data + params.len);
         } catch (...) {
-            auto response = nlohmann::json::to_msgpack(response_t::err("", "invalid msgpack").to_json());
+            auto response = build_response_payload(response_t::err("", "invalid msgpack"));
             std::lock_guard<std::mutex> lock(*write_mutex);
             write_frame(fd, response);
             break;
         }
 
-        auto maybe_req = request_t::from_json(j);
-        if (!maybe_req) {
-            auto response = nlohmann::json::to_msgpack(response_t::err("", "malformed request").to_json());
-            std::lock_guard<std::mutex> lock(*write_mutex);
-            write_frame(fd, response);
-            break;
-        }
-
-        const response_t resp = m_router.dispatch(*maybe_req, ctx);
+        const response_t resp = m_router.dispatch(maybe_req, ctx);
         {
-            auto response = nlohmann::json::to_msgpack(resp.to_json());
+            auto response = build_response_payload(resp);
             std::lock_guard<std::mutex> lock(*write_mutex);
             if (!write_frame(fd, response)) break;
         }
@@ -479,11 +525,12 @@ void server::handle_client(socket_t fd)
 
 bool server::read_frame(socket_t fd, std::vector<uint8_t>& out) const
 {
-    uint32_t len_le = 0;
-    if (!recv_all(fd, &len_le, sizeof(len_le))) return false;
+    uint8_t len_le[4] = {};
+    if (!recv_all(fd, len_le, sizeof(len_le))) return false;
 
-    const uint32_t len = le32toh_compat(len_le);
-    if (len == 0 || len > MAX_MESSAGE_SIZE) return false;
+    uint32_t len = 0;
+    char err[128] = {};
+    if (m_mep_parse_frame_header(len_le, sizeof(len_le), static_cast<uint32_t>(MAX_MESSAGE_SIZE), &len, err, sizeof(err)) != 0) return false;
 
     out.resize(len);
     return recv_all(fd, out.data(), len);
@@ -491,8 +538,10 @@ bool server::read_frame(socket_t fd, std::vector<uint8_t>& out) const
 
 bool server::write_frame(socket_t fd, const std::vector<uint8_t>& payload) const
 {
-    const uint32_t len_le = htole32_compat(static_cast<uint32_t>(payload.size()));
-    return send_all(fd, &len_le, sizeof(len_le)) && send_all(fd, payload.data(), payload.size());
+    uint8_t header[4] = {};
+    char err[128] = {};
+    if (m_mep_write_frame_header(static_cast<uint32_t>(payload.size()), header, sizeof(header), err, sizeof(err)) != 0) return false;
+    return send_all(fd, header, sizeof(header)) && send_all(fd, payload.data(), payload.size());
 }
 
 } // namespace mep

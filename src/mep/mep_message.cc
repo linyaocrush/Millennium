@@ -30,6 +30,11 @@
 
 #include "mep/mep_message.h"
 
+/* request_t/response_t expose nlohmann::json directly in their public fields.
+   The conversion logic stays on this nlohmann boundary because bridging it
+   through canonical JSON text in mep-json adds >3x overhead in the message
+   parse/serialize benchmark; the MEP wire frame/msgpack path and text helpers
+   are implemented in Rust (see mep_server.cc and src/rust/mep-json). */
 namespace mep
 {
 std::optional<request_t> request_t::from_json(const nlohmann::json& j) noexcept

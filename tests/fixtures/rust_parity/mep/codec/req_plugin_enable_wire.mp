@@ -1,0 +1,1 @@
+ƒ¢id¡3¦method­plugin.enable¦params¤name«demo-plugin

@@ -1,0 +1,1 @@
+ƒ¥errorÀ¢id¢11¦resultƒªbuild_type§Release¦commit°abcdef0123456789§version¥1.0.0

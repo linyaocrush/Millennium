@@ -1,0 +1,1 @@
+ƒ¢id¡4¦method®plugin.restart¦params‚¤name«demo-plugin©reload_uiÃ

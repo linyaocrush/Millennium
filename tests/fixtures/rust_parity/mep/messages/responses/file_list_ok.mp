@@ -1,0 +1,1 @@
+ƒ¥errorÀ¢id¢13¦result‘‚§pattern¥*.css¦plugin«demo-plugin

@@ -1,0 +1,1 @@
+ƒ¢id¡5¦method­plugin.status¦params¤name«demo-plugin

@@ -1,0 +1,1 @@
+{"error":null,"id":"9b","result":[{"cpu_percent":1.25,"heap_bytes":52428800,"name":"demo-plugin","rss_bytes":104857600},{"cpu_percent":0.0,"heap_bytes":0,"name":"other-plugin","rss_bytes":0}]}

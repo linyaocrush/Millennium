@@ -1,0 +1,1 @@
+ƒ¢id¡2¦methodªplugin.get¦params¤name«demo-plugin

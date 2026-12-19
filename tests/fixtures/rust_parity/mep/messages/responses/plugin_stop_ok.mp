@@ -1,0 +1,1 @@
+ƒ¥errorÀ¢id¢4b¦result‚¤name«demo-plugin§runningÂ

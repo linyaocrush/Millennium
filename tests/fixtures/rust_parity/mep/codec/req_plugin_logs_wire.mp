@@ -1,0 +1,1 @@
+ƒ¢id¡6¦method«plugin.logs¦params‚©min_level¤warn¤name«demo-plugin

@@ -1,0 +1,1 @@
+ƒ¢id¡9¦method­plugin.stream¦params¤name«demo-plugin

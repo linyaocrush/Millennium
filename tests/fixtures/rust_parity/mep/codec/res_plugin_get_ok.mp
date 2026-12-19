@@ -1,0 +1,1 @@
+ƒ¥errorÀ¢id¡2¦resultƒ§enabledÃ¤name«demo-plugin§runningÃ

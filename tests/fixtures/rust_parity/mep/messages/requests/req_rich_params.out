@@ -1,0 +1,1 @@
+{"id":"14","method":"plugin.ffi","params":{"big":18446744073709551615,"name":"demo","neg":-9223372036854775808,"nested":{"array":[1,2.5,true,false,null,"str"],"obj":{"a":2,"z":1}},"unicode":"中文"}}
