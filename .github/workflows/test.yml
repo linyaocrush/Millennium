@@ -131,6 +131,11 @@ jobs:
         with:
           submodules: true
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Install Linux dependencies
         run: |
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
