@@ -1,7 +1,6 @@
 //! Small JSON wrapper around `serde_json` shared by Millennium's Rust crates.
 //!
-//! The crate intentionally exposes a tiny API surface so later crates (`mep-json`,
-//! `lua-cjson-rs`, etc.) do not need to depend on `serde_json` directly and so
+//! The crate intentionally exposes a tiny API surface so later crates (`mep-json`, etc.) do not need to depend on `serde_json` directly and so
 //! status codes/messages stay consistent across FFI modules.
 //!
 //! # Thread safety

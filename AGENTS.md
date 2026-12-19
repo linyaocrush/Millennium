@@ -18,7 +18,7 @@
 
 - `src/rust/` contains the native migration crates. `m-ffi` and `m-json` are shared rlibs. `star-codec`, `css-parser-rs`, `class-remapper-rs`, and `mep-json` expose cbindgen-generated C ABI headers under `src/include/rust/`.
 - CMake imports the Corrosion aggregate staticlibs `m-native` (main library/C++ tests) and `m-luavm` (STAR support in the Lua host), avoiding duplicate Rust std symbols from independently LTO-built staticlibs. Module crates also expose rlibs. Keep `panic = "unwind"` and regenerate headers after FFI changes.
-- Native migration status: M1 STAR integrated with `parse_star_file` and verification retained in C++, M2 CSS integrated, M3 remapper integrated with known loader-exception parity gap, M4 Lua JSON experimental and excluded from production (keep `api/json.c`), M5 outer MEP wire codec integrated with C++ DOM/CDP boundaries retained. M6 cross-platform/size/performance acceptance remains incomplete. See `src/rust/README.md` and `src/rust/MIGRATION_REPORT.md`.
+- Native migration status: M1 STAR integrated with `parse_star_file` and verification retained in C++, M2 CSS integrated, M3 remapper integrated with known loader-exception parity gap, M4 Lua JSON remains in C (`api/json.c`); the experimental Rust implementation was removed after release-host failures, M5 outer MEP wire codec integrated with C++ DOM/CDP boundaries retained. M6 cross-platform/size/performance acceptance remains incomplete. See `src/rust/README.md` and `src/rust/MIGRATION_REPORT.md`.
 
 ## Build and verify
 

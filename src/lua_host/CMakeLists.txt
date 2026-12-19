@@ -29,11 +29,8 @@ set(LUA_HOST_SOURCES
     api/filesystem.cc
     api/regex.cc
     api/datetime.cc
+    api/json.c
 )
-
-if(NOT TARGET lua_cjson_rs)
-    list(APPEND LUA_HOST_SOURCES api/json.c)
-endif()
 
 if(WIN32)
     list(APPEND LUA_HOST_SOURCES ${VERSION_FILE})
@@ -53,23 +50,17 @@ target_include_directories(${MILLENNIUM_RTB_NAME} PRIVATE
     ${MILLENNIUM_BASE}/src
     ${MILLENNIUM_BASE}/src/include
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/api/cjson
 )
 
 target_link_libraries(${MILLENNIUM_RTB_NAME}
     luajit::lib
     nlohmann_json
+    m_luavm
 )
 
-if(TARGET m_luavm)
-    target_link_libraries(${MILLENNIUM_RTB_NAME} m_luavm)
-endif()
-
-# Suppress warnings on vendored cjson sources.
+# Suppress warnings on the vendored lua-cjson fork.
 set_source_files_properties(
-    api/cjson/lua_cjson.c
-    api/cjson/strbuf.c
-    api/cjson/fpconv.c
+    api/json.c
     TARGET_DIRECTORY ${MILLENNIUM_RTB_NAME}
     PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>"
 )

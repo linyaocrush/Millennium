@@ -132,16 +132,13 @@ set(MILLENNIUM_RUST_CRATES
     m-native
     m-luavm
 )
-set(MILLENNIUM_RUST_TARGETS "")
 foreach(rust_crate IN LISTS MILLENNIUM_RUST_CRATES)
     set(rust_manifest "${MILLENNIUM_BASE}/src/rust/${rust_crate}/Cargo.toml")
     if(EXISTS "${rust_manifest}")
-        string(REPLACE "-" "_" rust_target "${rust_crate}")
         corrosion_import_crate(
             MANIFEST_PATH "${rust_manifest}"
             CRATE_TYPES   staticlib
         )
-        list(APPEND MILLENNIUM_RUST_TARGETS "${rust_target}")
     endif()
 endforeach()
 
