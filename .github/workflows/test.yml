@@ -8,6 +8,11 @@ on:
       - next
       - staging
   workflow_dispatch:
+    inputs:
+      sanitizer_only:
+        description: Run only the Linux ASan/UBSan job
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +23,7 @@ concurrency:
 
 jobs:
   cpp-tests:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.sanitizer_only }}
     name: C++ tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -131,6 +137,11 @@ jobs:
         with:
           submodules: true
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Install Linux dependencies
         run: |
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
@@ -157,6 +168,8 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
 
       - name: Build tests
+        env:
+          ASAN_OPTIONS: detect_leaks=0
         run: cmake --build build-asan --target millennium_cpp_tests millennium_lua_tests --parallel
 
       - name: Run C++ tests under sanitizers
@@ -172,6 +185,7 @@ jobs:
         run: ./build-asan/millennium_lua_tests
 
   typescript-tests:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.sanitizer_only }}
     name: TypeScript build, typecheck and FFI contract
     runs-on: ubuntu-latest
 
@@ -219,6 +233,7 @@ jobs:
         run: bun test
 
   starlight-tests:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.sanitizer_only }}
     name: Starlight fmt, clippy and tests
     runs-on: ubuntu-latest
 

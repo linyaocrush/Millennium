@@ -427,6 +427,15 @@ TEST_CASE("star_parser: malformed inputs never throw out of the public parsing A
     }
 }
 
+TEST_CASE("star_parser: rejects oversized JavaScript sub-entry counts", "[star_parser]")
+{
+    std::vector<uint8_t> bogus_count;
+    write_u32(bogus_count, UINT32_MAX);
+    temp_file file(build_star({ section_spec{ SEC_FRONTEND, 0, 0, bogus_count } }));
+
+    CHECK(star_read_javascript(file.path(), star_js_section::frontend).empty());
+}
+
 TEST_CASE("star_decompress: decodes literals and back-references", "[star_parser]")
 {
     const uint8_t literal[] = { 5, 0, 0, 0, 0x50, 'h', 'e', 'l', 'l', 'o' };

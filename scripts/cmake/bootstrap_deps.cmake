@@ -235,6 +235,10 @@ else()
     add_subdirectory("${nlohmann_json_SOURCE_DIR}" "${nlohmann_json_BINARY_DIR}")
     add_subdirectory("${minizip_ng_SOURCE_DIR}"    "${minizip_ng_BINARY_DIR}"   )
 
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND CMAKE_C_FLAGS MATCHES "fsanitize=.*undefined")
+        target_compile_options(libluajit PRIVATE -fno-sanitize=undefined)
+    endif()
+
     set(CMAKE_C_FLAGS   "${_saved_c_flags}")
     set(CMAKE_CXX_FLAGS "${_saved_cxx_flags}")
     set(CMAKE_MESSAGE_LOG_LEVEL "${_saved_msg_level}")

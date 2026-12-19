@@ -83,9 +83,11 @@ bool create_zip(const std::filesystem::path& path, const std::vector<std::pair<s
         info.compression_method = MZ_COMPRESS_METHOD_STORE;
         info.flag = MZ_ZIP_FLAG_UTF8;
         info.modified_date = static_cast<time_t>(1700000000);
+        info.external_fa = 0100644u << 16;
         info.filename = const_cast<char*>(name.c_str());
 
         std::vector<char> data(contents.begin(), contents.end());
+        info.uncompressed_size = static_cast<int64_t>(data.size());
         ok = mz_zip_writer_add_buffer(writer, data.data(), static_cast<int32_t>(data.size()), &info) == MZ_OK;
     }
 

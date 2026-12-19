@@ -274,6 +274,8 @@ static std::vector<star_sub_entry_t> star_parse_sub_entries(const std::vector<ui
     if (data.size() < 4) throw std::runtime_error("sub-entry table too short");
 
     uint32_t count = read_u32_le(data.data());
+    if (count > (data.size() - 4) / 6) throw std::runtime_error("sub-entry count exceeds table bounds");
+
     std::vector<star_sub_entry_t> entries;
     entries.reserve(count);
     size_t pos = 4;
