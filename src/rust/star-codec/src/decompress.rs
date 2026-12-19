@@ -9,8 +9,7 @@ use m_ffi::{try_alloc_zeroed, MError};
 /// Maximum declared uncompressed size (64 MiB).
 pub(crate) const STAR_DECOMPRESS_MAX: usize = 64 * 1024 * 1024;
 
-fn read_u32_le(p: &[u8]) -> u32
-{
+fn read_u32_le(p: &[u8]) -> u32 {
     u32::from_le_bytes([p[0], p[1], p[2], p[3]])
 }
 
@@ -23,17 +22,16 @@ fn read_u32_le(p: &[u8]) -> u32
 /// little-endian match offset plus a match length encoded as `low nibble + 4`
 /// (15 means extended). Matches are copied byte-by-byte, so overlapping copies
 /// repeat patterns as in the original implementation.
-pub(crate) fn star_decompress(src: &[u8]) -> Result<Vec<u8>, MError>
-{
-    if src.len() < 4
-    {
+pub(crate) fn star_decompress(src: &[u8]) -> Result<Vec<u8>, MError> {
+    if src.len() < 4 {
         return Err(MError::invalid_input("star_decompress: input too short"));
     }
 
     let orig_size = read_u32_le(&src[0..4]) as usize;
-    if orig_size > STAR_DECOMPRESS_MAX
-    {
-        return Err(MError::invalid_input("star_decompress: decompressed size exceeds 64 MB limit"));
+    if orig_size > STAR_DECOMPRESS_MAX {
+        return Err(MError::invalid_input(
+            "star_decompress: decompressed size exceeds 64 MB limit",
+        ));
     }
 
     let mut out = try_alloc_zeroed(orig_size)?;
@@ -42,98 +40,88 @@ pub(crate) fn star_decompress(src: &[u8]) -> Result<Vec<u8>, MError>
     let mut op: usize = 0;
     let op_end = orig_size;
 
-    while ip < ip_end
-    {
+    while ip < ip_end {
         let token = src[ip];
         ip += 1;
 
         let mut lit_len = (token >> 4) as usize;
-        if lit_len == 15
-        {
+        if lit_len == 15 {
             let max_lit_len = op_end - op;
-            while ip < ip_end
-            {
+            while ip < ip_end {
                 let b = src[ip];
                 ip += 1;
                 lit_len += b as usize;
 
                 // Bail if accumulator exceeds output buffer size, preventing
                 // 32-bit size_t overflow (same guard as the C++ implementation).
-                if lit_len > max_lit_len
-                {
+                if lit_len > max_lit_len {
                     return Err(MError::invalid_input("star_decompress: literal overflow"));
                 }
-                if b != 255
-                {
+                if b != 255 {
                     break;
                 }
             }
         }
-        if lit_len > op_end - op || lit_len > ip_end - ip
-        {
+        if lit_len > op_end - op || lit_len > ip_end - ip {
             return Err(MError::invalid_input("star_decompress: literal overflow"));
         }
         out[op..op + lit_len].copy_from_slice(&src[ip..ip + lit_len]);
         op += lit_len;
         ip += lit_len;
 
-        if ip >= ip_end
-        {
+        if ip >= ip_end {
             break;
         }
 
-        if ip_end - ip < 2
-        {
-            return Err(MError::invalid_input("star_decompress: truncated match offset"));
+        if ip_end - ip < 2 {
+            return Err(MError::invalid_input(
+                "star_decompress: truncated match offset",
+            ));
         }
         let offset = u16::from_le_bytes([src[ip], src[ip + 1]]) as usize;
         ip += 2;
-        if offset == 0
-        {
+        if offset == 0 {
             return Err(MError::invalid_input("star_decompress: zero match offset"));
         }
 
         let mut match_len = (token & 0x0F) as usize + 4;
-        if (token & 0x0F) == 15
-        {
+        if (token & 0x0F) == 15 {
             let max_match_len = op_end - op;
-            while ip < ip_end
-            {
+            while ip < ip_end {
                 let b = src[ip];
                 ip += 1;
                 match_len += b as usize;
 
                 // Same guard as above.
-                if match_len > max_match_len
-                {
+                if match_len > max_match_len {
                     return Err(MError::invalid_input("star_decompress: match overflow"));
                 }
-                if b != 255
-                {
+                if b != 255 {
                     break;
                 }
             }
         }
-        if match_len > op_end - op
-        {
+        if match_len > op_end - op {
             return Err(MError::invalid_input("star_decompress: match overflow"));
         }
 
-        if offset > op
-        {
-            return Err(MError::invalid_input("star_decompress: invalid match offset"));
+        if offset > op {
+            return Err(MError::invalid_input(
+                "star_decompress: invalid match offset",
+            ));
         }
 
-        // Copy byte-by-byte to preserve overlapping-copy semantics.
-        let mut match_src = op - offset;
+        // Seed the match from existing output, then double the initialized
+        // prefix. Each copy reads only previously written bytes, preserving
+        // the original forward-copy semantics for overlapping matches.
+        let first = offset.min(match_len);
+        out.copy_within(op - offset..op - offset + first, op);
+        let mut copied = first;
         let end = op + match_len;
-        let mut dst = op;
-        while dst < end
-        {
-            let byte = out[match_src];
-            out[dst] = byte;
-            match_src += 1;
-            dst += 1;
+        while copied < match_len {
+            let chunk = copied.min(match_len - copied);
+            out.copy_within(op..op + chunk, op + copied);
+            copied += chunk;
         }
         op = end;
     }
@@ -143,14 +131,12 @@ pub(crate) fn star_decompress(src: &[u8]) -> Result<Vec<u8>, MError>
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
     use m_ffi::M_ERR_INVALID_INPUT;
 
     #[test]
-    fn decodes_literals_and_backreferences()
-    {
+    fn decodes_literals_and_backreferences() {
         let literal = [5, 0, 0, 0, 0x50, b'h', b'e', b'l', b'l', b'o'];
         assert_eq!(star_decompress(&literal).unwrap(), b"hello");
 
@@ -162,11 +148,9 @@ mod tests
     }
 
     #[test]
-    fn decodes_extended_lengths_and_ignores_trailing_output_size()
-    {
+    fn decodes_extended_lengths_and_ignores_trailing_output_size() {
         let mut extended = vec![20, 0, 0, 0, 0xF0, 5];
-        for i in 0..20u8
-        {
+        for i in 0..20u8 {
             extended.push(b'a' + i);
         }
         let decoded = star_decompress(&extended).unwrap();
@@ -180,10 +164,8 @@ mod tests
     }
 
     #[test]
-    fn rejects_malformed_streams()
-    {
-        let expect_invalid = |data: &[u8]|
-        {
+    fn rejects_malformed_streams() {
+        let expect_invalid = |data: &[u8]| {
             let err = star_decompress(data).unwrap_err();
             assert_eq!(err.code(), M_ERR_INVALID_INPUT, "data: {data:?}");
         };
@@ -201,8 +183,7 @@ mod tests
     }
 
     #[test]
-    fn exactly_64mb_declared_is_accepted()
-    {
+    fn exactly_64mb_declared_is_accepted() {
         let exact = [0x00, 0x00, 0x00, 0x04];
         assert_eq!(star_decompress(&exact).unwrap(), Vec::<u8>::new());
     }
