@@ -50,6 +50,23 @@
 - HTTP GET/POST 将非 2xx 状态视为错误；下载检查 HTTP 状态、连接/低速超时和预期文件大小。
 - 新增 Release 选择、资产定位、SHA-256 解析/文件摘要、ZIP 路径穿越与解压失败的 C++ 单元测试。
 
+### 5. 启动阶段主题与插件加载门控
+
+- 新增前端启动门控 `src/typescript/sdk/src/sharedjscontext/startup-gate.ts`：
+  - 启动时隐藏 Steam 的启动窗口，覆盖登录窗口 `SP DesktopLoginWindow_*` 与主窗口 `SP Desktop_uid*`，避免先显示原版 Steam/原版登录界面再切换为主题。
+  - 等待所有已启用插件的前端完成加载，并等待当前启动窗口完成主题 CSS/JS 注入后再恢复显示。
+  - 支持超时回退（单个主题资源 5 秒、插件前端 8 秒、整体 20 秒），防止异常主题或插件导致窗口一直空白。
+  - SharedJSContext 重载时若当前启动窗口已完成主题注入，则跳过门控，避免切换插件时重复隐藏。
+- `src/engine/plugin_loader.cc` / `plugin_loader.h` 在生成启动脚本时将启用的插件名称列表一并传给前端，用于准确追踪插件加载完成状态。
+- SDK 启动流程与插件状态上报（`src/typescript/sdk/src/index.ts`、`millennium-api.ts`）：
+  - 启动时启用启动门控，并在插件脚本加载失败时跳过等待。
+  - 插件前端上报 `FRONT_END_LOADED` 时通知门控，全部预期插件完成后才允许显示窗口。
+- 前端主题注入（`src/typescript/frontend/patcher/Dispatch.ts`、`patcher/index.ts`）：
+  - 注入主题 `<link rel="stylesheet">` 与 `<script type="module">` 后等待加载完成或超时，再标记窗口主题就绪。
+  - 主题应用完成时在窗口根元素设置 `data-millennium-theme-ready="true"`，并通知启动门控。
+  - 为登录窗口添加 `MillenniumWindow_DesktopLoginWindow` 面包屑 class，便于主题定位启动登录界面。
+- `src/typescript/frontend/index.tsx` 同步适配异步窗口补丁流程。
+
 ### 1. 安全与稳定性加固
 
 - **认证 Token 生成**（`src/engine/auth.cc`、`src/include/millennium/auth.h`）：
