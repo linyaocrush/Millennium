@@ -1,7 +1,7 @@
-## Guidelines to follow
-- [GitHub's terms of services](https://help.github.com/en/github/site-policy/github-terms-of-service)
-- [GitHub's community guidelines](https://help.github.com/en/github/site-policy/github-community-guidelines).
-- [Steam subscriber agreement](https://store.steampowered.com/subscriber_agreement/)
+## 需遵循的准则
+- [GitHub 服务条款](https://help.github.com/en/github/site-policy/github-terms-of-service)
+- [GitHub 社区准则](https://help.github.com/en/github/site-policy/github-community-guidelines)。
+- [Steam 订户协议](https://store.steampowered.com/subscriber_agreement/)
 
-## End-user agreement
-Millennium & Steam Homebrew doesn't violate any of Steam's policies. With that said, Steam Homebrew, and any of our developers are not responsible for any of your actions, or the potential repercussions nonetheless.
+## 最终用户协议
+Millennium 与 Steam Homebrew 不违反 Steam 的任何政策。尽管如此，Steam Homebrew 以及我们的任何开发者均不对您的任何行为或由此产生的潜在后果负责。

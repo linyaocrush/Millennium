@@ -1,1 +1,1 @@
-This subdirectory is used for package managers on Linux. If you are wanting to support a distribution of Linux, all related build files should be in here.
+此子目录用于 Linux 上的包管理器。如果您希望支持某个 Linux 发行版，所有相关的构建文件都应放在此处。

@@ -1,10 +1,10 @@
-# Building from Source
+# 从源码构建
 
 ## Linux
 
-### Prerequisites
+### 前置要求
 
-**Arch Linux** (other distros need equivalent packages):
+**Arch Linux**（其他发行版需要对应的软件包）：
 
 [`rust`](https://repology.org/project/rust/versions)
 [`cmake`](https://repology.org/project/cmake/versions)
@@ -13,7 +13,7 @@
 [`libx11`](https://repology.org/project/libx11/versions)
 [`libxtst`](https://repology.org/project/libxtst/versions)
 
-The 32-bit client tree additionally needs the multilib packages:
+32 位客户端树还需要以下 multilib 软件包：
 `lib32-gcc-libs`
 `lib32-openssl`
 `lib32-libidn2`
@@ -23,67 +23,67 @@ The 32-bit client tree additionally needs the multilib packages:
 `lib32-libnghttp2`
 `lib32-libpsl`
 
-### Build
+### 构建
 
-The Linux presets target the 64-bit SteamRT3 Steam client by default:
+Linux 预设默认面向 64 位 SteamRT3 Steam 客户端：
 
 ```bash
 $ cmake --preset linux-debug
-# We also ship `linux-release`, run
-# cmake --list-presets to list all presets
+# 我们还提供 `linux-release`，运行
+# cmake --list-presets 可列出所有预设
 
-# You can also provide -j$(nproc) to build multithreaded.
+# 您还可以提供 -j$(nproc) 以进行多线程构建。
 $ cmake --build build
 ```
 
-`linux-release`, `linux-debug` and `linux-arch-pkgbuild` build the 64-bit tree in `build/`. The `-x64` presets (`linux-release-x64`, `linux-debug-x64`, `linux-arch-pkgbuild-x64`) remain as aliases that build the same tree in `build64/` and `build64-debug/`.
+`linux-release`、`linux-debug` 和 `linux-arch-pkgbuild` 会在 `build/` 中构建 64 位树。`-x64` 预设（`linux-release-x64`、`linux-debug-x64`、`linux-arch-pkgbuild-x64`）仍作为别名保留，用于在 `build64/` 和 `build64-debug/` 中构建同一棵树。
 
-For the legacy 32-bit client, use the `-x86` presets, which configure a separate directory with `-m32`:
+对于旧版 32 位客户端，请使用 `-x86` 预设，它们会使用 `-m32` 配置一个单独的目录：
 
 ```bash
 $ cmake --preset linux-release-x86
 $ cmake --build build32
 ```
 
-Packaging both clients uses `linux-arch-pkgbuild` (64-bit, `build/`) and `linux-arch-pkgbuild-x86` (32-bit, `build32/`). `linux-debug-x86` builds into `build32-debug/`.
+为两种客户端打包使用 `linux-arch-pkgbuild`（64 位，`build/`）和 `linux-arch-pkgbuild-x86`（32 位，`build32/`）。`linux-debug-x86` 会构建到 `build32-debug/` 中。
 
-> A build directory configured before the 64-bit default keeps its cached 32-bit flags; configuring a 64-bit build on top of it stops with a pointer-size error. Delete the old build directory and reconfigure after updating.
+> 在 64 位默认设置之前配置的构建目录会保留其缓存的 32 位标志；在其之上配置 64 位构建会因指针大小错误而中止。更新后请删除旧的构建目录并重新配置。
 
-### Dev Environment Setup
+### 开发环境设置
 
-After building, run the setup script to symlink the build outputs into Steam's runtime directories.
-This only needs to be run **once** — the symlinks point into the build tree, so rebuilding automatically picks up changes without re-running the script. Just restart Steam after rebuilding.
-The script follows the architecture of the given build directory: 64-bit builds link `steamrt64/libXtst.so.6`, 32-bit builds link `ubuntu12_32/` and `ubuntu12_64/`.
+构建完成后，运行设置脚本将构建输出符号链接到 Steam 的运行时目录中。
+这只需运行**一次** — 符号链接指向构建树，因此重新构建会自动采用更改，无需重新运行脚本。重新构建后只需重启 Steam 即可。
+该脚本会遵循给定构建目录的架构：64 位构建链接 `steamrt64/libXtst.so.6`，32 位构建链接 `ubuntu12_32/` 和 `ubuntu12_64/`。
 
 ```bash
-# insert Millennium into your Steam installation
+# 将 Millennium 插入到您的 Steam 安装中
 $ ./scripts/linux/setup_devenv.sh
 
-# remove Millennium and restore Steam to its stock state
+# 移除 Millennium 并将 Steam 恢复到原始状态
 $ ./scripts/linux/destroy_devenv.sh
 ```
 
-Use the debug presets for development — they embed the build-tree paths, so the proxies load the freshly built libraries without installing them. `./scripts/linux/setup_devenv.sh build32` sets up a 32-bit build tree.
+开发时请使用调试预设 — 它们会嵌入构建树路径，因此代理无需安装即可加载新构建的库。`./scripts/linux/setup_devenv.sh build32` 可设置 32 位构建树。
 
 ## Windows
 
-### Prerequisites
+### 前置要求
 
-- [Visual Studio Build Tools](https://aka.ms/vs/17/release/vs_buildtools.exe) (with the "Desktop development with C++" workload — includes CMake and Ninja, add them to PATH)
+- [Visual Studio Build Tools](https://aka.ms/vs/17/release/vs_buildtools.exe)（包含“使用 C++ 的桌面开发”工作负载 — 已包含 CMake 和 Ninja，请将其添加到 PATH）
 - [Bun](https://bun.sh/)
 - [Rust](https://rust-lang.org/)
 
-### Build
+### 构建
 
-Open a **Developer PowerShell for VS**, then:
+打开 **Developer PowerShell for VS**，然后：
 
 ```bash
-cmake --preset windows-debug -DMILLENNIUM_BUILD_TO_STEAM_PATH # build into Steam directory  
-# We also ship `windows-release`, run
-# cmake --list-presets to list all presets
+cmake --preset windows-debug -DMILLENNIUM_BUILD_TO_STEAM_PATH # 构建到 Steam 目录中  
+# 我们还提供 `windows-release`，运行
+# cmake --list-presets 可列出所有预设
 
-# You can also provide -j<SOME_VALUE> to build multithreaded.
+# 您还可以提供 -j<SOME_VALUE> 以进行多线程构建。
 cmake --build build
 ```
 
-On Windows, CMake automatically detects your Steam installation from the registry and outputs binaries directly into Steam's directory. No additional setup is needed — just restart Steam after building.
+在 Windows 上，CMake 会自动从注册表检测您的 Steam 安装，并将二进制文件直接输出到 Steam 目录中。无需额外设置 — 只需在构建后重启 Steam 即可。

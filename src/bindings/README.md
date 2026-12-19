@@ -1,2 +1,2 @@
-This module isn't a core functionality of Millennium, it simply provides a head for Millennium.
-Without this module to provide an interface, Millennium is entirely headless.
+此模块并非 Millennium 的核心功能，它只是为 Millennium 提供“头部”。
+如果没有此模块提供接口，Millennium 将完全处于无头状态。

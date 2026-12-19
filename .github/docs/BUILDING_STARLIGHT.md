@@ -1,46 +1,46 @@
-# Building from Source
+# 从源码构建
 
 ## Linux
 
-### Prerequisites
+### 前置要求
 
-**Arch Linux** (other distros need equivalent packages):
+**Arch Linux**（其他发行版需要对应的软件包）：
 
 [`rust`](https://repology.org/project/rust/versions)
 
-### Build
+### 构建
 
 ```bash
-# binary at target/release/starlight
+# 二进制文件位于 target/release/starlight
 $ cargo build --release
 
-# build debug
+# 构建调试版本
 $ cargo build 
 ```
 
 ## Windows
 
-### Prerequisites
+### 前置要求
 
 - [Rust](https://rust-lang.org/)
 
-### Build
+### 构建
 
 ```bash
-# binary at target/release/starlight
+# 二进制文件位于 target/release/starlight
 $ cargo build --release
 
-# build debug
+# 构建调试版本
 $ cargo build 
 ```
 
-# Using starlight
+# 使用 starlight
 
-To compile plugins using your locally compiled starlight:
+使用本地编译的 starlight 来编译插件：
 
 ```bash
 $ cd ./plugin
 
-# use locally compiled starlight to compile plugin
+# 使用本地编译的 starlight 编译插件
 $ cargo run --manifest-path /path/to/starlight/Cargo.toml
 ```
