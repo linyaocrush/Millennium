@@ -67,8 +67,7 @@ use crate::remapper::{Remapper, Stats};
 /// Statistics returned by rewrite operations.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct MRemapperStats
-{
+pub struct MRemapperStats {
     pub remapped: usize,
     pub expanded: usize,
     pub unmapped: usize,
@@ -81,7 +80,13 @@ pub struct MRemapperStats
 /// failure returns a negative status code and writes a NUL-terminated message
 /// into `err_buf`/`err_cap`.
 pub type MRemapperTableLoader = Option<
-    unsafe extern "C" fn(ctx: *mut c_void, out_data: *mut *const u8, out_len: *mut usize, err_buf: *mut c_char, err_cap: usize) -> i32,
+    unsafe extern "C" fn(
+        ctx: *mut c_void,
+        out_data: *mut *const u8,
+        out_len: *mut usize,
+        err_buf: *mut c_char,
+        err_cap: usize,
+    ) -> i32,
 >;
 
 /// Live class loader callback.
@@ -91,23 +96,26 @@ pub type MRemapperTableLoader = Option<
 /// immediately). On failure returns a negative status code and writes a
 /// NUL-terminated message into `err_buf`/`err_cap`.
 pub type MRemapperLiveLoader = Option<
-    unsafe extern "C" fn(ctx: *mut c_void, out_items: *mut *const *const c_char, out_count: *mut usize, err_buf: *mut c_char, err_cap: usize) -> i32,
+    unsafe extern "C" fn(
+        ctx: *mut c_void,
+        out_items: *mut *const *const c_char,
+        out_count: *mut usize,
+        err_buf: *mut c_char,
+        err_cap: usize,
+    ) -> i32,
 >;
 
 /// Callback table passed to [`m_remapper_create`].
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct MRemapperCallbacks
-{
+pub struct MRemapperCallbacks {
     pub table_loader: MRemapperTableLoader,
     pub live_loader: MRemapperLiveLoader,
     pub ctx: *mut c_void,
 }
 
-unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError>
-{
-    if out_data.is_null() || out_len.is_null()
-    {
+unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError> {
+    if out_data.is_null() || out_len.is_null() {
         return Err(MError::invalid_input("output pointer is null"));
     }
     // SAFETY: both pointers were checked for null and are caller-provided.
@@ -118,39 +126,40 @@ unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<()
     Ok(())
 }
 
-unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError>
-{
-    if len == 0
-    {
+unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError> {
+    if len == 0 {
         return Ok(&[]);
     }
-    if ptr.is_null()
-    {
-        return Err(MError::invalid_input(format!("{what}: null pointer with non-zero length")));
+    if ptr.is_null() {
+        return Err(MError::invalid_input(format!(
+            "{what}: null pointer with non-zero length"
+        )));
     }
     // SAFETY: the caller guarantees `ptr` is readable for `len` bytes.
     Ok(unsafe { core::slice::from_raw_parts(ptr, len) })
 }
 
-unsafe fn handle_ref<'a>(handle: *mut c_void, what: &str) -> Result<&'a Remapper, MError>
-{
-    if handle.is_null()
-    {
-        return Err(MError::invalid_input(format!("{what}: remapper handle is null")));
+unsafe fn handle_ref<'a>(handle: *mut c_void, what: &str) -> Result<&'a Remapper, MError> {
+    if handle.is_null() {
+        return Err(MError::invalid_input(format!(
+            "{what}: remapper handle is null"
+        )));
     }
     // SAFETY: the handle must be a live pointer returned by `m_remapper_create`.
     Ok(unsafe { &*handle.cast::<Remapper>() })
 }
 
-unsafe fn write_stats(stats: &Stats, out_stats: *mut MRemapperStats)
-{
-    if out_stats.is_null()
-    {
+unsafe fn write_stats(stats: &Stats, out_stats: *mut MRemapperStats) {
+    if out_stats.is_null() {
         return;
     }
     // SAFETY: caller provided a writable pointer or null.
     unsafe {
-        *out_stats = MRemapperStats { remapped: stats.remapped, expanded: stats.expanded, unmapped: stats.unmapped };
+        *out_stats = MRemapperStats {
+            remapped: stats.remapped,
+            expanded: stats.expanded,
+            unmapped: stats.unmapped,
+        };
     }
 }
 
@@ -170,31 +179,30 @@ pub unsafe extern "C" fn m_remapper_create(
     out_handle: *mut *mut c_void,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
-    guard_ffi(err_buf, err_cap, ||
-    {
-        if out_handle.is_null()
-        {
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        if out_handle.is_null() {
             return Err(MError::invalid_input("out_handle is null"));
         }
         // SAFETY: out_handle was just checked for null.
         unsafe { *out_handle = ptr::null_mut() };
-        if callbacks.is_null()
-        {
+        if callbacks.is_null() {
             return Err(MError::invalid_input("callbacks is null"));
         }
         // SAFETY: callbacks points to a readable structure per the caller contract.
         let callbacks = unsafe { *callbacks };
-        let Some(table_loader) = callbacks.table_loader else
-        {
+        let Some(table_loader) = callbacks.table_loader else {
             return Err(MError::invalid_input("table_loader callback is null"));
         };
-        let Some(live_loader) = callbacks.live_loader else
-        {
+        let Some(live_loader) = callbacks.live_loader else {
             return Err(MError::invalid_input("live_loader callback is null"));
         };
-        let remapper = Box::new(Remapper { table_loader, live_loader, ctx: callbacks.ctx, cell: OnceLock::new() });
+        let remapper = Box::new(Remapper {
+            table_loader,
+            live_loader,
+            ctx: callbacks.ctx,
+            cell: OnceLock::new(),
+        });
         // SAFETY: ownership of the boxed remapper is transferred to the caller.
         unsafe { *out_handle = Box::into_raw(remapper).cast::<c_void>() };
         Ok(())
@@ -211,12 +219,9 @@ pub unsafe extern "C" fn m_remapper_create(
 /// `handle` must be null or a live handle returned by [`m_remapper_create`]
 /// that has not already been destroyed.
 #[no_mangle]
-pub unsafe extern "C" fn m_remapper_destroy(handle: *mut c_void)
-{
-    let _ = catch_unwind(AssertUnwindSafe(||
-    {
-        if !handle.is_null()
-        {
+pub unsafe extern "C" fn m_remapper_destroy(handle: *mut c_void) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if !handle.is_null() {
             // SAFETY: handle was created by `m_remapper_create` and is not reused.
             drop(unsafe { Box::from_raw(handle.cast::<Remapper>()) });
         }
@@ -230,12 +235,14 @@ pub unsafe extern "C" fn m_remapper_destroy(handle: *mut c_void)
 /// `handle` must be a live handle (or null, which is rejected), `out_active`
 /// must be writable, and `err_buf`/`err_cap` must be valid for writing.
 #[no_mangle]
-pub unsafe extern "C" fn m_remapper_active(handle: *mut c_void, out_active: *mut bool, err_buf: *mut c_char, err_cap: usize) -> i32
-{
-    guard_ffi(err_buf, err_cap, ||
-    {
-        if out_active.is_null()
-        {
+pub unsafe extern "C" fn m_remapper_active(
+    handle: *mut c_void,
+    out_active: *mut bool,
+    err_buf: *mut c_char,
+    err_cap: usize,
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        if out_active.is_null() {
             return Err(MError::invalid_input("out_active is null"));
         }
         // SAFETY: out_active was checked for null.
@@ -265,10 +272,8 @@ pub unsafe extern "C" fn m_remapper_status(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
-    guard_ffi(err_buf, err_cap, ||
-    {
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
         // SAFETY: output pointers are checked inside.
         unsafe { init_outputs(out_data, out_len)? };
         // SAFETY: handle is validated by handle_ref.
@@ -302,10 +307,8 @@ pub unsafe extern "C" fn m_remapper_rewrite(
     out_stats: *mut MRemapperStats,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
-    guard_ffi(err_buf, err_cap, ||
-    {
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
         // SAFETY: output pointers are checked inside.
         unsafe { init_outputs(out_data, out_len)? };
         // SAFETY: handle is validated by handle_ref.
@@ -344,10 +347,8 @@ pub unsafe extern "C" fn m_remapper_rewrite_script(
     out_stats: *mut MRemapperStats,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
-    guard_ffi(err_buf, err_cap, ||
-    {
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
         // SAFETY: output pointers are checked inside.
         unsafe { init_outputs(out_data, out_len)? };
         // SAFETY: handle is validated by handle_ref.
@@ -364,21 +365,25 @@ pub unsafe extern "C" fn m_remapper_rewrite_script(
     })
 }
 
-fn encode_tokens(tokens: Vec<Vec<u8>>) -> Result<Vec<u8>, MError>
-{
-    let count = u32::try_from(tokens.len()).map_err(|_| MError::internal("too many class tokens"))?;
+fn encode_tokens(tokens: Vec<Vec<u8>>) -> Result<Vec<u8>, MError> {
+    let count =
+        u32::try_from(tokens.len()).map_err(|_| MError::internal("too many class tokens"))?;
     let mut total = 4usize;
-    for token in &tokens
-    {
-        let len = u32::try_from(token.len()).map_err(|_| MError::internal("class token is too long"))?;
-        total = total.checked_add(4).and_then(|value| value.checked_add(len as usize)).ok_or_else(|| MError::nomem("output size overflow"))?;
+    for token in &tokens {
+        let len =
+            u32::try_from(token.len()).map_err(|_| MError::internal("class token is too long"))?;
+        total = total
+            .checked_add(4)
+            .and_then(|value| value.checked_add(len as usize))
+            .ok_or_else(|| MError::nomem("output size overflow"))?;
     }
     let mut out = Vec::new();
-    out.try_reserve_exact(total).map_err(|_| MError::nomem(format!("failed to allocate {total} bytes")))?;
+    out.try_reserve_exact(total)
+        .map_err(|_| MError::nomem(format!("failed to allocate {total} bytes")))?;
     out.extend_from_slice(&count.to_le_bytes());
-    for token in tokens
-    {
-        let len = u32::try_from(token.len()).map_err(|_| MError::internal("class token is too long"))?;
+    for token in tokens {
+        let len =
+            u32::try_from(token.len()).map_err(|_| MError::internal("class token is too long"))?;
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&token);
     }
@@ -409,10 +414,8 @@ pub unsafe extern "C" fn m_remapper_scan_class_tokens(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
-    guard_ffi(err_buf, err_cap, ||
-    {
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
         // SAFETY: output pointers are checked inside.
         unsafe { init_outputs(out_data, out_len)? };
         // SAFETY: input pointer/length contract is documented above.
@@ -437,19 +440,15 @@ pub unsafe extern "C" fn m_remapper_scan_class_tokens(
 /// `ptr` must either be null or an unfreed pointer returned by this crate with
 /// the matching length.
 #[no_mangle]
-pub unsafe extern "C" fn m_remapper_free(ptr: *mut c_void, len: usize)
-{
-    let _ = catch_unwind(AssertUnwindSafe(||
-    {
+pub unsafe extern "C" fn m_remapper_free(ptr: *mut c_void, len: usize) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: delegated to the caller contract documented above.
         unsafe { free_bytes(ptr.cast::<u8>(), len) };
     }));
 }
 
-
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
     use std::ffi::CString;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -458,15 +457,13 @@ mod tests
     const STABLE_A: &str = "_3gY0aBuNR8_NPTpXIYfkby";
     const STABLE_B: &str = "_1IigUZ3GHaZS2Y-3V3T2rT";
 
-    fn table_source() -> String
-    {
+    fn table_source() -> String {
         format!(
             r#"{{"build":3,"map":{{"{STABLE_A}":"cGtmpwuGgRg-","{STABLE_B}":"_9wgVBRkm6zw-"}},"multi":{{"_4TiedHashAbcdefghijKLm":["TTTTTTTTTTT-","UUUUUUUUUUU-"]}},"names":{{"Title":["AAAAAAAAAAA-","BBBBBBBBBBB-"],"Solo":["SSSSSSSSSSS-"],"DialogButton":["DDDDDDDDDDD-"]}}}}"#
         )
     }
 
-    struct TestCtx
-    {
+    struct TestCtx {
         table: Vec<u8>,
         _live: Vec<CString>,
         live_ptrs: Vec<*const c_char>,
@@ -476,11 +473,12 @@ mod tests
         fail_live: Option<&'static str>,
     }
 
-    impl TestCtx
-    {
-        fn new(table: &str, live: &[&str]) -> Self
-        {
-            let live: Vec<CString> = live.iter().map(|item| CString::new(*item).unwrap()).collect();
+    impl TestCtx {
+        fn new(table: &str, live: &[&str]) -> Self {
+            let live: Vec<CString> = live
+                .iter()
+                .map(|item| CString::new(*item).unwrap())
+                .collect();
             let live_ptrs: Vec<*const c_char> = live.iter().map(|item| item.as_ptr()).collect();
             Self {
                 table: table.as_bytes().to_vec(),
@@ -493,22 +491,19 @@ mod tests
             }
         }
 
-        fn failing_table(table: &str, message: &'static str) -> Self
-        {
+        fn failing_table(table: &str, message: &'static str) -> Self {
             let mut ctx = Self::new(table, &[]);
             ctx.fail_table = Some(message);
             ctx
         }
 
-        fn failing_live(table: &str, message: &'static str) -> Self
-        {
+        fn failing_live(table: &str, message: &'static str) -> Self {
             let mut ctx = Self::new(table, &[]);
             ctx.fail_live = Some(message);
             ctx
         }
 
-        fn ptr(&self) -> *mut c_void
-        {
+        fn ptr(&self) -> *mut c_void {
             (self as *const TestCtx).cast_mut().cast::<c_void>()
         }
     }
@@ -519,17 +514,19 @@ mod tests
         out_len: *mut usize,
         err_buf: *mut c_char,
         err_cap: usize,
-    ) -> i32
-    {
+    ) -> i32 {
         let ctx = unsafe { &*(ctx as *const TestCtx) };
         ctx.table_calls.fetch_add(1, Ordering::SeqCst);
-        if let Some(message) = ctx.fail_table
-        {
+        if let Some(message) = ctx.fail_table {
             unsafe { m_ffi::write_err(err_buf, err_cap, message) };
             return m_ffi::M_ERR_INTERNAL;
         }
         unsafe {
-            *out_data = if ctx.table.is_empty() { ptr::null() } else { ctx.table.as_ptr() };
+            *out_data = if ctx.table.is_empty() {
+                ptr::null()
+            } else {
+                ctx.table.as_ptr()
+            };
             *out_len = ctx.table.len();
         }
         m_ffi::M_OK
@@ -541,24 +538,25 @@ mod tests
         out_count: *mut usize,
         err_buf: *mut c_char,
         err_cap: usize,
-    ) -> i32
-    {
+    ) -> i32 {
         let ctx = unsafe { &*(ctx as *const TestCtx) };
         ctx.live_calls.fetch_add(1, Ordering::SeqCst);
-        if let Some(message) = ctx.fail_live
-        {
+        if let Some(message) = ctx.fail_live {
             unsafe { m_ffi::write_err(err_buf, err_cap, message) };
             return m_ffi::M_ERR_INTERNAL;
         }
         unsafe {
-            *out_items = if ctx.live_ptrs.is_empty() { ptr::null() } else { ctx.live_ptrs.as_ptr() };
+            *out_items = if ctx.live_ptrs.is_empty() {
+                ptr::null()
+            } else {
+                ctx.live_ptrs.as_ptr()
+            };
             *out_count = ctx.live_ptrs.len();
         }
         m_ffi::M_OK
     }
 
-    fn create_handle(ctx: &TestCtx) -> *mut c_void
-    {
+    fn create_handle(ctx: &TestCtx) -> *mut c_void {
         let callbacks = MRemapperCallbacks {
             table_loader: Some(table_trampoline),
             live_loader: Some(live_trampoline),
@@ -566,47 +564,69 @@ mod tests
         };
         let mut handle: *mut c_void = ptr::null_mut();
         let mut err = [0 as c_char; 256];
-        let status = unsafe { m_remapper_create(&callbacks, &mut handle, err.as_mut_ptr(), err.len()) };
+        let status =
+            unsafe { m_remapper_create(&callbacks, &mut handle, err.as_mut_ptr(), err.len()) };
         assert_eq!(status, m_ffi::M_OK);
         assert!(!handle.is_null());
         handle
     }
 
-    fn err_text(buf: &[c_char]) -> String
-    {
+    fn err_text(buf: &[c_char]) -> String {
         let end = buf.iter().position(|&ch| ch == 0).unwrap_or(buf.len());
-        String::from_utf8_lossy(unsafe { core::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), end) }).into_owned()
+        String::from_utf8_lossy(unsafe {
+            core::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), end)
+        })
+        .into_owned()
     }
 
-    fn fetch_status(handle: *mut c_void) -> String
-    {
+    fn fetch_status(handle: *mut c_void) -> String {
         let mut data: *mut u8 = ptr::null_mut();
         let mut len: usize = 0;
         let mut err = [0 as c_char; 128];
-        let status = unsafe { m_remapper_status(handle, &mut data, &mut len, err.as_mut_ptr(), err.len()) };
+        let status =
+            unsafe { m_remapper_status(handle, &mut data, &mut len, err.as_mut_ptr(), err.len()) };
         assert_eq!(status, m_ffi::M_OK, "{}", err_text(&err));
-        let bytes = if len == 0 { Vec::new() } else { unsafe { core::slice::from_raw_parts(data, len) }.to_vec() };
+        let bytes = if len == 0 {
+            Vec::new()
+        } else {
+            unsafe { core::slice::from_raw_parts(data, len) }.to_vec()
+        };
         unsafe { m_remapper_free(data.cast::<c_void>(), len) };
         String::from_utf8(bytes).unwrap()
     }
 
-    fn call_rewrite(handle: *mut c_void, input: &[u8]) -> (Vec<u8>, MRemapperStats)
-    {
+    fn call_rewrite(handle: *mut c_void, input: &[u8]) -> (Vec<u8>, MRemapperStats) {
         let mut data: *mut u8 = ptr::null_mut();
         let mut len: usize = 0;
         let mut stats = MRemapperStats::default();
         let mut err = [0 as c_char; 256];
         let status = unsafe {
-            m_remapper_rewrite(handle, input.as_ptr(), input.len(), &mut data, &mut len, &mut stats, err.as_mut_ptr(), err.len())
+            m_remapper_rewrite(
+                handle,
+                input.as_ptr(),
+                input.len(),
+                &mut data,
+                &mut len,
+                &mut stats,
+                err.as_mut_ptr(),
+                err.len(),
+            )
         };
         assert_eq!(status, m_ffi::M_OK, "{}", err_text(&err));
-        let bytes = if len == 0 { Vec::new() } else { unsafe { core::slice::from_raw_parts(data, len) }.to_vec() };
+        let bytes = if len == 0 {
+            Vec::new()
+        } else {
+            unsafe { core::slice::from_raw_parts(data, len) }.to_vec()
+        };
         unsafe { m_remapper_free(data.cast::<c_void>(), len) };
         (bytes, stats)
     }
 
-    fn call_rewrite_script(handle: *mut c_void, input: &[u8], expand_names: bool) -> (Vec<u8>, MRemapperStats)
-    {
+    fn call_rewrite_script(
+        handle: *mut c_void,
+        input: &[u8],
+        expand_names: bool,
+    ) -> (Vec<u8>, MRemapperStats) {
         let mut data: *mut u8 = ptr::null_mut();
         let mut len: usize = 0;
         let mut stats = MRemapperStats::default();
@@ -625,27 +645,43 @@ mod tests
             )
         };
         assert_eq!(status, m_ffi::M_OK, "{}", err_text(&err));
-        let bytes = if len == 0 { Vec::new() } else { unsafe { core::slice::from_raw_parts(data, len) }.to_vec() };
+        let bytes = if len == 0 {
+            Vec::new()
+        } else {
+            unsafe { core::slice::from_raw_parts(data, len) }.to_vec()
+        };
         unsafe { m_remapper_free(data.cast::<c_void>(), len) };
         (bytes, stats)
     }
 
-    fn call_scan(input: &[u8]) -> Vec<Vec<u8>>
-    {
+    fn call_scan(input: &[u8]) -> Vec<Vec<u8>> {
         let mut data: *mut u8 = ptr::null_mut();
         let mut len: usize = 0;
         let mut err = [0 as c_char; 128];
-        let status = unsafe { m_remapper_scan_class_tokens(input.as_ptr(), input.len(), &mut data, &mut len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_remapper_scan_class_tokens(
+                input.as_ptr(),
+                input.len(),
+                &mut data,
+                &mut len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, m_ffi::M_OK, "{}", err_text(&err));
-        let blob = if len == 0 { Vec::new() } else { unsafe { core::slice::from_raw_parts(data, len) }.to_vec() };
+        let blob = if len == 0 {
+            Vec::new()
+        } else {
+            unsafe { core::slice::from_raw_parts(data, len) }.to_vec()
+        };
         unsafe { m_remapper_free(data.cast::<c_void>(), len) };
         assert!(blob.len() >= 4);
         let count = u32::from_le_bytes(blob[0..4].try_into().unwrap()) as usize;
         let mut tokens = Vec::with_capacity(count);
         let mut offset = 4;
-        for _ in 0..count
-        {
-            let token_len = u32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap()) as usize;
+        for _ in 0..count {
+            let token_len =
+                u32::from_le_bytes(blob[offset..offset + 4].try_into().unwrap()) as usize;
             offset += 4;
             tokens.push(blob[offset..offset + token_len].to_vec());
             offset += token_len;
@@ -655,9 +691,16 @@ mod tests
     }
 
     #[test]
-    fn ffi_lifecycle_statuses_rewrite_and_scan()
-    {
-        let live = ["cGtmpwuGgRg-", "_9wgVBRkm6zw-", "AAAAAAAAAAA-", "BBBBBBBBBBB-", "SSSSSSSSSSS-", "DDDDDDDDDDD-", "DialogButton"];
+    fn ffi_lifecycle_statuses_rewrite_and_scan() {
+        let live = [
+            "cGtmpwuGgRg-",
+            "_9wgVBRkm6zw-",
+            "AAAAAAAAAAA-",
+            "BBBBBBBBBBB-",
+            "SSSSSSSSSSS-",
+            "DDDDDDDDDDD-",
+            "DialogButton",
+        ];
         let ctx = TestCtx::new(&table_source(), &live);
         let handle = create_handle(&ctx);
 
@@ -668,22 +711,63 @@ mod tests
         assert!(active);
         assert_eq!(ctx.table_calls.load(Ordering::SeqCst), 1);
         assert_eq!(ctx.live_calls.load(Ordering::SeqCst), 1);
-        assert_eq!(fetch_status(handle), "active for table build 3 (2/2 mapped classes present)");
-        assert_eq!(fetch_status(handle), "active for table build 3 (2/2 mapped classes present)");
+        assert_eq!(
+            fetch_status(handle),
+            "active for table build 3 (2/2 mapped classes present)"
+        );
+        assert_eq!(
+            fetch_status(handle),
+            "active for table build 3 (2/2 mapped classes present)"
+        );
         assert_eq!(ctx.table_calls.load(Ordering::SeqCst), 1);
         assert_eq!(ctx.live_calls.load(Ordering::SeqCst), 1);
 
-        let (out, stats) = call_rewrite(handle, format!(".{STABLE_A} .Title {{ color: red }}").as_bytes());
-        assert_eq!(String::from_utf8(out).unwrap(), ".cGtmpwuGgRg- :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-) { color: red }");
-        assert_eq!(stats, MRemapperStats { remapped: 1, expanded: 1, unmapped: 0 });
+        let (out, stats) = call_rewrite(
+            handle,
+            format!(".{STABLE_A} .Title {{ color: red }}").as_bytes(),
+        );
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            ".cGtmpwuGgRg- :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-) { color: red }"
+        );
+        assert_eq!(
+            stats,
+            MRemapperStats {
+                remapped: 1,
+                expanded: 1,
+                unmapped: 0
+            }
+        );
 
-        let (out, stats) = call_rewrite_script(handle, format!("q('.{STABLE_A} .Solo');").as_bytes(), true);
-        assert_eq!(String::from_utf8(out).unwrap(), "q('.cGtmpwuGgRg- .SSSSSSSSSSS-');");
-        assert_eq!(stats, MRemapperStats { remapped: 1, expanded: 1, unmapped: 0 });
+        let (out, stats) =
+            call_rewrite_script(handle, format!("q('.{STABLE_A} .Solo');").as_bytes(), true);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "q('.cGtmpwuGgRg- .SSSSSSSSSSS-');"
+        );
+        assert_eq!(
+            stats,
+            MRemapperStats {
+                remapped: 1,
+                expanded: 1,
+                unmapped: 0
+            }
+        );
 
-        let (out, stats) = call_rewrite_script(handle, format!("q('.{STABLE_A} .Solo');").as_bytes(), false);
-        assert_eq!(String::from_utf8(out).unwrap(), format!("q('.cGtmpwuGgRg- .Solo');"));
-        assert_eq!(stats, MRemapperStats { remapped: 1, expanded: 0, unmapped: 0 });
+        let (out, stats) =
+            call_rewrite_script(handle, format!("q('.{STABLE_A} .Solo');").as_bytes(), false);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            format!("q('.cGtmpwuGgRg- .Solo');")
+        );
+        assert_eq!(
+            stats,
+            MRemapperStats {
+                remapped: 1,
+                expanded: 0,
+                unmapped: 0
+            }
+        );
 
         let tokens = call_scan(b".a .b-c{content:\".hidden\"} /* .commented */ .d_e:hover");
         assert_eq!(
@@ -698,13 +782,15 @@ mod tests
     }
 
     #[test]
-    fn ffi_inactive_and_callback_error_statuses()
-    {
+    fn ffi_inactive_and_callback_error_statuses() {
         let ctx = TestCtx::new("", &["a"]);
         let handle = create_handle(&ctx);
         let mut active = true;
         let mut err = [0 as c_char; 128];
-        assert_eq!(unsafe { m_remapper_active(handle, &mut active, err.as_mut_ptr(), err.len()) }, m_ffi::M_OK);
+        assert_eq!(
+            unsafe { m_remapper_active(handle, &mut active, err.as_mut_ptr(), err.len()) },
+            m_ffi::M_OK
+        );
         assert!(!active);
         assert_eq!(fetch_status(handle), "inactive, no class table is bundled");
         let input = format!(".{STABLE_A}{{a:b}}");
@@ -718,7 +804,10 @@ mod tests
 
         let ctx = TestCtx::new(&table_source(), &[]);
         let handle = create_handle(&ctx);
-        assert_eq!(fetch_status(handle), "inactive, this Steam UI does not use the module build");
+        assert_eq!(
+            fetch_status(handle),
+            "inactive, this Steam UI does not use the module build"
+        );
         unsafe { m_remapper_destroy(handle) };
 
         let ctx = TestCtx::new(r#"{"build":1,"map":{},"names":{}}"#, &["a"]);
@@ -743,57 +832,115 @@ mod tests
 
         let ctx = TestCtx::failing_table(&table_source(), "table exploded");
         let handle = create_handle(&ctx);
-        assert_eq!(fetch_status(handle), "inactive, failed to load the class table: table exploded");
+        assert_eq!(
+            fetch_status(handle),
+            "inactive, failed to load the class table: table exploded"
+        );
         unsafe { m_remapper_destroy(handle) };
 
         let ctx = TestCtx::failing_live(&table_source(), "live exploded");
         let handle = create_handle(&ctx);
-        assert_eq!(fetch_status(handle), "inactive, failed to load the class table: live exploded");
+        assert_eq!(
+            fetch_status(handle),
+            "inactive, failed to load the class table: live exploded"
+        );
         unsafe { m_remapper_destroy(handle) };
     }
 
     #[test]
-    fn ffi_validation_and_buffer_edges()
-    {
+    fn ffi_validation_and_buffer_edges() {
         let mut err = [0 as c_char; 128];
         let mut handle: *mut c_void = ptr::null_mut();
-        let callbacks = MRemapperCallbacks { table_loader: None, live_loader: None, ctx: ptr::null_mut() };
+        let callbacks = MRemapperCallbacks {
+            table_loader: None,
+            live_loader: None,
+            ctx: ptr::null_mut(),
+        };
 
-        let status = unsafe { m_remapper_create(ptr::null(), &mut handle, err.as_mut_ptr(), err.len()) };
+        let status =
+            unsafe { m_remapper_create(ptr::null(), &mut handle, err.as_mut_ptr(), err.len()) };
         assert_eq!(status, m_ffi::M_ERR_INVALID_INPUT);
         assert!(err_text(&err).contains("callbacks"));
 
-        let status = unsafe { m_remapper_create(&callbacks, ptr::null_mut(), err.as_mut_ptr(), err.len()) };
+        let status =
+            unsafe { m_remapper_create(&callbacks, ptr::null_mut(), err.as_mut_ptr(), err.len()) };
         assert_eq!(status, m_ffi::M_ERR_INVALID_INPUT);
         assert!(err_text(&err).contains("out_handle"));
 
-        let status = unsafe { m_remapper_create(&callbacks, &mut handle, err.as_mut_ptr(), err.len()) };
+        let status =
+            unsafe { m_remapper_create(&callbacks, &mut handle, err.as_mut_ptr(), err.len()) };
         assert_eq!(status, m_ffi::M_ERR_INVALID_INPUT);
         assert!(err_text(&err).contains("table_loader"));
         assert!(handle.is_null());
 
         let mut active = false;
-        assert_eq!(unsafe { m_remapper_active(ptr::null_mut(), &mut active, err.as_mut_ptr(), err.len()) }, m_ffi::M_ERR_INVALID_INPUT);
-        assert_eq!(unsafe { m_remapper_active(ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), 0) }, m_ffi::M_ERR_INVALID_INPUT);
+        assert_eq!(
+            unsafe { m_remapper_active(ptr::null_mut(), &mut active, err.as_mut_ptr(), err.len()) },
+            m_ffi::M_ERR_INVALID_INPUT
+        );
+        assert_eq!(
+            unsafe { m_remapper_active(ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), 0) },
+            m_ffi::M_ERR_INVALID_INPUT
+        );
 
         let ctx = TestCtx::new(&table_source(), &["cGtmpwuGgRg-", "_9wgVBRkm6zw-"]);
         let handle = create_handle(&ctx);
         let mut data: *mut u8 = ptr::null_mut();
         let mut len: usize = 0;
         assert_eq!(
-            unsafe { m_remapper_status(handle, ptr::null_mut(), &mut len, err.as_mut_ptr(), err.len()) },
+            unsafe {
+                m_remapper_status(
+                    handle,
+                    ptr::null_mut(),
+                    &mut len,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            },
             m_ffi::M_ERR_INVALID_INPUT
         );
         assert_eq!(
-            unsafe { m_remapper_rewrite(handle, ptr::null(), 5, &mut data, &mut len, ptr::null_mut(), err.as_mut_ptr(), err.len()) },
+            unsafe {
+                m_remapper_rewrite(
+                    handle,
+                    ptr::null(),
+                    5,
+                    &mut data,
+                    &mut len,
+                    ptr::null_mut(),
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            },
             m_ffi::M_ERR_INVALID_INPUT
         );
         assert_eq!(
-            unsafe { m_remapper_rewrite_script(handle, ptr::null(), 5, true, &mut data, &mut len, ptr::null_mut(), err.as_mut_ptr(), err.len()) },
+            unsafe {
+                m_remapper_rewrite_script(
+                    handle,
+                    ptr::null(),
+                    5,
+                    true,
+                    &mut data,
+                    &mut len,
+                    ptr::null_mut(),
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            },
             m_ffi::M_ERR_INVALID_INPUT
         );
         assert_eq!(
-            unsafe { m_remapper_scan_class_tokens(ptr::null(), 5, &mut data, &mut len, err.as_mut_ptr(), err.len()) },
+            unsafe {
+                m_remapper_scan_class_tokens(
+                    ptr::null(),
+                    5,
+                    &mut data,
+                    &mut len,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            },
             m_ffi::M_ERR_INVALID_INPUT
         );
         assert!(data.is_null());
@@ -801,7 +948,18 @@ mod tests
 
         // Empty inputs with null pointers are valid; stats may be null.
         assert_eq!(
-            unsafe { m_remapper_rewrite(handle, ptr::null(), 0, &mut data, &mut len, ptr::null_mut(), err.as_mut_ptr(), err.len()) },
+            unsafe {
+                m_remapper_rewrite(
+                    handle,
+                    ptr::null(),
+                    0,
+                    &mut data,
+                    &mut len,
+                    ptr::null_mut(),
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            },
             m_ffi::M_OK
         );
         assert!(data.is_null());
@@ -809,7 +967,18 @@ mod tests
 
         // Error buffer may be null / zero capacity.
         assert_eq!(
-            unsafe { m_remapper_rewrite(ptr::null_mut(), b"x".as_ptr(), 1, &mut data, &mut len, ptr::null_mut(), ptr::null_mut(), 0) },
+            unsafe {
+                m_remapper_rewrite(
+                    ptr::null_mut(),
+                    b"x".as_ptr(),
+                    1,
+                    &mut data,
+                    &mut len,
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    0,
+                )
+            },
             m_ffi::M_ERR_INVALID_INPUT
         );
 
@@ -820,19 +989,22 @@ mod tests
     }
 
     #[test]
-    fn ffi_concurrent_init_and_calls()
-    {
+    fn ffi_concurrent_init_and_calls() {
         static TABLE_CALLS: AtomicUsize = AtomicUsize::new(0);
         static LIVE_CALLS: AtomicUsize = AtomicUsize::new(0);
 
-        struct SharedCtx
-        {
+        struct SharedCtx {
             table: Vec<u8>,
             _live: Vec<CString>,
             live_ptrs: Vec<*const c_char>,
         }
-        unsafe extern "C" fn table_cb(ctx: *mut c_void, out_data: *mut *const u8, out_len: *mut usize, _err: *mut c_char, _cap: usize) -> i32
-        {
+        unsafe extern "C" fn table_cb(
+            ctx: *mut c_void,
+            out_data: *mut *const u8,
+            out_len: *mut usize,
+            _err: *mut c_char,
+            _cap: usize,
+        ) -> i32 {
             let ctx = unsafe { &*(ctx as *const SharedCtx) };
             TABLE_CALLS.fetch_add(1, Ordering::SeqCst);
             unsafe {
@@ -841,8 +1013,13 @@ mod tests
             }
             m_ffi::M_OK
         }
-        unsafe extern "C" fn live_cb(ctx: *mut c_void, out_items: *mut *const *const c_char, out_count: *mut usize, _err: *mut c_char, _cap: usize) -> i32
-        {
+        unsafe extern "C" fn live_cb(
+            ctx: *mut c_void,
+            out_items: *mut *const *const c_char,
+            out_count: *mut usize,
+            _err: *mut c_char,
+            _cap: usize,
+        ) -> i32 {
             let ctx = unsafe { &*(ctx as *const SharedCtx) };
             LIVE_CALLS.fetch_add(1, Ordering::SeqCst);
             unsafe {
@@ -853,12 +1030,21 @@ mod tests
         }
 
         let table = table_source();
-        let live: Vec<CString> = ["cGtmpwuGgRg-", "_9wgVBRkm6zw-", "AAAAAAAAAAA-", "BBBBBBBBBBB-"]
-            .iter()
-            .map(|item| CString::new(*item).unwrap())
-            .collect();
+        let live: Vec<CString> = [
+            "cGtmpwuGgRg-",
+            "_9wgVBRkm6zw-",
+            "AAAAAAAAAAA-",
+            "BBBBBBBBBBB-",
+        ]
+        .iter()
+        .map(|item| CString::new(*item).unwrap())
+        .collect();
         let live_ptrs: Vec<*const c_char> = live.iter().map(|item| item.as_ptr()).collect();
-        let ctx = SharedCtx { table: table.into_bytes(), _live: live, live_ptrs };
+        let ctx = SharedCtx {
+            table: table.into_bytes(),
+            _live: live,
+            live_ptrs,
+        };
         let callbacks = MRemapperCallbacks {
             table_loader: Some(table_cb),
             live_loader: Some(live_cb),
@@ -878,28 +1064,50 @@ mod tests
         let js_expected = "q('.cGtmpwuGgRg- .SSSSSSSSSSS-');";
 
         std::thread::scope(|scope| {
-            for _ in 0..8
-            {
+            for _ in 0..8 {
                 scope.spawn(|| {
                     let handle = handle_addr as *mut c_void;
-                    for _ in 0..50
-                    {
+                    for _ in 0..50 {
                         let mut active = false;
                         let mut local_err = [0 as c_char; 128];
                         assert_eq!(
-                            unsafe { m_remapper_active(handle, &mut active, local_err.as_mut_ptr(), local_err.len()) },
+                            unsafe {
+                                m_remapper_active(
+                                    handle,
+                                    &mut active,
+                                    local_err.as_mut_ptr(),
+                                    local_err.len(),
+                                )
+                            },
                             m_ffi::M_OK
                         );
                         assert!(active);
-                        assert_eq!(fetch_status(handle), "active for table build 3 (2/2 mapped classes present)");
+                        assert_eq!(
+                            fetch_status(handle),
+                            "active for table build 3 (2/2 mapped classes present)"
+                        );
 
                         let (out, stats) = call_rewrite(handle, css.as_bytes());
                         assert_eq!(String::from_utf8(out).unwrap(), css_expected);
-                        assert_eq!(stats, MRemapperStats { remapped: 1, expanded: 1, unmapped: 0 });
+                        assert_eq!(
+                            stats,
+                            MRemapperStats {
+                                remapped: 1,
+                                expanded: 1,
+                                unmapped: 0
+                            }
+                        );
 
                         let (out, stats) = call_rewrite_script(handle, js.as_bytes(), true);
                         assert_eq!(String::from_utf8(out).unwrap(), js_expected);
-                        assert_eq!(stats, MRemapperStats { remapped: 1, expanded: 1, unmapped: 0 });
+                        assert_eq!(
+                            stats,
+                            MRemapperStats {
+                                remapped: 1,
+                                expanded: 1,
+                                unmapped: 0
+                            }
+                        );
                     }
                 });
             }
@@ -911,8 +1119,7 @@ mod tests
     }
 
     #[test]
-    fn once_lock_is_sync_for_handle_state()
-    {
+    fn once_lock_is_sync_for_handle_state() {
         // Compile-time assertion that the lazily initialized data is Send + Sync.
         fn assert_sync<T: Send + Sync>() {}
         assert_sync::<Remapper>();

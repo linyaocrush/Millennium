@@ -8,29 +8,24 @@
 use m_ffi::MError;
 use serde_json::{Map, Value};
 
-fn invalid_request(reason: &str) -> MError
-{
+fn invalid_request(reason: &str) -> MError {
     MError::invalid_input(format!("request: {reason}"))
 }
 
 /// Convert a request JSON document into raw `id`, raw `method` and canonical
 /// `params` JSON text. Missing `params` defaults to JSON `null`.
-pub fn request_from_json_text(input: &[u8]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), MError>
-{
+pub fn request_from_json_text(input: &[u8]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), MError> {
     let value = m_json::parse_bytes(input)?;
-    let map = match value
-    {
+    let map = match value {
         Value::Object(map) => map,
         _ => return Err(invalid_request("must be a JSON object")),
     };
-    let id = match map.get("id")
-    {
+    let id = match map.get("id") {
         Some(Value::String(text)) => text.as_bytes().to_vec(),
         Some(_) => return Err(invalid_request("id must be a string")),
         None => return Err(invalid_request("missing id")),
     };
-    let method = match map.get("method")
-    {
+    let method = match map.get("method") {
         Some(Value::String(text)) => text.as_bytes().to_vec(),
         Some(_) => return Err(invalid_request("method must be a string")),
         None => return Err(invalid_request("missing method")),
@@ -41,10 +36,15 @@ pub fn request_from_json_text(input: &[u8]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>
 }
 
 /// Build a request JSON document `{id, method, params}` from raw fields.
-pub fn request_to_json_text(id: &[u8], method: &[u8], params_json: &[u8]) -> Result<Vec<u8>, MError>
-{
-    let id_text = std::str::from_utf8(id).map_err(|_| MError::invalid_input("request: id is not valid UTF-8"))?;
-    let method_text = std::str::from_utf8(method).map_err(|_| MError::invalid_input("request: method is not valid UTF-8"))?;
+pub fn request_to_json_text(
+    id: &[u8],
+    method: &[u8],
+    params_json: &[u8],
+) -> Result<Vec<u8>, MError> {
+    let id_text = std::str::from_utf8(id)
+        .map_err(|_| MError::invalid_input("request: id is not valid UTF-8"))?;
+    let method_text = std::str::from_utf8(method)
+        .map_err(|_| MError::invalid_input("request: method is not valid UTF-8"))?;
     let params = m_json::parse_bytes(params_json)?;
     let mut map = Map::new();
     map.insert("id".to_string(), Value::String(id_text.to_string()));
@@ -59,17 +59,15 @@ pub fn response_to_json_text(
     result_json: &[u8],
     error: &[u8],
     has_error: bool,
-) -> Result<Vec<u8>, MError>
-{
-    let id_text = std::str::from_utf8(id).map_err(|_| MError::invalid_input("response: id is not valid UTF-8"))?;
+) -> Result<Vec<u8>, MError> {
+    let id_text = std::str::from_utf8(id)
+        .map_err(|_| MError::invalid_input("response: id is not valid UTF-8"))?;
     let result = m_json::parse_bytes(result_json)?;
-    let error_value = if has_error
-    {
-        let error_text = std::str::from_utf8(error).map_err(|_| MError::invalid_input("response: error is not valid UTF-8"))?;
+    let error_value = if has_error {
+        let error_text = std::str::from_utf8(error)
+            .map_err(|_| MError::invalid_input("response: error is not valid UTF-8"))?;
         Value::String(error_text.to_string())
-    }
-    else
-    {
+    } else {
         Value::Null
     };
     let mut map = Map::new();

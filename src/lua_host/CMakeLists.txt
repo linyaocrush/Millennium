@@ -61,11 +61,8 @@ target_link_libraries(${MILLENNIUM_RTB_NAME}
     nlohmann_json
 )
 
-if(TARGET lua_cjson_rs)
-    target_link_libraries(${MILLENNIUM_RTB_NAME} lua_cjson_rs)
-endif()
-if(TARGET star_codec)
-    target_link_libraries(${MILLENNIUM_RTB_NAME} star_codec)
+if(TARGET m_luavm)
+    target_link_libraries(${MILLENNIUM_RTB_NAME} m_luavm)
 endif()
 
 # Suppress warnings on vendored cjson sources.

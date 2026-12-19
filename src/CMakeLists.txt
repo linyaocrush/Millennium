@@ -125,14 +125,12 @@ elseif(UNIX)
     list(APPEND SOURCE_FILES "platform/linux_legacy.cc")
 endif()
 
-# Import Rust staticlib crates when present. Each crate is self-contained and
-# exposes a C ABI consumed by the C++ shim in the corresponding module.
+# Module crates live under src/rust/<crate> and remain independently buildable
+# (staticlib + rlib). CMake links the aggregate staticlibs so Rust std is only
+# present once per final binary under LTO.
 set(MILLENNIUM_RUST_CRATES
-    star-codec
-    css-parser-rs
-    class-remapper-rs
-    lua-cjson-rs
-    mep-json
+    m-native
+    m-luavm
 )
 set(MILLENNIUM_RUST_TARGETS "")
 foreach(rust_crate IN LISTS MILLENNIUM_RUST_CRATES)
@@ -218,7 +216,7 @@ if(UNIX AND CMAKE_BUILD_TYPE STREQUAL "Release")
 endif()
 
 # TypeScript build targets (individual per-package, incremental via stamp files).
-# Nix builds TS externally — this is a no-op for DISTRO_NIX.
+# Nix builds TS externally 鈥?this is a no-op for DISTRO_NIX.
 if(NOT DISTRO_NIX)
     include(${MILLENNIUM_BASE}/scripts/cmake/typescript_targets.cmake)
 endif()
@@ -277,7 +275,10 @@ elseif(UNIX AND NOT APPLE)
     endif()
 endif()
 
-target_link_libraries(Millennium libcurl minizip nlohmann_json ${MILLENNIUM_RUST_TARGETS})
+target_link_libraries(Millennium libcurl minizip nlohmann_json)
+if(TARGET m_native)
+    target_link_libraries(Millennium m_native)
+endif()
 
 if(NOT WIN32)
     find_package(OpenSSL REQUIRED)

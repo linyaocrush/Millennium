@@ -62,10 +62,8 @@ use m_ffi::{guard_ffi, MError};
 ///
 /// `out_data`/`out_len` are provided by the C caller and may be null; they are
 /// only dereferenced after the null check.
-unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError>
-{
-    if out_data.is_null() || out_len.is_null()
-    {
+unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError> {
+    if out_data.is_null() || out_len.is_null() {
         return Err(MError::invalid_input("output pointer is null"));
     }
     // SAFETY: both pointers were just checked for null and are caller-provided.
@@ -82,15 +80,14 @@ unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<()
 ///
 /// When `len > 0`, `ptr` must point to at least `len` readable bytes that stay
 /// valid for the duration of the returned slice.
-unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError>
-{
-    if len == 0
-    {
+unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError> {
+    if len == 0 {
         return Ok(&[]);
     }
-    if ptr.is_null()
-    {
-        return Err(MError::invalid_input(format!("{what}: null pointer with non-zero length")));
+    if ptr.is_null() {
+        return Err(MError::invalid_input(format!(
+            "{what}: null pointer with non-zero length"
+        )));
     }
     // SAFETY: guaranteed by the caller of the FFI function.
     Ok(unsafe { core::slice::from_raw_parts(ptr, len) })
@@ -101,11 +98,11 @@ unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&
 /// # Safety
 ///
 /// Same requirements as [`bytes_from_raw`].
-unsafe fn path_from_raw(ptr: *const c_char, len: usize) -> Result<std::path::PathBuf, MError>
-{
+unsafe fn path_from_raw(ptr: *const c_char, len: usize) -> Result<std::path::PathBuf, MError> {
     // SAFETY: delegated to bytes_from_raw; `c_char` and `u8` have the same size.
     let bytes = unsafe { bytes_from_raw(ptr.cast::<u8>(), len, "path")? };
-    let text = std::str::from_utf8(bytes).map_err(|_| MError::invalid_input("path is not valid UTF-8"))?;
+    let text =
+        std::str::from_utf8(bytes).map_err(|_| MError::invalid_input("path is not valid UTF-8"))?;
     Ok(std::path::PathBuf::from(text))
 }
 
@@ -129,8 +126,7 @@ pub unsafe extern "C" fn m_star_decompress(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe { init_outputs(out_data, out_len)? };
@@ -165,16 +161,18 @@ pub unsafe extern "C" fn m_star_read_javascript(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe { init_outputs(out_data, out_len)? };
-        let target_id = match section
-        {
+        let target_id = match section {
             0 => format::SEC_FRONTEND,
             1 => format::SEC_WEBKIT,
-            other => return Err(MError::invalid_input(format!("unknown javascript section {other}"))),
+            other => {
+                return Err(MError::invalid_input(format!(
+                    "unknown javascript section {other}"
+                )))
+            }
         };
         // SAFETY: pointer/length contract is documented on the function.
         let path = unsafe { path_from_raw(path_utf8, path_len)? };
@@ -212,8 +210,7 @@ pub unsafe extern "C" fn m_star_read_asset_index(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe { init_outputs(out_data, out_len)? };
@@ -239,27 +236,33 @@ pub unsafe extern "C" fn m_star_read_asset_index(
 /// `ptr` must either be null or an unfreed pointer returned by this crate with
 /// the matching length.
 #[no_mangle]
-pub unsafe extern "C" fn m_star_free(ptr: *mut c_void, len: usize)
-{
+pub unsafe extern "C" fn m_star_free(ptr: *mut c_void, len: usize) {
     // SAFETY: contract of m_star_free matches m_ffi::free_bytes.
     unsafe { m_ffi::free_bytes(ptr.cast::<u8>(), len) };
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
     use m_ffi::{M_ERR_INVALID_INPUT, M_OK};
     use std::ffi::CStr;
 
     #[test]
-    fn ffi_decompress_roundtrip_and_free()
-    {
+    fn ffi_decompress_roundtrip_and_free() {
         let input = [5u8, 0, 0, 0, 0x50, b'h', b'e', b'l', b'l', b'o'];
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0 as c_char; 64];
-        let status = unsafe { m_star_decompress(input.as_ptr(), input.len(), &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_star_decompress(
+                input.as_ptr(),
+                input.len(),
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_OK);
         assert_eq!(out_len, 5);
         let output = unsafe { core::slice::from_raw_parts(out_ptr, out_len) };
@@ -268,13 +271,21 @@ mod tests
     }
 
     #[test]
-    fn ffi_decompress_error_writes_err_buf()
-    {
+    fn ffi_decompress_error_writes_err_buf() {
         let input = [1u8, 2, 3];
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0 as c_char; 64];
-        let status = unsafe { m_star_decompress(input.as_ptr(), input.len(), &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_star_decompress(
+                input.as_ptr(),
+                input.len(),
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
         assert!(out_ptr.is_null());
         assert_eq!(out_len, 0);
@@ -283,20 +294,27 @@ mod tests
     }
 
     #[test]
-    fn ffi_null_input_with_zero_length_reports_too_short()
-    {
+    fn ffi_null_input_with_zero_length_reports_too_short() {
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0 as c_char; 64];
-        let status = unsafe { m_star_decompress(ptr::null(), 0, &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_star_decompress(
+                ptr::null(),
+                0,
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
         let message = unsafe { CStr::from_ptr(err.as_ptr()) }.to_str().unwrap();
         assert_eq!(message, "star_decompress: input too short");
     }
 
     #[test]
-    fn ffi_asset_index_returns_binary_blob()
-    {
+    fn ffi_asset_index_returns_binary_blob() {
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0 as c_char; 64];
@@ -320,13 +338,20 @@ mod tests
     }
 
     #[test]
-    fn ffi_rejects_unknown_js_section()
-    {
+    fn ffi_rejects_unknown_js_section() {
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0 as c_char; 64];
         let status = unsafe {
-            m_star_read_javascript(ptr::null(), 0, 7, &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len())
+            m_star_read_javascript(
+                ptr::null(),
+                0,
+                7,
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
         };
         assert_eq!(status, M_ERR_INVALID_INPUT);
         let message = unsafe { CStr::from_ptr(err.as_ptr()) }.to_str().unwrap();

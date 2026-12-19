@@ -1,0 +1,4 @@
+# Keep parity fixtures byte-exact regardless of core.autocrlf.
+tests/fixtures/** -text
+# Lua test cases embed literal newlines in long strings; always use LF.
+tests/lua/cases/** text eol=lf

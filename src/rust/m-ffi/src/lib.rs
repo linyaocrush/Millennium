@@ -42,63 +42,55 @@ pub const M_ERR_INTERNAL: i32 = -4;
 
 /// Error returned by Millennium Rust crates across the C ABI.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MError
-{
+pub struct MError {
     /// One of the `M_ERR_*` status codes (normally negative).
     pub code: i32,
     /// Human-readable error detail written to the caller's error buffer.
     pub message: String,
 }
 
-impl MError
-{
+impl MError {
     /// Construct an error with an explicit status code and detail message.
-    pub fn new(code: i32, message: impl Into<String>) -> Self
-    {
-        Self { code, message: message.into() }
+    pub fn new(code: i32, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
     }
 
     /// Construct an `M_ERR_INVALID_INPUT` error.
-    pub fn invalid_input(message: impl Into<String>) -> Self
-    {
+    pub fn invalid_input(message: impl Into<String>) -> Self {
         Self::new(M_ERR_INVALID_INPUT, message)
     }
 
     /// Construct an `M_ERR_IO` error.
-    pub fn io(message: impl Into<String>) -> Self
-    {
+    pub fn io(message: impl Into<String>) -> Self {
         Self::new(M_ERR_IO, message)
     }
 
     /// Construct an `M_ERR_NOMEM` error.
-    pub fn nomem(message: impl Into<String>) -> Self
-    {
+    pub fn nomem(message: impl Into<String>) -> Self {
         Self::new(M_ERR_NOMEM, message)
     }
 
     /// Construct an `M_ERR_INTERNAL` error.
-    pub fn internal(message: impl Into<String>) -> Self
-    {
+    pub fn internal(message: impl Into<String>) -> Self {
         Self::new(M_ERR_INTERNAL, message)
     }
 
     /// Return the status code.
-    pub fn code(&self) -> i32
-    {
+    pub fn code(&self) -> i32 {
         self.code
     }
 
     /// Return the error detail.
-    pub fn message(&self) -> &str
-    {
+    pub fn message(&self) -> &str {
         &self.message
     }
 }
 
-impl fmt::Display for MError
-{
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
-    {
+impl fmt::Display for MError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
 }
@@ -114,10 +106,8 @@ impl std::error::Error for MError {}
 /// # Safety
 ///
 /// `err_buf` must either be null or point to at least `err_cap` writable bytes.
-pub unsafe fn write_err(err_buf: *mut c_char, err_cap: usize, message: &str)
-{
-    if err_buf.is_null() || err_cap == 0
-    {
+pub unsafe fn write_err(err_buf: *mut c_char, err_cap: usize, message: &str) {
+    if err_buf.is_null() || err_cap == 0 {
         return;
     }
     // SAFETY: caller guarantees `err_buf` is valid for `err_cap` bytes.
@@ -129,18 +119,12 @@ pub unsafe fn write_err(err_buf: *mut c_char, err_cap: usize, message: &str)
 }
 
 /// Extract a printable message from a caught panic payload.
-fn panic_detail(payload: &(dyn Any + Send)) -> String
-{
-    if let Some(s) = payload.downcast_ref::<&str>()
-    {
+fn panic_detail(payload: &(dyn Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
         (*s).to_string()
-    }
-    else if let Some(s) = payload.downcast_ref::<String>()
-    {
+    } else if let Some(s) = payload.downcast_ref::<String>() {
         s.clone()
-    }
-    else
-    {
+    } else {
         "unknown panic".to_string()
     }
 }
@@ -155,24 +139,18 @@ pub fn guard_ffi<F>(err_buf: *mut c_char, err_cap: usize, f: F) -> i32
 where
     F: FnOnce() -> Result<(), MError>,
 {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
-    {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(Ok(())) => M_OK,
-        Ok(Err(err)) =>
-        {
+        Ok(Err(err)) => {
             // SAFETY: `err_buf`/`err_cap` come from the caller of the FFI function.
             unsafe { write_err(err_buf, err_cap, &err.message) };
-            if err.code == M_OK
-            {
+            if err.code == M_OK {
                 M_ERR_INTERNAL
-            }
-            else
-            {
+            } else {
                 err.code
             }
         }
-        Err(payload) =>
-        {
+        Err(payload) => {
             let message = format!("panic: {}", panic_detail(payload.as_ref()));
             // SAFETY: `err_buf`/`err_cap` come from the caller of the FFI function.
             unsafe { write_err(err_buf, err_cap, &message) };
@@ -183,10 +161,10 @@ where
 
 /// Allocate a zero-initialized byte vector, reporting allocation failure as
 /// [`M_ERR_NOMEM`] instead of aborting.
-pub fn try_alloc_zeroed(len: usize) -> Result<Vec<u8>, MError>
-{
+pub fn try_alloc_zeroed(len: usize) -> Result<Vec<u8>, MError> {
     let mut out: Vec<u8> = Vec::new();
-    out.try_reserve_exact(len).map_err(|_| MError::nomem(format!("failed to allocate {len} bytes")))?;
+    out.try_reserve_exact(len)
+        .map_err(|_| MError::nomem(format!("failed to allocate {len} bytes")))?;
     out.resize(len, 0);
     Ok(out)
 }
@@ -196,10 +174,8 @@ pub fn try_alloc_zeroed(len: usize) -> Result<Vec<u8>, MError>
 /// Returns `(ptr, len)`. For an empty vector returns `(null, 0)`. The pointer
 /// must later be passed back to [`free_bytes`] together with the same `len`
 /// from within the same crate's exported `m_<name>_free` function.
-pub fn leak_bytes(bytes: Vec<u8>) -> (*mut u8, usize)
-{
-    if bytes.is_empty()
-    {
+pub fn leak_bytes(bytes: Vec<u8>) -> (*mut u8, usize) {
+    if bytes.is_empty() {
         return (core::ptr::null_mut(), 0);
     }
     let boxed = bytes.into_boxed_slice();
@@ -214,10 +190,8 @@ pub fn leak_bytes(bytes: Vec<u8>) -> (*mut u8, usize)
 ///
 /// `ptr` must be null or a pointer returned by [`leak_bytes`] for a slice of
 /// exactly `len` bytes, and it must not have been freed before.
-pub unsafe fn free_bytes(ptr: *mut u8, len: usize)
-{
-    if ptr.is_null() || len == 0
-    {
+pub unsafe fn free_bytes(ptr: *mut u8, len: usize) {
+    if ptr.is_null() || len == 0 {
         return;
     }
     let slice = core::ptr::slice_from_raw_parts_mut(ptr, len);
@@ -231,10 +205,8 @@ pub unsafe fn free_bytes(ptr: *mut u8, len: usize)
 ///
 /// `out_data` and `out_len` must be valid writable pointers (they are checked
 /// for null here as a defensive measure).
-pub unsafe fn write_output(bytes: Vec<u8>, out_data: *mut *mut u8, out_len: *mut usize)
-{
-    if out_data.is_null() || out_len.is_null()
-    {
+pub unsafe fn write_output(bytes: Vec<u8>, out_data: *mut *mut u8, out_len: *mut usize) {
+    if out_data.is_null() || out_len.is_null() {
         return;
     }
     let (ptr, len) = leak_bytes(bytes);
@@ -246,13 +218,11 @@ pub unsafe fn write_output(bytes: Vec<u8>, out_data: *mut *mut u8, out_len: *mut
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
 
     #[test]
-    fn status_codes_match_contract()
-    {
+    fn status_codes_match_contract() {
         assert_eq!(M_OK, 0);
         assert_eq!(M_ERR_INVALID_INPUT, -1);
         assert_eq!(M_ERR_IO, -2);
@@ -261,20 +231,17 @@ mod tests
     }
 
     #[test]
-    fn write_err_truncates_and_terminates()
-    {
+    fn write_err_truncates_and_terminates() {
         let mut buf = [0i8; 8];
         unsafe { write_err(buf.as_mut_ptr(), buf.len(), "hello world") };
         let expected = [b'h', b'e', b'l', b'l', b'o', b' ', b'w', 0];
-        for (i, byte) in expected.iter().enumerate()
-        {
+        for (i, byte) in expected.iter().enumerate() {
             assert_eq!(buf[i] as u8, *byte);
         }
     }
 
     #[test]
-    fn write_err_handles_null_and_zero_capacity()
-    {
+    fn write_err_handles_null_and_zero_capacity() {
         unsafe {
             write_err(core::ptr::null_mut(), 16, "ignored");
             let mut buf = [1i8; 4];
@@ -284,26 +251,28 @@ mod tests
     }
 
     #[test]
-    fn guard_ffi_reports_success_error_and_panic()
-    {
+    fn guard_ffi_reports_success_error_and_panic() {
         let mut buf = [0i8; 64];
         let status = guard_ffi(buf.as_mut_ptr(), buf.len(), || Ok(()));
         assert_eq!(status, M_OK);
 
         let status = guard_ffi(buf.as_mut_ptr(), buf.len(), || Err(MError::io("disk full")));
         assert_eq!(status, M_ERR_IO);
-        let text = unsafe { core::ffi::CStr::from_ptr(buf.as_ptr()) }.to_str().unwrap();
+        let text = unsafe { core::ffi::CStr::from_ptr(buf.as_ptr()) }
+            .to_str()
+            .unwrap();
         assert_eq!(text, "disk full");
 
         let status = guard_ffi(buf.as_mut_ptr(), buf.len(), || panic!("boom"));
         assert_eq!(status, M_ERR_INTERNAL);
-        let text = unsafe { core::ffi::CStr::from_ptr(buf.as_ptr()) }.to_str().unwrap();
+        let text = unsafe { core::ffi::CStr::from_ptr(buf.as_ptr()) }
+            .to_str()
+            .unwrap();
         assert!(text.contains("panic: boom"));
     }
 
     #[test]
-    fn alloc_and_free_roundtrip()
-    {
+    fn alloc_and_free_roundtrip() {
         let mut data = try_alloc_zeroed(4).unwrap();
         assert_eq!(data, [0, 0, 0, 0]);
         data.copy_from_slice(b"test");
@@ -319,8 +288,7 @@ mod tests
     }
 
     #[test]
-    fn absurd_allocation_is_reported_as_nomem()
-    {
+    fn absurd_allocation_is_reported_as_nomem() {
         let err = try_alloc_zeroed(usize::MAX).unwrap_err();
         assert_eq!(err.code(), M_ERR_NOMEM);
     }

@@ -165,6 +165,7 @@ struct rust_mep_buffer
 
     std::string_view view() const
     {
+        if (len == 0) return {};
         return { reinterpret_cast<const char*>(data), len };
     }
 };
@@ -193,12 +194,9 @@ std::vector<uint8_t> build_response_payload(const response_t& response)
 
 bool encode_event_payload(const nlohmann::json& event, std::vector<uint8_t>& out)
 {
-    const std::string text = event.dump();
-    rust_mep_buffer encoded;
-    char err[128] = {};
-    const int32_t status = m_mep_json_to_msgpack(reinterpret_cast<const uint8_t*>(text.data()), text.size(), &encoded.data, &encoded.len, err, sizeof(err));
-    if (status != 0) return false;
-    out.assign(encoded.data, encoded.data + encoded.len);
+    // Preserve binary values, non-finite floats and raw string bytes at the
+    // public nlohmann boundary, just like response.result and request.params.
+    out = nlohmann::json::to_msgpack(event);
     return true;
 }
 

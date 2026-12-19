@@ -32,8 +32,7 @@ pub(crate) const LUA_TSTRING: c_int = 4;
 pub(crate) const LUA_TTABLE: c_int = 5;
 
 /// `lua_upvalueindex(i)` macro from `lua.h`.
-pub(crate) const fn lua_upvalueindex(i: c_int) -> c_int
-{
+pub(crate) const fn lua_upvalueindex(i: c_int) -> c_int {
     LUA_GLOBALSINDEX - i
 }
 
@@ -53,7 +52,11 @@ macro_rules! declare_lua_ffi {
             pub(crate) fn lua_rawequal(l: *mut lua_State, idx1: c_int, idx2: c_int) -> c_int;
             pub(crate) fn lua_tonumber(l: *mut lua_State, idx: c_int) -> lua_Number;
             pub(crate) fn lua_toboolean(l: *mut lua_State, idx: c_int) -> c_int;
-            pub(crate) fn lua_tolstring(l: *mut lua_State, idx: c_int, len: *mut usize) -> *const c_char;
+            pub(crate) fn lua_tolstring(
+                l: *mut lua_State,
+                idx: c_int,
+                len: *mut usize,
+            ) -> *const c_char;
             pub(crate) fn lua_objlen(l: *mut lua_State, idx: c_int) -> usize;
             pub(crate) fn lua_touserdata(l: *mut lua_State, idx: c_int) -> *mut c_void;
             pub(crate) fn lua_pushnil(l: *mut lua_State);
@@ -76,13 +79,35 @@ macro_rules! declare_lua_ffi {
             pub(crate) fn lua_rawseti(l: *mut lua_State, idx: c_int, n: c_int);
             pub(crate) fn lua_setmetatable(l: *mut lua_State, objindex: c_int) -> c_int;
             pub(crate) fn lua_call(l: *mut lua_State, nargs: c_int, nresults: c_int);
-            pub(crate) fn lua_pcall(l: *mut lua_State, nargs: c_int, nresults: c_int, errfunc: c_int) -> c_int;
+            pub(crate) fn lua_pcall(
+                l: *mut lua_State,
+                nargs: c_int,
+                nresults: c_int,
+                errfunc: c_int,
+            ) -> c_int;
             pub(crate) fn lua_next(l: *mut lua_State, idx: c_int) -> c_int;
-            pub(crate) fn luaL_getmetafield(l: *mut lua_State, obj: c_int, e: *const c_char) -> c_int;
-            pub(crate) fn luaL_argerror(l: *mut lua_State, numarg: c_int, extramsg: *const c_char) -> c_int;
-            pub(crate) fn luaL_checklstring(l: *mut lua_State, numarg: c_int, len: *mut usize) -> *const c_char;
+            pub(crate) fn luaL_getmetafield(
+                l: *mut lua_State,
+                obj: c_int,
+                e: *const c_char,
+            ) -> c_int;
+            pub(crate) fn luaL_argerror(
+                l: *mut lua_State,
+                numarg: c_int,
+                extramsg: *const c_char,
+            ) -> c_int;
+            pub(crate) fn luaL_checklstring(
+                l: *mut lua_State,
+                numarg: c_int,
+                len: *mut usize,
+            ) -> *const c_char;
             pub(crate) fn luaL_checkinteger(l: *mut lua_State, numarg: c_int) -> lua_Integer;
-            pub(crate) fn luaL_checkoption(l: *mut lua_State, narg: c_int, def: *const c_char, lst: *const *const c_char) -> c_int;
+            pub(crate) fn luaL_checkoption(
+                l: *mut lua_State,
+                narg: c_int,
+                def: *const c_char,
+                lst: *const *const c_char,
+            ) -> c_int;
             pub(crate) fn luaL_checkstack(l: *mut lua_State, sz: c_int, msg: *const c_char);
             pub(crate) fn luaL_error(l: *mut lua_State, fmt: *const c_char, ...) -> c_int;
         }
@@ -98,8 +123,7 @@ static EMPTY_ARRAY_SENTINEL: u8 = 0x5A;
 static ARRAY_SENTINEL: u8 = 0xA5;
 
 #[inline]
-pub(crate) fn lightudata_mask(p: *mut c_void) -> *mut c_void
-{
+pub(crate) fn lightudata_mask(p: *mut c_void) -> *mut c_void {
     // Matches `#if LONG_MAX > ((1UL << 31) - 1)`:
     // LP64 Unix has 64-bit long (mask to 47 bits), Windows and 32-bit targets
     // have 32-bit long (identity).
@@ -114,61 +138,62 @@ pub(crate) fn lightudata_mask(p: *mut c_void) -> *mut c_void
 }
 
 #[inline]
-pub(crate) fn empty_array_sentinel_key() -> *mut c_void
-{
-    lightudata_mask(ptr::addr_of!(EMPTY_ARRAY_SENTINEL).cast_mut().cast::<c_void>())
+pub(crate) fn empty_array_sentinel_key() -> *mut c_void {
+    lightudata_mask(
+        ptr::addr_of!(EMPTY_ARRAY_SENTINEL)
+            .cast_mut()
+            .cast::<c_void>(),
+    )
 }
 
 #[inline]
-pub(crate) fn array_sentinel_key() -> *mut c_void
-{
+pub(crate) fn array_sentinel_key() -> *mut c_void {
     lightudata_mask(ptr::addr_of!(ARRAY_SENTINEL).cast_mut().cast::<c_void>())
 }
 
 #[inline]
-pub(crate) unsafe fn pop(l: *mut lua_State, n: c_int)
-{
+pub(crate) unsafe fn pop(l: *mut lua_State, n: c_int) {
     lua_settop(l, -n - 1);
 }
 
 /// `lua_pop(L, n)` macro from `lua.h`.
 #[inline]
-pub(crate) unsafe fn lua_pop(l: *mut lua_State, n: c_int)
-{
+pub(crate) unsafe fn lua_pop(l: *mut lua_State, n: c_int) {
     lua_settop(l, -n - 1);
 }
 
 #[inline]
-pub(crate) unsafe fn newtable(l: *mut lua_State)
-{
+pub(crate) unsafe fn newtable(l: *mut lua_State) {
     lua_createtable(l, 0, 0);
 }
 
 #[inline]
-pub(crate) unsafe fn is_nil(l: *mut lua_State, idx: c_int) -> bool
-{
+pub(crate) unsafe fn is_nil(l: *mut lua_State, idx: c_int) -> bool {
     lua_type(l, idx) == LUA_TNIL
 }
 
 /// Push a static byte string that includes a trailing NUL; the NUL is excluded
 /// from the Lua string length.
 #[inline]
-pub(crate) unsafe fn push_cstr_literal(l: *mut lua_State, bytes_with_nul: &'static [u8])
-{
-    lua_pushlstring(l, bytes_with_nul.as_ptr().cast::<c_char>(), bytes_with_nul.len() - 1);
+pub(crate) unsafe fn push_cstr_literal(l: *mut lua_State, bytes_with_nul: &'static [u8]) {
+    lua_pushlstring(
+        l,
+        bytes_with_nul.as_ptr().cast::<c_char>(),
+        bytes_with_nul.len() - 1,
+    );
 }
 
 #[inline]
-pub(crate) unsafe fn push_cfunction(l: *mut lua_State, func: unsafe extern "C" fn(*mut lua_State) -> c_int)
-{
+pub(crate) unsafe fn push_cfunction(
+    l: *mut lua_State,
+    func: unsafe extern "C" fn(*mut lua_State) -> c_int,
+) {
     lua_pushcclosure(l, Some(func), 0);
 }
 
 #[inline]
-pub(crate) unsafe fn argcheck(l: *mut lua_State, cond: bool, numarg: c_int, msg: &'static [u8])
-{
-    if !cond
-    {
+pub(crate) unsafe fn argcheck(l: *mut lua_State, cond: bool, numarg: c_int, msg: &'static [u8]) {
+    if !cond {
         luaL_argerror(l, numarg, msg.as_ptr().cast::<c_char>());
     }
 }

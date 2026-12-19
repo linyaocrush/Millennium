@@ -79,10 +79,8 @@ use m_ffi::{free_bytes, guard_ffi, write_output, MError};
 ///
 /// `out_data`/`out_len` are provided by the C caller and may be null; they are
 /// only dereferenced after the null check.
-unsafe fn init_output(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError>
-{
-    if out_data.is_null() || out_len.is_null()
-    {
+unsafe fn init_output(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError> {
+    if out_data.is_null() || out_len.is_null() {
         return Err(MError::invalid_input("output pointer is null"));
     }
     // SAFETY: both pointers were just checked for null and are caller-provided.
@@ -99,15 +97,14 @@ unsafe fn init_output(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(),
 ///
 /// When `len > 0`, `ptr` must point to at least `len` readable bytes that stay
 /// valid for the duration of the returned slice.
-unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError>
-{
-    if len == 0
-    {
+unsafe fn bytes_from_raw<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError> {
+    if len == 0 {
         return Ok(&[]);
     }
-    if ptr.is_null()
-    {
-        return Err(MError::invalid_input(format!("{what}: null pointer with non-zero length")));
+    if ptr.is_null() {
+        return Err(MError::invalid_input(format!(
+            "{what}: null pointer with non-zero length"
+        )));
     }
     // SAFETY: guaranteed by the caller of the FFI function.
     Ok(unsafe { core::slice::from_raw_parts(ptr, len) })
@@ -131,11 +128,9 @@ pub unsafe extern "C" fn m_mep_parse_frame_header(
     out_payload_len: *mut u32,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
-        if out_payload_len.is_null()
-        {
+        if out_payload_len.is_null() {
             return Err(MError::invalid_input("out_payload_len is null"));
         }
         // SAFETY: checked for null above.
@@ -162,12 +157,12 @@ pub unsafe extern "C" fn m_mep_write_frame_header(
     out_header_len: usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
-        if out_header.is_null() || out_header_len != 4
-        {
-            return Err(MError::invalid_input("frame: output header must be a non-null 4-byte buffer"));
+        if out_header.is_null() || out_header_len != 4 {
+            return Err(MError::invalid_input(
+                "frame: output header must be a non-null 4-byte buffer",
+            ));
         }
         // SAFETY: checked non-null and exactly 4 bytes above.
         let dst = unsafe { core::slice::from_raw_parts_mut(out_header, out_header_len) };
@@ -191,8 +186,7 @@ pub unsafe extern "C" fn m_mep_parse_frame(
     out_payload_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_payload, out_payload_len)? };
@@ -220,8 +214,7 @@ pub unsafe extern "C" fn m_mep_serialize_frame(
     out_frame_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_frame, out_frame_len)? };
@@ -250,8 +243,7 @@ pub unsafe extern "C" fn m_mep_msgpack_to_json(
     out_json_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_json, out_json_len)? };
@@ -280,8 +272,7 @@ pub unsafe extern "C" fn m_mep_json_to_msgpack(
     out_msgpack_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_msgpack, out_msgpack_len)? };
@@ -314,8 +305,7 @@ pub unsafe extern "C" fn m_mep_request_from_json_text(
     out_params_json_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe {
@@ -355,15 +345,15 @@ pub unsafe extern "C" fn m_mep_request_to_json_text(
     out_json_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_json, out_json_len)? };
         // SAFETY: pointer/length contract documented on the function.
         let id = unsafe { bytes_from_raw(id, id_len, "request_to_json_text id")? };
         let method = unsafe { bytes_from_raw(method, method_len, "request_to_json_text method")? };
-        let params = unsafe { bytes_from_raw(params_json, params_len, "request_to_json_text params")? };
+        let params =
+            unsafe { bytes_from_raw(params_json, params_len, "request_to_json_text params")? };
         let encoded = message::request_to_json_text(id, method, params)?;
         // SAFETY: outputs were initialized and validated above.
         unsafe { write_output(encoded, out_json, out_json_len) };
@@ -392,21 +382,18 @@ pub unsafe extern "C" fn m_mep_response_to_json_text(
     out_json_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_json, out_json_len)? };
         // SAFETY: pointer/length contract documented on the function.
         let id = unsafe { bytes_from_raw(id, id_len, "response_to_json_text id")? };
-        let result = unsafe { bytes_from_raw(result_json, result_len, "response_to_json_text result")? };
-        let error_bytes = if has_error != 0
-        {
+        let result =
+            unsafe { bytes_from_raw(result_json, result_len, "response_to_json_text result")? };
+        let error_bytes = if has_error != 0 {
             // SAFETY: pointer/length contract documented on the function.
             unsafe { bytes_from_raw(error, error_len, "response_to_json_text error")? }
-        }
-        else
-        {
+        } else {
             &[]
         };
         let encoded = message::response_to_json_text(id, result, error_bytes, has_error != 0)?;
@@ -443,24 +430,21 @@ pub unsafe extern "C" fn m_mep_decode_request_msgpack(
     out_malformed: *mut i32,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe {
             init_output(out_id, out_id_len)?;
             init_output(out_method, out_method_len)?;
             init_output(out_params_msgpack, out_params_msgpack_len)?;
-            if out_malformed.is_null()
-            {
+            if out_malformed.is_null() {
                 return Err(MError::invalid_input("out_malformed is null"));
             }
             *out_malformed = 0;
         }
         // SAFETY: pointer/length contract documented on the function.
         let input = unsafe { bytes_from_raw(payload, payload_len, "decode_request_msgpack")? };
-        match msgpack::decode_request_msgpack(input)?
-        {
+        match msgpack::decode_request_msgpack(input)? {
             None => {
                 // SAFETY: checked non-null above.
                 unsafe { *out_malformed = 1 };
@@ -500,21 +484,23 @@ pub unsafe extern "C" fn m_mep_encode_response_msgpack(
     out_msgpack_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: caller-provided output pointers.
         unsafe { init_output(out_msgpack, out_msgpack_len)? };
         // SAFETY: pointer/length contract documented on the function.
         let id = unsafe { bytes_from_raw(id, id_len, "encode_response_msgpack id")? };
-        let result = unsafe { bytes_from_raw(result_msgpack, result_msgpack_len, "encode_response_msgpack result")? };
-        let error_bytes = if has_error != 0
-        {
+        let result = unsafe {
+            bytes_from_raw(
+                result_msgpack,
+                result_msgpack_len,
+                "encode_response_msgpack result",
+            )?
+        };
+        let error_bytes = if has_error != 0 {
             // SAFETY: pointer/length contract documented on the function.
             unsafe { bytes_from_raw(error, error_len, "encode_response_msgpack error")? }
-        }
-        else
-        {
+        } else {
             &[]
         };
         let encoded = msgpack::encode_response_msgpack(id, result, error_bytes, has_error != 0)?;
@@ -532,8 +518,7 @@ pub unsafe extern "C" fn m_mep_encode_response_msgpack(
 /// `ptr` must either be null or an unfreed pointer returned by this crate with
 /// the matching length.
 #[no_mangle]
-pub unsafe extern "C" fn m_mep_free(ptr: *mut c_void, len: usize)
-{
+pub unsafe extern "C" fn m_mep_free(ptr: *mut c_void, len: usize) {
     // SAFETY: contract of m_mep_free matches m_ffi::free_bytes.
     unsafe { free_bytes(ptr.cast::<u8>(), len) };
 }
@@ -570,7 +555,16 @@ mod tests {
         let mut out: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0i8; 128];
-        let status = unsafe { m_mep_json_to_msgpack(input.as_ptr(), input.len(), &mut out, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_mep_json_to_msgpack(
+                input.as_ptr(),
+                input.len(),
+                &mut out,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         if status != M_OK {
             return Err(status);
         }
@@ -583,7 +577,16 @@ mod tests {
         let mut out: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0i8; 128];
-        let status = unsafe { m_mep_msgpack_to_json(input.as_ptr(), input.len(), &mut out, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_mep_msgpack_to_json(
+                input.as_ptr(),
+                input.len(),
+                &mut out,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         if status != M_OK {
             return Err(status);
         }
@@ -608,21 +611,43 @@ mod tests {
 
             if !is_binary {
                 let value = parse_json(&json_bytes);
-                assert_eq!(msgpack::encode_value_to_msgpack(&value).unwrap(), mp_bytes, "encode mismatch for {stem}");
+                assert_eq!(
+                    msgpack::encode_value_to_msgpack(&value).unwrap(),
+                    mp_bytes,
+                    "encode mismatch for {stem}"
+                );
             }
 
-            let decoded = msgpack::decode_msgpack_to_value(&mp_bytes).unwrap_or_else(|err| panic!("decode failed for {stem}: {err}"));
+            let decoded = msgpack::decode_msgpack_to_value(&mp_bytes)
+                .unwrap_or_else(|err| panic!("decode failed for {stem}: {err}"));
             let expected = parse_json(&json_bytes);
             assert_eq!(decoded, expected, "decode mismatch for {stem}");
-            let ffi_json = call_msgpack_to_json(&mp_bytes).unwrap_or_else(|status| panic!("ffi decode failed for {stem}: {status}"));
-            assert_eq!(parse_json(&ffi_json), expected, "ffi decode mismatch for {stem}");
+            let ffi_json = call_msgpack_to_json(&mp_bytes)
+                .unwrap_or_else(|status| panic!("ffi decode failed for {stem}: {status}"));
+            assert_eq!(
+                parse_json(&ffi_json),
+                expected,
+                "ffi decode mismatch for {stem}"
+            );
 
             if !is_binary {
-                assert_eq!(msgpack::encode_value_to_msgpack(&decoded).unwrap(), mp_bytes, "roundtrip mismatch for {stem}");
+                assert_eq!(
+                    msgpack::encode_value_to_msgpack(&decoded).unwrap(),
+                    mp_bytes,
+                    "roundtrip mismatch for {stem}"
+                );
             }
 
-            assert_eq!(frame::parse_frame(&frame_bytes, MAX_MESSAGE_SIZE).unwrap(), mp_bytes, "frame parse mismatch for {stem}");
-            assert_eq!(frame::serialize_frame(&mp_bytes).unwrap(), frame_bytes, "frame serialize mismatch for {stem}");
+            assert_eq!(
+                frame::parse_frame(&frame_bytes, MAX_MESSAGE_SIZE).unwrap(),
+                mp_bytes,
+                "frame parse mismatch for {stem}"
+            );
+            assert_eq!(
+                frame::serialize_frame(&mp_bytes).unwrap(),
+                frame_bytes,
+                "frame serialize mismatch for {stem}"
+            );
         }
     }
 
@@ -634,12 +659,18 @@ mod tests {
         for path in files {
             let input = read_bytes(&path);
             let stem = path.file_stem().unwrap().to_str().unwrap();
-            assert!(msgpack::decode_msgpack_to_value(&input).is_err(), "expected decode failure for {stem}");
+            assert!(
+                msgpack::decode_msgpack_to_value(&input).is_err(),
+                "expected decode failure for {stem}"
+            );
             if stem == "invalid_utf8_string" {
                 // Structurally valid for nlohmann; JSON text conversion rejects invalid UTF-8.
                 assert!(msgpack::validate_msgpack(&input).is_ok());
             } else {
-                assert!(msgpack::validate_msgpack(&input).is_err(), "expected structural failure for {stem}");
+                assert!(
+                    msgpack::validate_msgpack(&input).is_err(),
+                    "expected structural failure for {stem}"
+                );
             }
         }
     }
@@ -649,9 +680,14 @@ mod tests {
         let dir = fixture_root().join("frames");
         for path in sorted_files(&dir.join("invalid"), "frame") {
             let input = read_bytes(&path);
-            assert!(frame::parse_frame(&input, MAX_MESSAGE_SIZE).is_err(), "expected frame rejection for {}", path.display());
+            assert!(
+                frame::parse_frame(&input, MAX_MESSAGE_SIZE).is_err(),
+                "expected frame rejection for {}",
+                path.display()
+            );
         }
-        let parse_h = |name: &str| frame::parse_header(&read_bytes(&dir.join(name)), MAX_MESSAGE_SIZE);
+        let parse_h =
+            |name: &str| frame::parse_header(&read_bytes(&dir.join(name)), MAX_MESSAGE_SIZE);
         assert_eq!(parse_h("header_max_ok.bin").unwrap(), MAX_MESSAGE_SIZE);
         assert!(parse_h("header_max_plus_one.bin").is_err());
         assert!(parse_h("header_zero.bin").is_err());
@@ -659,7 +695,10 @@ mod tests {
         assert!(parse_h("header_u32_max.bin").is_err());
         let mut header = [0u8; 4];
         frame::write_header(0, &mut header).unwrap();
-        assert_eq!(header.to_vec(), read_bytes(&dir.join("serialize_empty.frame")));
+        assert_eq!(
+            header.to_vec(),
+            read_bytes(&dir.join("serialize_empty.frame"))
+        );
     }
 
     #[test]
@@ -671,21 +710,44 @@ mod tests {
             let input = read_bytes(&json_path);
             let reject = dir.join(format!("{stem}.reject")).exists();
             if reject {
-                assert!(message::request_from_json_text(&input).is_err(), "expected request rejection for {stem}");
+                assert!(
+                    message::request_from_json_text(&input).is_err(),
+                    "expected request rejection for {stem}"
+                );
                 continue;
             }
-            let (id, method, params_json) = message::request_from_json_text(&input).unwrap_or_else(|err| panic!("request failed for {stem}: {err}"));
+            let (id, method, params_json) = message::request_from_json_text(&input)
+                .unwrap_or_else(|err| panic!("request failed for {stem}: {err}"));
             let out_bytes = read_bytes(&dir.join(format!("{stem}.out")));
             let out = parse_json(&out_bytes);
-            assert_eq!(std::str::from_utf8(&id).unwrap(), out["id"].as_str().unwrap(), "id mismatch for {stem}");
-            assert_eq!(std::str::from_utf8(&method).unwrap(), out["method"].as_str().unwrap(), "method mismatch for {stem}");
-            assert_eq!(parse_json(&params_json), out["params"], "params mismatch for {stem}");
+            assert_eq!(
+                std::str::from_utf8(&id).unwrap(),
+                out["id"].as_str().unwrap(),
+                "id mismatch for {stem}"
+            );
+            assert_eq!(
+                std::str::from_utf8(&method).unwrap(),
+                out["method"].as_str().unwrap(),
+                "method mismatch for {stem}"
+            );
+            assert_eq!(
+                parse_json(&params_json),
+                out["params"],
+                "params mismatch for {stem}"
+            );
 
             let rebuilt = message::request_to_json_text(&id, &method, &params_json).unwrap();
             assert_eq!(parse_json(&rebuilt), out, "rebuild mismatch for {stem}");
             let encoded = msgpack::encode_value_to_msgpack(&parse_json(&rebuilt)).unwrap();
-            assert_eq!(encoded, read_bytes(&dir.join(format!("{stem}.mp"))), "request msgpack mismatch for {stem}");
-            assert_eq!(frame::serialize_frame(&encoded).unwrap(), read_bytes(&dir.join(format!("{stem}.frame"))));
+            assert_eq!(
+                encoded,
+                read_bytes(&dir.join(format!("{stem}.mp"))),
+                "request msgpack mismatch for {stem}"
+            );
+            assert_eq!(
+                frame::serialize_frame(&encoded).unwrap(),
+                read_bytes(&dir.join(format!("{stem}.frame")))
+            );
             checked += 1;
         }
         assert!(checked >= 10);
@@ -703,11 +765,20 @@ mod tests {
             let result_json = m_json::to_vec(&desc["result"]).unwrap();
             let has_error = desc["error"].is_string();
             let error = desc["error"].as_str().unwrap_or("").as_bytes();
-            let rebuilt = message::response_to_json_text(id, &result_json, error, has_error).unwrap();
+            let rebuilt =
+                message::response_to_json_text(id, &result_json, error, has_error).unwrap();
             let out = parse_json(&read_bytes(&dir.join(format!("{stem}.out"))));
-            assert_eq!(parse_json(&rebuilt), out, "response rebuild mismatch for {stem}");
+            assert_eq!(
+                parse_json(&rebuilt),
+                out,
+                "response rebuild mismatch for {stem}"
+            );
             let encoded = msgpack::encode_value_to_msgpack(&parse_json(&rebuilt)).unwrap();
-            assert_eq!(encoded, read_bytes(&dir.join(format!("{stem}.mp"))), "response msgpack mismatch for {stem}");
+            assert_eq!(
+                encoded,
+                read_bytes(&dir.join(format!("{stem}.mp"))),
+                "response msgpack mismatch for {stem}"
+            );
             checked += 1;
         }
         assert!(checked >= 20);
@@ -718,11 +789,19 @@ mod tests {
         let root = fixture_root();
         for path in sorted_files(&root.join("json_invalid"), "json") {
             let input = read_bytes(&path);
-            assert!(call_json_to_msgpack(&input).is_err(), "expected json rejection for {}", path.display());
+            assert!(
+                call_json_to_msgpack(&input).is_err(),
+                "expected json rejection for {}",
+                path.display()
+            );
         }
         for path in sorted_files(&root.join("request_json_invalid"), "json") {
             let input = read_bytes(&path);
-            assert!(message::request_from_json_text(&input).is_err(), "expected request json rejection for {}", path.display());
+            assert!(
+                message::request_from_json_text(&input).is_err(),
+                "expected request json rejection for {}",
+                path.display()
+            );
         }
     }
 
@@ -732,7 +811,16 @@ mod tests {
         let mut msgpack_out: *mut u8 = ptr::null_mut();
         let mut msgpack_len: usize = 0;
         let mut err = [0i8; 128];
-        let status = unsafe { m_mep_json_to_msgpack(payload.as_ptr(), payload.len(), &mut msgpack_out, &mut msgpack_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_mep_json_to_msgpack(
+                payload.as_ptr(),
+                payload.len(),
+                &mut msgpack_out,
+                &mut msgpack_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_OK);
         let mp = unsafe { core::slice::from_raw_parts(msgpack_out, msgpack_len) }.to_vec();
         unsafe { m_mep_free(msgpack_out.cast(), msgpack_len) };
@@ -852,16 +940,43 @@ mod tests {
         let mut out: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0i8; 64];
-        let status = unsafe { m_mep_json_to_msgpack(ptr::null(), 1, &mut out, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_mep_json_to_msgpack(
+                ptr::null(),
+                1,
+                &mut out,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
         let text = unsafe { CStr::from_ptr(err.as_ptr()) }.to_str().unwrap();
         assert!(text.contains("null pointer"));
 
-        let status = unsafe { m_mep_json_to_msgpack(b"{}".as_ptr(), 2, ptr::null_mut(), &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_mep_json_to_msgpack(
+                b"{}".as_ptr(),
+                2,
+                ptr::null_mut(),
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
 
         let mut len32: u32 = 1;
-        let status = unsafe { m_mep_parse_frame_header(ptr::null(), 0, MAX_MESSAGE_SIZE, &mut len32, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_mep_parse_frame_header(
+                ptr::null(),
+                0,
+                MAX_MESSAGE_SIZE,
+                &mut len32,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
         assert_eq!(len32, 0);
 

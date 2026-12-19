@@ -53,12 +53,9 @@ target_include_directories(millennium_cpp_tests PRIVATE
 
 target_link_libraries(millennium_cpp_tests PRIVATE Catch2::Catch2WithMain libcurl minizip nlohmann_json::nlohmann_json Threads::Threads luajit::lib)
 
-foreach(rust_crate star-codec css-parser-rs class-remapper-rs lua-cjson-rs mep-json)
-  string(REPLACE "-" "_" rust_target "${rust_crate}")
-  if(TARGET ${rust_target})
-    target_link_libraries(millennium_cpp_tests PRIVATE ${rust_target})
-  endif()
-endforeach()
+if(TARGET m_native)
+  target_link_libraries(millennium_cpp_tests PRIVATE m_native)
+endif()
 
 if(WIN32)
   target_compile_definitions(millennium_cpp_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)

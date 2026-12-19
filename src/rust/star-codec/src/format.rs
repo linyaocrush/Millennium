@@ -34,28 +34,23 @@ const MAX_SHIM_SIZE: u32 = 4 * 1024 * 1024;
 const MAX_SECTION_SIZE: u64 = 256 * 1024 * 1024;
 const MAX_SECTIONS: u8 = 32;
 
-fn read_u16_le(p: &[u8]) -> u16
-{
+fn read_u16_le(p: &[u8]) -> u16 {
     u16::from_le_bytes([p[0], p[1]])
 }
 
-fn read_u32_le(p: &[u8]) -> u32
-{
+fn read_u32_le(p: &[u8]) -> u32 {
     u32::from_le_bytes([p[0], p[1], p[2], p[3]])
 }
 
-fn read_u64_le(p: &[u8]) -> u64
-{
+fn read_u64_le(p: &[u8]) -> u64 {
     u64::from_le_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]])
 }
 
-fn fnv1a_step(hash: u32, byte: u8) -> u32
-{
+fn fnv1a_step(hash: u32, byte: u8) -> u32 {
     (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
 }
 
-fn fnv1a_u32(state: u32, value: u32) -> u32
-{
+fn fnv1a_u32(state: u32, value: u32) -> u32 {
     let mut state = fnv1a_step(state, (value & 0xFF) as u8);
     state = fnv1a_step(state, ((value >> 8) & 0xFF) as u8);
     state = fnv1a_step(state, ((value >> 16) & 0xFF) as u8);
@@ -64,8 +59,7 @@ fn fnv1a_u32(state: u32, value: u32) -> u32
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Section
-{
+struct Section {
     id: u8,
     encode_flags: u8,
     meta_flags: u32,
@@ -73,25 +67,20 @@ struct Section
     length: u64,
 }
 
-struct LoadedStar
-{
+struct LoadedStar {
     star_start: usize,
     sections: Vec<Section>,
     file_data: Vec<u8>,
 }
 
-fn xor_decode(data: &mut [u8])
-{
-    for (i, byte) in data.iter_mut().enumerate()
-    {
+fn xor_decode(data: &mut [u8]) {
+    for (i, byte) in data.iter_mut().enumerate() {
         *byte ^= STAR_XOR_KEY ^ (i & 0xFF) as u8;
     }
 }
 
-fn strip_parity(woven: &[u8]) -> Result<Vec<u8>, MError>
-{
-    if woven.is_empty()
-    {
+fn strip_parity(woven: &[u8]) -> Result<Vec<u8>, MError> {
+    if woven.is_empty() {
         return Ok(Vec::new());
     }
 
@@ -100,11 +89,11 @@ fn strip_parity(woven: &[u8]) -> Result<Vec<u8>, MError>
     let mut expected_idx: u32 = 0;
     let mut pos: usize = 0;
 
-    while pos < woven.len()
-    {
-        if woven.len() - pos < 12
-        {
-            return Err(MError::invalid_input(format!("truncated parity stream at block {expected_idx}")));
+    while pos < woven.len() {
+        if woven.len() - pos < 12 {
+            return Err(MError::invalid_input(format!(
+                "truncated parity stream at block {expected_idx}"
+            )));
         }
 
         let data_end = core::cmp::min(pos.saturating_add(STAR_STRIDE), woven.len() - 12);
@@ -114,24 +103,26 @@ fn strip_parity(woven: &[u8]) -> Result<Vec<u8>, MError>
         let stored_index = read_u32_le(&pb[8..12]);
 
         let mut xor_check: u32 = 0;
-        for &byte in &woven[pos..data_end]
-        {
+        for &byte in &woven[pos..data_end] {
             xor_check ^= u32::from(byte);
         }
 
         let expected_roll = fnv1a_u32(rolling, xor_check);
 
-        if stored_xor != xor_check
-        {
-            return Err(MError::invalid_input(format!("parity xor mismatch at block {expected_idx}")));
+        if stored_xor != xor_check {
+            return Err(MError::invalid_input(format!(
+                "parity xor mismatch at block {expected_idx}"
+            )));
         }
-        if stored_roll != expected_roll
-        {
-            return Err(MError::invalid_input(format!("parity chain broken at block {expected_idx}")));
+        if stored_roll != expected_roll {
+            return Err(MError::invalid_input(format!(
+                "parity chain broken at block {expected_idx}"
+            )));
         }
-        if stored_index != expected_idx
-        {
-            return Err(MError::invalid_input(format!("parity block reordered at block {expected_idx}")));
+        if stored_index != expected_idx {
+            return Err(MError::invalid_input(format!(
+                "parity block reordered at block {expected_idx}"
+            )));
         }
 
         out.extend_from_slice(&woven[pos..data_end]);
@@ -143,134 +134,132 @@ fn strip_parity(woven: &[u8]) -> Result<Vec<u8>, MError>
     Ok(out)
 }
 
-fn decode_section(file_data: &[u8], star_start: usize, sec: &Section) -> Result<Vec<u8>, MError>
-{
+fn decode_section(file_data: &[u8], star_start: usize, sec: &Section) -> Result<Vec<u8>, MError> {
     let sec_offset = sec.offset as usize;
     let sec_length = sec.length as usize;
 
-    if sec.encode_flags == 0
-    {
+    if sec.encode_flags == 0 {
         // Raw section, no encoding; return bytes directly.
-        if star_start > file_data.len() || sec_offset > file_data.len() - star_start
-        {
-            return Err(MError::invalid_input(format!("section 0x{:02x} out of bounds", sec.id)));
+        if star_start > file_data.len() || sec_offset > file_data.len() - star_start {
+            return Err(MError::invalid_input(format!(
+                "section 0x{:02x} out of bounds",
+                sec.id
+            )));
         }
         let abs_start = star_start + sec_offset;
-        if sec_length > file_data.len() - abs_start
-        {
-            return Err(MError::invalid_input(format!("section 0x{:02x} out of bounds", sec.id)));
+        if sec_length > file_data.len() - abs_start {
+            return Err(MError::invalid_input(format!(
+                "section 0x{:02x} out of bounds",
+                sec.id
+            )));
         }
         return Ok(file_data[abs_start..abs_start + sec_length].to_vec());
     }
 
-    if star_start > file_data.len() || sec_offset > file_data.len() - star_start
-    {
-        return Err(MError::invalid_input(format!("section 0x{:02x} offset overflow", sec.id)));
+    if star_start > file_data.len() || sec_offset > file_data.len() - star_start {
+        return Err(MError::invalid_input(format!(
+            "section 0x{:02x} offset overflow",
+            sec.id
+        )));
     }
     let abs_start = star_start + sec_offset;
-    if sec_length > file_data.len() - abs_start
-    {
-        return Err(MError::invalid_input(format!("section 0x{:02x} extends beyond file", sec.id)));
+    if sec_length > file_data.len() - abs_start {
+        return Err(MError::invalid_input(format!(
+            "section 0x{:02x} extends beyond file",
+            sec.id
+        )));
     }
 
     let mut blob = file_data[abs_start..abs_start + sec_length].to_vec();
-    if (sec.encode_flags & FLAG_OBFUSCATED) != 0
-    {
+    if (sec.encode_flags & FLAG_OBFUSCATED) != 0 {
         xor_decode(&mut blob);
     }
 
     let stripped = strip_parity(&blob)?;
 
-    if (sec.encode_flags & FLAG_COMPRESSED) != 0
-    {
+    if (sec.encode_flags & FLAG_COMPRESSED) != 0 {
         star_decompress(&stripped)
-    }
-    else
-    {
+    } else {
         Ok(stripped)
     }
 }
 
-struct SubEntry
-{
+struct SubEntry {
     name: Vec<u8>,
     data: Vec<u8>,
 }
 
-fn parse_sub_entries(data: &[u8]) -> Result<Vec<SubEntry>, MError>
-{
-    if data.len() < 4
-    {
+fn parse_sub_entries(data: &[u8]) -> Result<Vec<SubEntry>, MError> {
+    if data.len() < 4 {
         return Err(MError::invalid_input("sub-entry table too short"));
     }
 
     let count = read_u32_le(&data[0..4]) as usize;
-    if count > (data.len() - 4) / 6
-    {
-        return Err(MError::invalid_input("sub-entry count exceeds table bounds"));
+    if count > (data.len() - 4) / 6 {
+        return Err(MError::invalid_input(
+            "sub-entry count exceeds table bounds",
+        ));
     }
 
     let mut entries = Vec::with_capacity(count);
     let mut pos: usize = 4;
 
-    for i in 0..count
-    {
-        if data.len() - pos < 6
-        {
-            return Err(MError::invalid_input(format!("sub-entry {i} header truncated")));
+    for i in 0..count {
+        if data.len() - pos < 6 {
+            return Err(MError::invalid_input(format!(
+                "sub-entry {i} header truncated"
+            )));
         }
 
         let name_len = read_u16_le(&data[pos..pos + 2]) as usize;
         let data_len = read_u32_le(&data[pos + 2..pos + 6]) as usize;
         pos += 6;
 
-        if name_len > data.len() - pos
-        {
-            return Err(MError::invalid_input(format!("sub-entry {i} data truncated")));
+        if name_len > data.len() - pos {
+            return Err(MError::invalid_input(format!(
+                "sub-entry {i} data truncated"
+            )));
         }
         let after_name = pos + name_len;
-        if data_len > data.len() - after_name
-        {
-            return Err(MError::invalid_input(format!("sub-entry {i} data truncated")));
+        if data_len > data.len() - after_name {
+            return Err(MError::invalid_input(format!(
+                "sub-entry {i} data truncated"
+            )));
         }
 
         let name = data[pos..after_name].to_vec();
         let entry_data = data[after_name..after_name + data_len].to_vec();
-        entries.push(SubEntry { name, data: entry_data });
+        entries.push(SubEntry {
+            name,
+            data: entry_data,
+        });
         pos += name_len + data_len;
     }
 
     Ok(entries)
 }
 
-fn extract_primary_entry(entries: &[SubEntry], preferred_name: &[u8]) -> Vec<u8>
-{
-    for entry in entries
-    {
-        if entry.name == preferred_name
-        {
+fn extract_primary_entry(entries: &[SubEntry], preferred_name: &[u8]) -> Vec<u8> {
+    for entry in entries {
+        if entry.name == preferred_name {
             return entry.data.clone();
         }
     }
-    for entry in entries
-    {
-        if !entry.name.is_empty() && entry.name.last() != Some(&b'/')
-        {
+    for entry in entries {
+        if !entry.name.is_empty() && entry.name.last() != Some(&b'/') {
             return entry.data.clone();
         }
     }
     Vec::new()
 }
 
-fn load_bounded(path: &Path) -> Option<LoadedStar>
-{
+fn load_bounded(path: &Path) -> Option<LoadedStar> {
     let mut f = File::open(path).ok()?;
 
     f.seek(SeekFrom::End(0)).ok()?;
     let file_size = f.stream_position().ok()? as usize;
 
-    if file_size < 8
-    {
+    if file_size < 8 {
         return None;
     }
 
@@ -279,46 +268,41 @@ fn load_bounded(path: &Path) -> Option<LoadedStar>
     f.read_exact(&mut prefix).ok()?;
 
     let star_start: usize;
-    if prefix != STAR_MAGIC
-    {
+    if prefix != STAR_MAGIC {
         let shim_len = read_u32_le(&prefix);
-        if shim_len > MAX_SHIM_SIZE || 4usize.saturating_add(shim_len as usize) > file_size
-        {
+        if shim_len > MAX_SHIM_SIZE || 4usize.saturating_add(shim_len as usize) > file_size {
             return None;
         }
         star_start = 4 + shim_len as usize;
         f.seek(SeekFrom::Start(star_start as u64)).ok()?;
-    }
-    else
-    {
+    } else {
         star_start = 0;
         f.seek(SeekFrom::Start(0)).ok()?;
     }
 
-    if star_start.checked_add(STAR_HEADER_SIZE)? > file_size
-    {
+    if star_start.checked_add(STAR_HEADER_SIZE)? > file_size {
         return None;
     }
 
     let mut hdr = [0u8; STAR_HEADER_SIZE];
     f.read_exact(&mut hdr).ok()?;
-    if hdr[0..4] != STAR_MAGIC
-    {
+    if hdr[0..4] != STAR_MAGIC {
         return None;
     }
-    if hdr[4] != FORMAT_VERSION
-    {
+    if hdr[4] != FORMAT_VERSION {
         return None;
     }
 
     let section_count = hdr[6];
-    if section_count > MAX_SECTIONS
-    {
+    if section_count > MAX_SECTIONS {
         return None;
     }
 
     let table_bytes = usize::from(section_count) * STAR_ENTRY_SIZE;
-    if star_start.checked_add(STAR_HEADER_SIZE)?.checked_add(table_bytes)? > file_size
+    if star_start
+        .checked_add(STAR_HEADER_SIZE)?
+        .checked_add(table_bytes)?
+        > file_size
     {
         return None;
     }
@@ -329,8 +313,7 @@ fn load_bounded(path: &Path) -> Option<LoadedStar>
     let mut sections = Vec::with_capacity(usize::from(section_count));
     let mut max_eager_end: u64 = 0;
 
-    for i in 0..usize::from(section_count)
-    {
+    for i in 0..usize::from(section_count) {
         let e = &table[i * STAR_ENTRY_SIZE..(i + 1) * STAR_ENTRY_SIZE];
         let s = Section {
             id: e[0],
@@ -342,49 +325,50 @@ fn load_bounded(path: &Path) -> Option<LoadedStar>
 
         // Unknown required section -> reject the bounded load.
         if (s.meta_flags & META_FLAG_REQUIRED) != 0
-            && !matches!(s.id, SEC_METADATA | SEC_BACKEND | SEC_FRONTEND | SEC_WEBKIT | SEC_ASSETS)
+            && !matches!(
+                s.id,
+                SEC_METADATA | SEC_BACKEND | SEC_FRONTEND | SEC_WEBKIT | SEC_ASSETS
+            )
         {
             return None;
         }
 
         sections.push(s);
 
-        if (s.meta_flags & META_FLAG_DEFERRED) == 0
-        {
-            if s.length > MAX_SECTION_SIZE
-            {
+        if (s.meta_flags & META_FLAG_DEFERRED) == 0 {
+            if s.length > MAX_SECTION_SIZE {
                 return None;
             }
             let end = s.offset.wrapping_add(s.length);
-            if end > max_eager_end
-            {
+            if end > max_eager_end {
                 max_eager_end = end;
             }
         }
     }
 
     // Read only the non-deferred portion plus the trailing signature slot.
-    let read_limit_calc = star_start.wrapping_add(max_eager_end as usize).wrapping_add(64);
+    let read_limit_calc = star_start
+        .wrapping_add(max_eager_end as usize)
+        .wrapping_add(64);
     let read_limit = core::cmp::min(file_size, read_limit_calc);
     f.seek(SeekFrom::Start(0)).ok()?;
     let mut file_data = vec![0u8; read_limit];
     f.read_exact(&mut file_data).ok()?;
 
-    Some(LoadedStar { star_start, sections, file_data })
+    Some(LoadedStar {
+        star_start,
+        sections,
+        file_data,
+    })
 }
 
-pub(crate) fn read_javascript(path: &Path, target_id: u8) -> Result<Vec<u8>, MError>
-{
-    let Some(loaded) = load_bounded(path)
-    else
-    {
+pub(crate) fn read_javascript(path: &Path, target_id: u8) -> Result<Vec<u8>, MError> {
+    let Some(loaded) = load_bounded(path) else {
         return Ok(Vec::new());
     };
 
-    for sec in &loaded.sections
-    {
-        if sec.id != target_id
-        {
+    for sec in &loaded.sections {
+        if sec.id != target_id {
             continue;
         }
         let decoded = decode_section(&loaded.file_data, loaded.star_start, sec)?;
@@ -396,89 +380,72 @@ pub(crate) fn read_javascript(path: &Path, target_id: u8) -> Result<Vec<u8>, MEr
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct AssetRecord
-{
+pub(crate) struct AssetRecord {
     pub name: Vec<u8>,
     pub file_offset: usize,
     pub compressed_length: usize,
     pub uncompressed_length: usize,
 }
 
-pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError>
-{
+pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError> {
     let mut result = Vec::new();
-    let Ok(mut f) = File::open(path)
-    else
-    {
+    let Ok(mut f) = File::open(path) else {
         return Ok(result);
     };
 
-    if f.seek(SeekFrom::End(0)).is_err()
-    {
+    if f.seek(SeekFrom::End(0)).is_err() {
         return Ok(result);
     }
-    let Ok(end_pos) = f.stream_position()
-    else
-    {
+    let Ok(end_pos) = f.stream_position() else {
         return Ok(result);
     };
     let file_size = end_pos as usize;
 
-    if file_size < 8
-    {
+    if file_size < 8 {
         return Ok(result);
     }
-    if f.seek(SeekFrom::Start(0)).is_err()
-    {
+    if f.seek(SeekFrom::Start(0)).is_err() {
         return Ok(result);
     }
 
     let mut prefix = [0u8; 4];
-    if f.read_exact(&mut prefix).is_err()
-    {
+    if f.read_exact(&mut prefix).is_err() {
         return Ok(result);
     }
 
     let star_start: usize;
-    if prefix != STAR_MAGIC
-    {
+    if prefix != STAR_MAGIC {
         let shim_len = read_u32_le(&prefix);
-        if shim_len > MAX_SHIM_SIZE || 4usize.saturating_add(shim_len as usize) > file_size
-        {
+        if shim_len > MAX_SHIM_SIZE || 4usize.saturating_add(shim_len as usize) > file_size {
             return Ok(result);
         }
         star_start = 4 + shim_len as usize;
-        if f.seek(SeekFrom::Start(star_start as u64)).is_err()
-        {
+        if f.seek(SeekFrom::Start(star_start as u64)).is_err() {
             return Ok(result);
         }
-    }
-    else
-    {
+    } else {
         star_start = 0;
-        if f.seek(SeekFrom::Start(0)).is_err()
-        {
+        if f.seek(SeekFrom::Start(0)).is_err() {
             return Ok(result);
         }
     }
 
-    if star_start.checked_add(STAR_HEADER_SIZE).map_or(true, |v| v > file_size)
+    if star_start
+        .checked_add(STAR_HEADER_SIZE)
+        .map_or(true, |v| v > file_size)
     {
         return Ok(result);
     }
     let mut hdr = [0u8; STAR_HEADER_SIZE];
-    if f.read_exact(&mut hdr).is_err()
-    {
+    if f.read_exact(&mut hdr).is_err() {
         return Ok(result);
     }
-    if hdr[0..4] != STAR_MAGIC || hdr[4] != FORMAT_VERSION
-    {
+    if hdr[0..4] != STAR_MAGIC || hdr[4] != FORMAT_VERSION {
         return Ok(result);
     }
 
     let section_count = hdr[6];
-    if section_count > MAX_SECTIONS
-    {
+    if section_count > MAX_SECTIONS {
         return Ok(result);
     }
 
@@ -492,25 +459,20 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError>
     }
 
     let mut table = vec![0u8; table_bytes];
-    if f.read_exact(&mut table).is_err()
-    {
+    if f.read_exact(&mut table).is_err() {
         return Ok(result);
     }
 
     // Find assets section (first matching entry).
     let mut asset_entry: Option<&[u8]> = None;
-    for i in 0..usize::from(section_count)
-    {
+    for i in 0..usize::from(section_count) {
         let e = &table[i * STAR_ENTRY_SIZE..(i + 1) * STAR_ENTRY_SIZE];
-        if e[0] == SEC_ASSETS
-        {
+        if e[0] == SEC_ASSETS {
             asset_entry = Some(e);
             break;
         }
     }
-    let Some(asset_entry) = asset_entry
-    else
-    {
+    let Some(asset_entry) = asset_entry else {
         return Ok(result);
     };
 
@@ -519,51 +481,44 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError>
     let asset_length = read_u64_le(&asset_entry[16..24]);
 
     // Assets section must be raw (encode_flags == 0).
-    if asset_encode_flags != 0
-    {
+    if asset_encode_flags != 0 {
         return Ok(result);
     }
-    if asset_length == 0
-    {
+    if asset_length == 0 {
         return Ok(result);
     }
 
-    if asset_offset as usize > file_size - star_start
-    {
+    if asset_offset as usize > file_size - star_start {
         return Ok(result);
     }
     let assets_abs_start = star_start + asset_offset as usize;
-    if asset_length as usize > file_size - assets_abs_start
-    {
+    if asset_length as usize > file_size - assets_abs_start {
         return Ok(result);
     }
-    if assets_abs_start.checked_add(4).map_or(true, |v| v > file_size)
+    if assets_abs_start
+        .checked_add(4)
+        .map_or(true, |v| v > file_size)
     {
         return Ok(result);
     }
 
-    if f.seek(SeekFrom::Start(assets_abs_start as u64)).is_err()
-    {
+    if f.seek(SeekFrom::Start(assets_abs_start as u64)).is_err() {
         return Ok(result);
     }
 
     let mut count_buf = [0u8; 4];
-    if f.read_exact(&mut count_buf).is_err()
-    {
+    if f.read_exact(&mut count_buf).is_err() {
         return Ok(result);
     }
     let count = read_u32_le(&count_buf);
-    if count > 65536
-    {
+    if count > 65536 {
         return Ok(result);
     }
 
     // Walk sub-entry headers; read only header bytes, skip data bodies.
-    for _ in 0..count
-    {
+    for _ in 0..count {
         let mut sub_hdr = [0u8; 6];
-        if f.read_exact(&mut sub_hdr).is_err()
-        {
+        if f.read_exact(&mut sub_hdr).is_err() {
             break;
         }
 
@@ -571,35 +526,33 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError>
         let data_len = read_u32_le(&sub_hdr[2..6]) as usize;
 
         let mut name = vec![0u8; name_len];
-        if f.read_exact(&mut name).is_err()
-        {
+        if f.read_exact(&mut name).is_err() {
             break;
         }
 
-        let Ok(pos) = f.stream_position()
-        else
-        {
+        let Ok(pos) = f.stream_position() else {
             break;
         };
         let data_offset = pos as usize;
 
         // First 4 bytes of the compressed block = uncompressed size (lz4 prepend).
         let mut uncompressed_length: usize = 0;
-        if data_len >= 4
-        {
+        if data_len >= 4 {
             let mut sz_buf = [0u8; 4];
-            if f.read_exact(&mut sz_buf).is_ok()
-            {
+            if f.read_exact(&mut sz_buf).is_ok() {
                 uncompressed_length = read_u32_le(&sz_buf) as usize;
                 let _ = f.seek(SeekFrom::Current((data_len - 4) as i64));
             }
-        }
-        else if data_len > 0
-        {
+        } else if data_len > 0 {
             let _ = f.seek(SeekFrom::Current(data_len as i64));
         }
 
-        result.push(AssetRecord { name, file_offset: data_offset, compressed_length: data_len, uncompressed_length });
+        result.push(AssetRecord {
+            name,
+            file_offset: data_offset,
+            compressed_length: data_len,
+            uncompressed_length,
+        });
     }
 
     Ok(result)
@@ -610,12 +563,10 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError>
 /// Layout (all integers little-endian):
 /// `u32 count`, then for each entry: `u32 name_len`, `name_len` name bytes,
 /// `u64 file_offset`, `u64 compressed_length`, `u64 uncompressed_length`.
-pub(crate) fn encode_asset_index(entries: &[AssetRecord]) -> Vec<u8>
-{
+pub(crate) fn encode_asset_index(entries: &[AssetRecord]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(&(entries.len() as u32).to_le_bytes());
-    for entry in entries
-    {
+    for entry in entries {
         out.extend_from_slice(&(entry.name.len() as u32).to_le_bytes());
         out.extend_from_slice(&entry.name);
         out.extend_from_slice(&(entry.file_offset as u64).to_le_bytes());
@@ -626,56 +577,51 @@ pub(crate) fn encode_asset_index(entries: &[AssetRecord]) -> Vec<u8>
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
     use std::fs;
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-    fn temp_path(suffix: &str) -> std::path::PathBuf
-    {
+    fn temp_path(suffix: &str) -> std::path::PathBuf {
         let id = TEMP_COUNTER.fetch_add(1, Ordering::SeqCst);
-        std::env::temp_dir().join(format!("millennium-star-codec-test-{}-{}-{}.star", std::process::id(), id, suffix))
+        std::env::temp_dir().join(format!(
+            "millennium-star-codec-test-{}-{}-{}.star",
+            std::process::id(),
+            id,
+            suffix
+        ))
     }
 
-    struct TempStar
-    {
+    struct TempStar {
         path: std::path::PathBuf,
     }
 
-    impl Drop for TempStar
-    {
-        fn drop(&mut self)
-        {
+    impl Drop for TempStar {
+        fn drop(&mut self) {
             let _ = fs::remove_file(&self.path);
         }
     }
 
-    fn write_temp(data: &[u8]) -> TempStar
-    {
+    fn write_temp(data: &[u8]) -> TempStar {
         let path = temp_path("tmp");
         fs::write(&path, data).unwrap();
         TempStar { path }
     }
 
-    fn parity_wrap(data: &[u8]) -> Vec<u8>
-    {
-        if data.is_empty()
-        {
+    fn parity_wrap(data: &[u8]) -> Vec<u8> {
+        if data.is_empty() {
             return Vec::new();
         }
         let mut out = Vec::new();
         let mut rolling = STAR_PARITY_SEED;
         let mut idx: u32 = 0;
         let mut pos = 0usize;
-        while pos < data.len()
-        {
+        while pos < data.len() {
             let end = core::cmp::min(pos + STAR_STRIDE, data.len());
             let mut xor_check = 0u32;
-            for &b in &data[pos..end]
-            {
+            for &b in &data[pos..end] {
                 xor_check ^= u32::from(b);
             }
             let roll = fnv1a_u32(rolling, xor_check);
@@ -690,22 +636,18 @@ mod tests
         out
     }
 
-    fn compress_literals(data: &[u8]) -> Vec<u8>
-    {
+    fn compress_literals(data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        if data.is_empty()
-        {
+        if data.is_empty() {
             return out;
         }
         let len = data.len();
         let code = if len < 15 { len } else { 15 };
         out.push((code as u8) << 4);
-        if code == 15
-        {
+        if code == 15 {
             let mut rest = len - 15;
-            while rest >= 255
-            {
+            while rest >= 255 {
                 out.push(255);
                 rest -= 255;
             }
@@ -715,12 +657,10 @@ mod tests
         out
     }
 
-    fn sub_entries(entries: &[(&str, &[u8])]) -> Vec<u8>
-    {
+    fn sub_entries(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(&(entries.len() as u32).to_le_bytes());
-        for (name, data) in entries
-        {
+        for (name, data) in entries {
             out.extend_from_slice(&(name.len() as u16).to_le_bytes());
             out.extend_from_slice(&(data.len() as u32).to_le_bytes());
             out.extend_from_slice(name.as_bytes());
@@ -729,8 +669,7 @@ mod tests
         out
     }
 
-    fn build_star(sections: &[(u8, u8, u32, Vec<u8>)]) -> Vec<u8>
-    {
+    fn build_star(sections: &[(u8, u8, u32, Vec<u8>)]) -> Vec<u8> {
         let table_size = sections.len() * STAR_ENTRY_SIZE;
         let data_start = STAR_HEADER_SIZE + table_size;
         let mut out = vec![0u8; data_start];
@@ -739,8 +678,7 @@ mod tests
         out[6] = sections.len() as u8;
 
         let mut offset = data_start;
-        for (i, (id, flags, meta_flags, data)) in sections.iter().enumerate()
-        {
+        for (i, (id, flags, meta_flags, data)) in sections.iter().enumerate() {
             let entry = STAR_HEADER_SIZE + i * STAR_ENTRY_SIZE;
             out[entry] = *id;
             out[entry + 1] = *flags;
@@ -753,24 +691,24 @@ mod tests
         out
     }
 
-    fn decode_sub_payload(plain: &[u8], flags: u8) -> Vec<u8>
-    {
-        if flags == 0
-        {
+    fn decode_sub_payload(plain: &[u8], flags: u8) -> Vec<u8> {
+        if flags == 0 {
             return plain.to_vec();
         }
-        let inner = if (flags & FLAG_COMPRESSED) != 0 { compress_literals(plain) } else { plain.to_vec() };
+        let inner = if (flags & FLAG_COMPRESSED) != 0 {
+            compress_literals(plain)
+        } else {
+            plain.to_vec()
+        };
         let mut wrapped = parity_wrap(&inner);
-        if (flags & FLAG_OBFUSCATED) != 0
-        {
+        if (flags & FLAG_OBFUSCATED) != 0 {
             xor_decode(&mut wrapped);
         }
         wrapped
     }
 
     #[test]
-    fn parity_strip_matches_encoder_and_reports_errors()
-    {
+    fn parity_strip_matches_encoder_and_reports_errors() {
         let plain: Vec<u8> = (0..150u32).map(|i| (i * 7) as u8).collect();
         let woven = parity_wrap(&plain);
         assert_eq!(strip_parity(&woven).unwrap(), plain);
@@ -785,20 +723,30 @@ mod tests
         let trailer = bad_index.len() - 12;
         bad_index[trailer + 8] ^= 0x01;
         let err = strip_parity(&bad_index).unwrap_err();
-        assert!(err.message().contains("parity block reordered at block 1") || err.message().contains("parity block reordered"));
+        assert!(
+            err.message().contains("parity block reordered at block 1")
+                || err.message().contains("parity block reordered")
+        );
 
         let err = strip_parity(&[0u8; 5]).unwrap_err();
         assert!(err.message().contains("truncated parity stream at block 0"));
     }
 
     #[test]
-    fn sub_entry_parsing_extracts_primary()
-    {
-        let table = sub_entries(&[("dir/", b""), ("other.txt", b"ignored"), ("bundle.js", b"preferred")]);
+    fn sub_entry_parsing_extracts_primary() {
+        let table = sub_entries(&[
+            ("dir/", b""),
+            ("other.txt", b"ignored"),
+            ("bundle.js", b"preferred"),
+        ]);
         let entries = parse_sub_entries(&table).unwrap();
         assert_eq!(extract_primary_entry(&entries, b"bundle.js"), b"preferred");
 
-        let table = sub_entries(&[("dir/", b""), ("first.js", b"fallback"), ("bundle.js", b"later")]);
+        let table = sub_entries(&[
+            ("dir/", b""),
+            ("first.js", b"fallback"),
+            ("bundle.js", b"later"),
+        ]);
         let entries = parse_sub_entries(&table).unwrap();
         assert_eq!(extract_primary_entry(&entries, b"bundle.js"), b"later");
 
@@ -808,7 +756,10 @@ mod tests
 
         let table = sub_entries(&[("dir/", b""), ("", b"empty-name")]);
         let entries = parse_sub_entries(&table).unwrap();
-        assert_eq!(extract_primary_entry(&entries, b"bundle.js"), Vec::<u8>::new());
+        assert_eq!(
+            extract_primary_entry(&entries, b"bundle.js"),
+            Vec::<u8>::new()
+        );
 
         assert!(parse_sub_entries(&[1, 2]).is_err());
         assert!(parse_sub_entries(&[0xFF, 0xFF, 0xFF, 0xFF]).is_err());
@@ -818,20 +769,33 @@ mod tests
     }
 
     #[test]
-    fn decode_section_supports_raw_parity_obfuscated_and_compressed()
-    {
+    fn decode_section_supports_raw_parity_obfuscated_and_compressed() {
         let plain = sub_entries(&[("bundle.js", b"console.log('x');")]);
-        for flags in [0u8, 0x20, FLAG_OBFUSCATED, FLAG_COMPRESSED, FLAG_COMPRESSED | FLAG_OBFUSCATED]
-        {
+        for flags in [
+            0u8,
+            0x20,
+            FLAG_OBFUSCATED,
+            FLAG_COMPRESSED,
+            FLAG_COMPRESSED | FLAG_OBFUSCATED,
+        ] {
             let payload = decode_sub_payload(&plain, flags);
-            let sec = Section { id: SEC_FRONTEND, encode_flags: flags, meta_flags: 0, offset: 0, length: payload.len() as u64 };
-            assert_eq!(decode_section(&payload, 0, &sec).unwrap(), plain, "flags {flags:#x}");
+            let sec = Section {
+                id: SEC_FRONTEND,
+                encode_flags: flags,
+                meta_flags: 0,
+                offset: 0,
+                length: payload.len() as u64,
+            };
+            assert_eq!(
+                decode_section(&payload, 0, &sec).unwrap(),
+                plain,
+                "flags {flags:#x}"
+            );
         }
     }
 
     #[test]
-    fn reads_javascript_from_raw_compressed_sections_and_shim()
-    {
+    fn reads_javascript_from_raw_compressed_sections_and_shim() {
         let frontend_js = b"console.log('frontend');";
         let webkit_js = b"console.log('webkit');";
         let frontend = sub_entries(&[("bundle.js", frontend_js)]);
@@ -839,10 +803,18 @@ mod tests
         let webkit_encoded = decode_sub_payload(&webkit_plain, FLAG_COMPRESSED | FLAG_OBFUSCATED);
         let star = build_star(&[
             (SEC_FRONTEND, 0, 0, frontend.clone()),
-            (SEC_WEBKIT, FLAG_COMPRESSED | FLAG_OBFUSCATED, 0, webkit_encoded),
+            (
+                SEC_WEBKIT,
+                FLAG_COMPRESSED | FLAG_OBFUSCATED,
+                0,
+                webkit_encoded,
+            ),
         ]);
         let file = write_temp(&star);
-        assert_eq!(read_javascript(&file.path, SEC_FRONTEND).unwrap(), frontend_js);
+        assert_eq!(
+            read_javascript(&file.path, SEC_FRONTEND).unwrap(),
+            frontend_js
+        );
         assert_eq!(read_javascript(&file.path, SEC_WEBKIT).unwrap(), webkit_js);
 
         // Unknown required section causes bounded load to return empty.
@@ -851,12 +823,14 @@ mod tests
             (0x7F, 0, META_FLAG_REQUIRED, b"unknown".to_vec()),
         ]);
         let bad_file = write_temp(&bad_star);
-        assert_eq!(read_javascript(&bad_file.path, SEC_FRONTEND).unwrap(), Vec::<u8>::new());
+        assert_eq!(
+            read_javascript(&bad_file.path, SEC_FRONTEND).unwrap(),
+            Vec::<u8>::new()
+        );
     }
 
     #[test]
-    fn asset_index_reads_entries_and_partial_truncated_table()
-    {
+    fn asset_index_reads_entries_and_partial_truncated_table() {
         let mut icon = Vec::new();
         icon.extend_from_slice(&123u32.to_le_bytes());
         icon.extend_from_slice(&[1, 2, 3, 4]);
@@ -899,8 +873,7 @@ mod tests
     }
 
     #[test]
-    fn asset_index_rejects_compressed_and_bogus_counts()
-    {
+    fn asset_index_rejects_compressed_and_bogus_counts() {
         let assets = sub_entries(&[("a", b"1234")]);
         let compressed = build_star(&[(SEC_ASSETS, FLAG_COMPRESSED, 0, assets.clone())]);
         let file = write_temp(&compressed);

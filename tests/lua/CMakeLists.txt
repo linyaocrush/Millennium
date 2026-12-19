@@ -22,8 +22,8 @@ if(NOT TARGET lua_cjson_rs)
   )
 endif()
 
-if(TARGET lua_cjson_rs)
-  target_link_libraries(millennium_lua_tests PRIVATE lua_cjson_rs)
+if(TARGET m_luavm)
+  target_link_libraries(millennium_lua_tests PRIVATE m_luavm)
 endif()
 
 target_compile_features(millennium_lua_tests PRIVATE cxx_std_23)

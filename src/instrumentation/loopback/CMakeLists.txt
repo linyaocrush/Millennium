@@ -55,6 +55,11 @@ corrosion_import_crate(
     CRATE_TYPES   staticlib
 )
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT MILLENNIUM_LINUX_X64)
+    # The renderer helper stays native x64 even when the main client is i686.
+    corrosion_set_hostbuild(millennium)
+endif()
+
 add_library(hhx64 SHARED ${SOURCE_FILES})
 
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "GNU")

@@ -7,7 +7,7 @@ publish = false
 [lib]
 name = "star_codec"
 path = "src/lib.rs"
-crate-type = ["staticlib"]
+crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 m-ffi = { path = "../m-ffi" }

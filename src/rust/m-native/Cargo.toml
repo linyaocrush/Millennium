@@ -1,0 +1,26 @@
+﻿[package]
+name = "m-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "m_native"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+star-codec = { path = "../star-codec" }
+css-parser-rs = { path = "../css-parser-rs" }
+class-remapper-rs = { path = "../class-remapper-rs" }
+mep-json = { path = "../mep-json" }
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

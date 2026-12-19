@@ -47,29 +47,23 @@ use m_ffi::M_OK as _;
 
 /// Opaque Lua state handle. Only ever passed around by pointer.
 #[allow(non_camel_case_types)]
-pub struct lua_State
-{
+pub struct lua_State {
     _private: [u8; 0],
 }
 
 #[allow(unused_macros)]
 #[macro_use]
-mod macros
-{
+mod macros {
     /// Wrap an `inner_*` Lua C function with the panic guard.
     macro_rules! lua_callback {
         ($wrapper:ident, $inner:ident) => {
-            pub unsafe extern "C" fn $wrapper(l: *mut $crate::lua_State) -> core::ffi::c_int
-            {
+            pub unsafe extern "C" fn $wrapper(l: *mut $crate::lua_State) -> core::ffi::c_int {
                 $crate::runtime::guard_lua(l, || unsafe { $inner(l) })
             }
         };
     }
 }
 
-mod pure;
-#[cfg(not(test))]
-mod lua_ffi;
 #[cfg(not(test))]
 mod api;
 #[cfg(not(test))]
@@ -79,6 +73,9 @@ mod decode;
 #[cfg(not(test))]
 mod encode;
 #[cfg(not(test))]
+mod lua_ffi;
+mod pure;
+#[cfg(not(test))]
 mod runtime;
 
 /// Return the `cjson` module table (the original `luaopen_cjson`).
@@ -87,8 +84,7 @@ mod runtime;
 ///
 /// `l` must be a valid Lua state pointer passed by the Lua runtime.
 #[no_mangle]
-pub extern "C" fn luaopen_cjson(l: *mut lua_State) -> c_int
-{
+pub extern "C" fn luaopen_cjson(l: *mut lua_State) -> c_int {
     #[cfg(not(test))]
     {
         // SAFETY: Lua guarantees `l` is a valid state for the duration of the call.
@@ -107,8 +103,7 @@ pub extern "C" fn luaopen_cjson(l: *mut lua_State) -> c_int
 ///
 /// `l` must be a valid Lua state pointer passed by the Lua runtime.
 #[no_mangle]
-pub extern "C" fn luaopen_cjson_safe(l: *mut lua_State) -> c_int
-{
+pub extern "C" fn luaopen_cjson_safe(l: *mut lua_State) -> c_int {
     #[cfg(not(test))]
     {
         // SAFETY: Lua guarantees `l` is a valid state for the duration of the call.

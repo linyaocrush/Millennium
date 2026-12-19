@@ -7,7 +7,7 @@ publish = false
 [lib]
 name = "class_remapper_rs"
 path = "src/lib.rs"
-crate-type = ["staticlib"]
+crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 m-ffi = { path = "../m-ffi" }
