@@ -7,11 +7,10 @@ publish = false
 [lib]
 name = "css_parser_rs"
 path = "src/lib.rs"
-crate-type = ["staticlib"]
+crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 m-ffi = { path = "../m-ffi" }
-regex = { version = "1", default-features = false, features = ["std", "perf"] }
 
 [profile.dev.package."*"]
 opt-level = 3

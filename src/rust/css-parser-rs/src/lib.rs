@@ -1,4 +1,4 @@
-﻿//! Rust implementation of Millennium's CSS root-color parser.
+//! Rust implementation of Millennium's CSS root-color parser.
 //!
 //! This crate is compiled as a `staticlib` (`css_parser_rs`) and exposes a
 //! small C ABI consumed by `src/bindings/css_parser.cc`. The C header lives at
@@ -42,7 +42,7 @@
 //! # Thread safety
 //!
 //! All functions in this crate are pure/stateless and reentrant. There is no
-//! global mutable state and no shared cache; regexes are compiled locally per
+//! global mutable state and no shared cache; byte scans are performed per
 //! call. Concurrent calls from multiple threads are safe as long as each call
 //! uses distinct output pointers/error buffers and inputs remain valid for the
 //! duration of the call. Results are independently owned Rust allocations that
@@ -58,8 +58,8 @@
 //!
 //! # 32-bit compatibility
 //!
-//! The crate uses `regex` with default features disabled (`std` + `perf`, no
-//! Unicode tables) and ASCII-only byte patterns, so there is no SIMD/AVX2
+//! The crate uses linear ASCII byte scans without a regex dependency or
+//! Unicode tables, so there is no SIMD/AVX2
 //! requirement. All length conversions from the binary map format go through
 //! checked `usize::try_from`/checked addition so 32-bit and 64-bit targets share
 //! the same guard semantics.
@@ -83,10 +83,8 @@ pub const M_CSS_ERROR_KIND_OUT_OF_RANGE: u8 = 2;
 ///
 /// `out_data`/`out_len` are caller-provided and only dereferenced after null
 /// checks.
-unsafe fn init_output(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError>
-{
-    if out_data.is_null() || out_len.is_null()
-    {
+unsafe fn init_output(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError> {
+    if out_data.is_null() || out_len.is_null() {
         return Err(MError::invalid_input("output pointer is null"));
     }
     // SAFETY: both pointers were checked for null and are caller-provided.
@@ -103,15 +101,14 @@ unsafe fn init_output(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(),
 ///
 /// When `len > 0`, `ptr` must point to at least `len` readable bytes that stay
 /// valid for the duration of the returned slice.
-unsafe fn input_bytes<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError>
-{
-    if len == 0
-    {
+unsafe fn input_bytes<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a [u8], MError> {
+    if len == 0 {
         return Ok(&[]);
     }
-    if ptr.is_null()
-    {
-        return Err(MError::invalid_input(format!("{what}: null pointer with non-zero length")));
+    if ptr.is_null() {
+        return Err(MError::invalid_input(format!(
+            "{what}: null pointer with non-zero length"
+        )));
     }
     // SAFETY: guaranteed by the caller of the FFI function.
     Ok(unsafe { core::slice::from_raw_parts(ptr, len) })
@@ -122,10 +119,8 @@ unsafe fn input_bytes<'a>(ptr: *const u8, len: usize, what: &str) -> Result<&'a 
 /// # Safety
 ///
 /// `error_kind` must be null or point to a writable `u8`.
-unsafe fn report_css_error(error_kind: *mut u8, err: &util::CssError) -> MError
-{
-    if !error_kind.is_null()
-    {
+unsafe fn report_css_error(error_kind: *mut u8, err: &util::CssError) -> MError {
+    if !error_kind.is_null() {
         // SAFETY: checked for null above; caller provided the pointer.
         unsafe { *error_kind = err.kind() };
     }
@@ -137,10 +132,8 @@ unsafe fn report_css_error(error_kind: *mut u8, err: &util::CssError) -> MError
 /// # Safety
 ///
 /// `error_kind` must be null or point to a writable `u8`.
-unsafe fn init_error_kind(error_kind: *mut u8)
-{
-    if !error_kind.is_null()
-    {
+unsafe fn init_error_kind(error_kind: *mut u8) {
+    if !error_kind.is_null() {
         // SAFETY: checked for null above; caller provided the pointer.
         unsafe { *error_kind = 0 };
     }
@@ -160,8 +153,7 @@ pub unsafe extern "C" fn m_css_trim(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe { init_output(out_data, out_len)? };
@@ -196,25 +188,21 @@ pub unsafe extern "C" fn m_css_convert_from_hex(
     error_kind: *mut u8,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe {
             init_output(out_data, out_len)?;
             init_error_kind(error_kind);
         }
-        if has_value.is_null()
-        {
+        if has_value.is_null() {
             return Err(MError::invalid_input("has_value pointer is null"));
         }
         // SAFETY: checked for null above.
         unsafe { *has_value = 0 };
         let color = unsafe { input_bytes(color, color_len, "convert_from_hex")? };
-        match color::convert_from_hex(color, color_type)
-        {
-            Ok(Some(value)) =>
-            {
+        match color::convert_from_hex(color, color_type) {
+            Ok(Some(value)) => {
                 // SAFETY: has_value is non-null and outputs were initialized.
                 unsafe {
                     *has_value = 1;
@@ -248,25 +236,21 @@ pub unsafe extern "C" fn m_css_convert_to_hex(
     error_kind: *mut u8,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe {
             init_output(out_data, out_len)?;
             init_error_kind(error_kind);
         }
-        if has_value.is_null()
-        {
+        if has_value.is_null() {
             return Err(MError::invalid_input("has_value pointer is null"));
         }
         // SAFETY: checked for null above.
         unsafe { *has_value = 0 };
         let color = unsafe { input_bytes(color, color_len, "convert_to_hex")? };
-        match color::convert_to_hex(color, color_type)
-        {
-            Ok(Some(value)) =>
-            {
+        match color::convert_to_hex(color, color_type) {
+            Ok(Some(value)) => {
                 // SAFETY: has_value is non-null and outputs were initialized.
                 unsafe {
                     *has_value = 1;
@@ -294,8 +278,7 @@ pub unsafe extern "C" fn m_css_expand_shorthand_hex(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe { init_output(out_data, out_len)? };
@@ -319,11 +302,9 @@ pub unsafe extern "C" fn m_css_try_raw_parse(
     out_type: *mut i32,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
-        if out_type.is_null()
-        {
+        if out_type.is_null() {
             return Err(MError::invalid_input("out_type pointer is null"));
         }
         // SAFETY: checked for null above.
@@ -348,11 +329,9 @@ pub unsafe extern "C" fn m_css_parse_color(
     out_type: *mut i32,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
-        if out_type.is_null()
-        {
+        if out_type.is_null() {
             return Err(MError::invalid_input("out_type pointer is null"));
         }
         // SAFETY: checked for null above.
@@ -377,8 +356,7 @@ pub unsafe extern "C" fn m_css_extract_root_block(
     out_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe { init_output(out_data, out_len)? };
@@ -416,8 +394,7 @@ pub unsafe extern "C" fn m_css_parse_properties(
     out_property_map_len: *mut usize,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe {
@@ -458,26 +435,36 @@ pub unsafe extern "C" fn m_css_generate_color_metadata(
     error_kind: *mut u8,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe {
             init_output(out_data, out_len)?;
             init_error_kind(error_kind);
         }
-        let properties_bytes = unsafe { input_bytes(properties, properties_len, "generate_color_metadata.properties")? };
-        let property_map_bytes = unsafe { input_bytes(property_map, property_map_len, "generate_color_metadata.property_map")? };
+        let properties_bytes = unsafe {
+            input_bytes(
+                properties,
+                properties_len,
+                "generate_color_metadata.properties",
+            )?
+        };
+        let property_map_bytes = unsafe {
+            input_bytes(
+                property_map,
+                property_map_len,
+                "generate_color_metadata.property_map",
+            )?
+        };
         let decoded_properties = util::decode_properties(properties_bytes).map_err(|message| {
             MError::invalid_input(format!("generate_color_metadata: {message}"))
         })?;
-        let decoded_property_map = util::decode_property_map(property_map_bytes).map_err(|message| {
-            MError::invalid_input(format!("generate_color_metadata: {message}"))
-        })?;
-        match parser::generate_color_metadata(&decoded_properties, &decoded_property_map)
-        {
-            Ok(json) =>
-            {
+        let decoded_property_map =
+            util::decode_property_map(property_map_bytes).map_err(|message| {
+                MError::invalid_input(format!("generate_color_metadata: {message}"))
+            })?;
+        match parser::generate_color_metadata(&decoded_properties, &decoded_property_map) {
+            Ok(json) => {
                 // SAFETY: outputs were initialized and validated above.
                 unsafe { m_ffi::write_output(json, out_data, out_len) };
                 Ok(())
@@ -503,8 +490,7 @@ pub unsafe extern "C" fn m_css_parse_root_colors(
     error_kind: *mut u8,
     err_buf: *mut c_char,
     err_cap: usize,
-) -> i32
-{
+) -> i32 {
     guard_ffi(err_buf, err_cap, || {
         // SAFETY: pointer arguments come from the C caller.
         unsafe {
@@ -512,10 +498,8 @@ pub unsafe extern "C" fn m_css_parse_root_colors(
             init_error_kind(error_kind);
         }
         let path = unsafe { input_bytes(path, path_len, "parse_root_colors.path")? };
-        match parser::parse_root_colors(path)
-        {
-            Ok(json) =>
-            {
+        match parser::parse_root_colors(path) {
+            Ok(json) => {
                 // SAFETY: outputs were initialized and validated above.
                 unsafe { m_ffi::write_output(json, out_data, out_len) };
                 Ok(())
@@ -536,23 +520,19 @@ pub unsafe extern "C" fn m_css_parse_root_colors(
 /// `ptr` must either be null or an unfreed pointer returned by this crate with
 /// the matching length.
 #[no_mangle]
-pub unsafe extern "C" fn m_css_free(ptr: *mut c_void, len: usize)
-{
+pub unsafe extern "C" fn m_css_free(ptr: *mut c_void, len: usize) {
     // SAFETY: contract of m_css_free matches m_ffi::free_bytes.
     unsafe { m_ffi::free_bytes(ptr.cast::<u8>(), len) };
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
     use m_ffi::{M_ERR_INVALID_INPUT, M_OK};
     use std::ffi::CStr;
 
-    fn take_buffer(out_ptr: *mut u8, out_len: usize) -> Vec<u8>
-    {
-        if out_ptr.is_null()
-        {
+    fn take_buffer(out_ptr: *mut u8, out_len: usize) -> Vec<u8> {
+        if out_ptr.is_null() {
             assert_eq!(out_len, 0);
             return Vec::new();
         }
@@ -562,29 +542,41 @@ mod tests
     }
 
     #[test]
-    fn ffi_trim_and_shorthand_roundtrip()
-    {
+    fn ffi_trim_and_shorthand_roundtrip() {
         let input = b" \t\n  #abc \r\n";
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut err = [0 as c_char; 64];
         let status = unsafe {
-            m_css_trim(input.as_ptr(), input.len(), &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len())
+            m_css_trim(
+                input.as_ptr(),
+                input.len(),
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
         };
         assert_eq!(status, M_OK);
         assert_eq!(take_buffer(out_ptr, out_len), b"#abc");
 
         let short = b"#abc";
         let status = unsafe {
-            m_css_expand_shorthand_hex(short.as_ptr(), short.len(), &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len())
+            m_css_expand_shorthand_hex(
+                short.as_ptr(),
+                short.len(),
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
         };
         assert_eq!(status, M_OK);
         assert_eq!(take_buffer(out_ptr, out_len), b"#aabbcc");
     }
 
     #[test]
-    fn ffi_convert_from_hex_reports_nullopt_and_errors()
-    {
+    fn ffi_convert_from_hex_reports_nullopt_and_errors() {
         let mut has_value: u8 = 1;
         let mut error_kind: u8 = 0;
         let mut out_ptr: *mut u8 = ptr::null_mut();
@@ -651,8 +643,7 @@ mod tests
     }
 
     #[test]
-    fn ffi_convert_to_hex_and_type_detection()
-    {
+    fn ffi_convert_to_hex_and_type_detection() {
         let mut has_value: u8 = 0;
         let mut error_kind: u8 = 0;
         let mut out_ptr: *mut u8 = ptr::null_mut();
@@ -678,12 +669,28 @@ mod tests
         assert_eq!(take_buffer(out_ptr, out_len), b"#0a141e");
 
         let mut type_out: i32 = 0;
-        let status = unsafe { m_css_parse_color(color.as_ptr(), color.len(), &mut type_out, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_css_parse_color(
+                color.as_ptr(),
+                color.len(),
+                &mut type_out,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_OK);
         assert_eq!(type_out, color::rgb_type());
 
         let raw = b"1, 2, 3, 4";
-        let status = unsafe { m_css_try_raw_parse(raw.as_ptr(), raw.len(), &mut type_out, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_css_try_raw_parse(
+                raw.as_ptr(),
+                raw.len(),
+                &mut type_out,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_OK);
         assert_eq!(type_out, color::raw_rgba_type());
 
@@ -706,8 +713,7 @@ mod tests
     }
 
     #[test]
-    fn ffi_parse_properties_and_generate_metadata()
-    {
+    fn ffi_parse_properties_and_generate_metadata() {
         let block = b"/* @name Accent */\n--accent: #66c0f4;\n--short: #abc;\n--skip: nope;\n";
         let mut props_ptr: *mut u8 = ptr::null_mut();
         let mut props_len: usize = 0;
@@ -765,8 +771,7 @@ mod tests
     }
 
     #[test]
-    fn ffi_parse_root_colors_missing_and_throw()
-    {
+    fn ffi_parse_root_colors_missing_and_throw() {
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
         let mut error_kind: u8 = 0;
@@ -788,7 +793,10 @@ mod tests
         assert_eq!(status, M_OK);
         assert_eq!(take_buffer(out_ptr, out_len), b"[]");
 
-        let bad_path = std::env::temp_dir().join(format!("millennium-css-parser-rs-ffi-bad-{}.css", std::process::id()));
+        let bad_path = std::env::temp_dir().join(format!(
+            "millennium-css-parser-rs-ffi-bad-{}.css",
+            std::process::id()
+        ));
         std::fs::write(&bad_path, b":root { --bad: rgb(abc, 1, 2); }").unwrap();
         let bad_bytes = bad_path.to_string_lossy().into_owned();
         let status = unsafe {
@@ -809,16 +817,36 @@ mod tests
     }
 
     #[test]
-    fn ffi_reports_errors_for_null_outputs_and_null_inputs()
-    {
+    fn ffi_reports_errors_for_null_outputs_and_null_inputs() {
         let mut err = [0 as c_char; 128];
-        let status = unsafe { m_css_trim(b"x".as_ptr(), 1, ptr::null_mut(), ptr::null_mut(), err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_css_trim(
+                b"x".as_ptr(),
+                1,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
-        assert!(!unsafe { CStr::from_ptr(err.as_ptr()) }.to_str().unwrap().is_empty());
+        assert!(!unsafe { CStr::from_ptr(err.as_ptr()) }
+            .to_str()
+            .unwrap()
+            .is_empty());
 
         let mut out_ptr: *mut u8 = ptr::null_mut();
         let mut out_len: usize = 0;
-        let status = unsafe { m_css_trim(ptr::null(), 3, &mut out_ptr, &mut out_len, err.as_mut_ptr(), err.len()) };
+        let status = unsafe {
+            m_css_trim(
+                ptr::null(),
+                3,
+                &mut out_ptr,
+                &mut out_len,
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
         assert_eq!(status, M_ERR_INVALID_INPUT);
         assert!(out_ptr.is_null());
         assert_eq!(out_len, 0);
