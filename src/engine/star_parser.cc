@@ -94,20 +94,9 @@ struct star_section_t
     uint32_t crc32;
 };
 
-struct star_sub_entry_t
-{
-    std::string name;
-    std::vector<uint8_t> data;
-};
-
 static uint32_t read_u32_le(const uint8_t* p)
 {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
-}
-
-static uint16_t read_u16_le(const uint8_t* p)
-{
-    return static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8);
 }
 
 static uint64_t read_u64_le(const uint8_t* p)
@@ -267,51 +256,6 @@ static std::vector<uint8_t> star_decode_section(const std::vector<uint8_t>& file
     if (sec.encode_flags & FLAG_COMPRESSED) return star_decompress(stripped.data(), stripped.size());
 
     return stripped;
-}
-
-static std::vector<star_sub_entry_t> star_parse_sub_entries(const std::vector<uint8_t>& data)
-{
-    if (data.size() < 4) throw std::runtime_error("sub-entry table too short");
-
-    uint32_t count = read_u32_le(data.data());
-    if (count > (data.size() - 4) / 6) throw std::runtime_error("sub-entry count exceeds table bounds");
-
-    std::vector<star_sub_entry_t> entries;
-    entries.reserve(count);
-    size_t pos = 4;
-
-    for (uint32_t i = 0; i < count; ++i) {
-        if (pos + 6 > data.size()) throw std::runtime_error("sub-entry " + std::to_string(i) + " header truncated");
-
-        uint16_t name_len = read_u16_le(data.data() + pos);
-        uint32_t data_len = read_u32_le(data.data() + pos + 2);
-        pos += 6;
-
-        if (static_cast<size_t>(name_len) > data.size() - pos) throw std::runtime_error("sub-entry " + std::to_string(i) + " data truncated");
-        const size_t after_name = pos + name_len;
-        if (static_cast<size_t>(data_len) > data.size() - after_name) throw std::runtime_error("sub-entry " + std::to_string(i) + " data truncated");
-
-        std::string name(data.begin() + pos, data.begin() + pos + name_len);
-        std::vector<uint8_t> entry_data(data.begin() + pos + name_len, data.begin() + pos + name_len + data_len);
-        entries.push_back({ std::move(name), std::move(entry_data) });
-        pos += name_len + data_len;
-    }
-
-    return entries;
-}
-
-static std::string bytes_to_string(const std::vector<uint8_t>& data)
-{
-    return std::string(data.begin(), data.end());
-}
-
-static std::string extract_primary_entry(const std::vector<star_sub_entry_t>& entries, const std::string& preferred_name)
-{
-    for (const auto& e : entries)
-        if (e.name == preferred_name) return bytes_to_string(e.data);
-    for (const auto& e : entries)
-        if (!e.name.empty() && e.name.back() != '/') return bytes_to_string(e.data);
-    return {};
 }
 
 static bool star_is_trusted(const uint8_t* star_hdr, size_t star_start, const std::vector<star_section_t>& sections, const std::vector<uint8_t>& data)
@@ -538,125 +482,72 @@ std::optional<plugin_manager::plugin_t> parse_star_file(const std::filesystem::p
 
 std::string star_read_javascript(const std::filesystem::path& star_path, star_js_section section)
 {
-    auto loaded = star_load_bounded(star_path);
-    if (!loaded) return {};
+    const std::u8string u8_path = star_path.u8string();
+    const std::string path_utf8(reinterpret_cast<const char*>(u8_path.data()), u8_path.size());
+    const uint32_t section_id = (section == star_js_section::frontend) ? 0u : 1u;
 
-    const uint8_t target_id = (section == star_js_section::frontend) ? SEC_FRONTEND : SEC_WEBKIT;
-
-    for (const auto& sec : loaded->sections) {
-        if (sec.id != target_id) continue;
-        try {
-            auto decoded = star_decode_section(loaded->file_data, loaded->star_start, sec);
-            auto entries = star_parse_sub_entries(decoded);
-            return extract_primary_entry(entries, "bundle.js");
-        } catch (const std::exception& ex) {
-            LOG_ERROR("star: {} js extract failed: {}", star_path.string(), ex.what());
-        }
-        break;
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    char err_buf[512] = {};
+    const int32_t status = m_star_read_javascript(path_utf8.data(), path_utf8.size(), section_id, &out_data, &out_len, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        LOG_ERROR("star: {} js extract failed: {}", star_path.string(), err_buf[0] != '\0' ? err_buf : "unknown error");
+        if (out_data != nullptr) m_star_free(out_data, out_len);
+        return {};
     }
-    return {};
+
+    std::string result;
+    if (out_data != nullptr) {
+        if (out_len > 0) result.assign(reinterpret_cast<const char*>(out_data), out_len);
+        m_star_free(out_data, out_len);
+    }
+    return result;
 }
 
 std::unordered_map<std::string, AssetEntry> star_read_asset_index(const std::filesystem::path& star_path)
 {
     std::unordered_map<std::string, AssetEntry> result;
 
-    std::ifstream f(star_path, std::ios::binary);
-    if (!f) return result;
+    const std::u8string u8_path = star_path.u8string();
+    const std::string path_utf8(reinterpret_cast<const char*>(u8_path.data()), u8_path.size());
 
-    f.seekg(0, std::ios::end);
-    const size_t file_size = static_cast<size_t>(f.tellg());
-    f.seekg(0, std::ios::beg);
-
-    if (file_size < 8) return result;
-
-    uint8_t prefix[4];
-    if (!f.read(reinterpret_cast<char*>(prefix), 4)) return result;
-
-    size_t star_start = 0;
-    if (std::memcmp(prefix, STAR_MAGIC, 4) != 0) {
-        const uint32_t shim_len = read_u32_le(prefix);
-        if (shim_len > MAX_SHIM_SIZE || 4 + static_cast<size_t>(shim_len) > file_size) return result;
-        star_start = 4 + static_cast<size_t>(shim_len);
-        f.seekg(static_cast<std::streamoff>(star_start));
-    } else {
-        f.seekg(0);
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    char err_buf[512] = {};
+    const int32_t status = m_star_read_asset_index(path_utf8.data(), path_utf8.size(), &out_data, &out_len, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        LOG_ERROR("star: {} asset index read failed: {}", star_path.string(), err_buf[0] != '\0' ? err_buf : "unknown error");
+        if (out_data != nullptr) m_star_free(out_data, out_len);
+        return result;
     }
 
-    if (star_start + STAR_HEADER_SIZE > file_size) return result;
-    uint8_t hdr[STAR_HEADER_SIZE];
-    if (!f.read(reinterpret_cast<char*>(hdr), STAR_HEADER_SIZE)) return result;
-    if (std::memcmp(hdr, STAR_MAGIC, 4) != 0) return result;
-    if (hdr[4] != FORMAT_VERSION) return result;
-
-    const uint8_t section_count = hdr[6];
-    if (section_count > 32) return result;
-
-    const size_t table_bytes = static_cast<size_t>(section_count) * STAR_ENTRY_SIZE;
-    if (star_start + STAR_HEADER_SIZE + table_bytes > file_size) return result;
-
-    std::vector<uint8_t> tbl(table_bytes);
-    if (!f.read(reinterpret_cast<char*>(tbl.data()), table_bytes)) return result;
-
-    /* find assets section */
-    const uint8_t* asset_entry_raw = nullptr;
-    for (uint8_t i = 0; i < section_count; ++i) {
-        const uint8_t* e = tbl.data() + i * STAR_ENTRY_SIZE;
-        if (e[0] == SEC_ASSETS) {
-            asset_entry_raw = e;
-            break;
-        }
+    if (out_data == nullptr || out_len < 4) {
+        if (out_data != nullptr) m_star_free(out_data, out_len);
+        return result;
     }
-    if (!asset_entry_raw) return result;
 
-    const uint8_t asset_encode_flags = asset_entry_raw[1];
-    const uint64_t asset_offset = read_u64_le(asset_entry_raw + 8);
-    const uint64_t asset_length = read_u64_le(asset_entry_raw + 16);
+    const uint8_t* p = out_data;
+    const uint8_t* const end = out_data + out_len;
+    const uint32_t count = read_u32_le(p);
+    p += 4;
 
-    /* assets section must be raw (encode_flags == 0) */
-    if (asset_encode_flags != 0) return result;
-    if (asset_length == 0) return result;
-
-    if (static_cast<size_t>(asset_offset) > file_size - star_start) return result;
-    const size_t assets_abs_start = star_start + static_cast<size_t>(asset_offset);
-    if (static_cast<size_t>(asset_length) > file_size - assets_abs_start) return result;
-    if (assets_abs_start + 4 > file_size) return result;
-
-    f.seekg(static_cast<std::streamoff>(assets_abs_start));
-
-    uint8_t count_buf[4];
-    if (!f.read(reinterpret_cast<char*>(count_buf), 4)) return result;
-    const uint32_t count = read_u32_le(count_buf);
-    if (count > 65536) return result;
-
-    /* walk sub-entry headers; read only header bytes, skip data bodies */
     for (uint32_t i = 0; i < count; ++i) {
-        uint8_t sub_hdr[6];
-        if (!f.read(reinterpret_cast<char*>(sub_hdr), 6)) break;
+        if (static_cast<size_t>(end - p) < 4) break;
+        const uint32_t name_len = read_u32_le(p);
+        p += 4;
+        if (static_cast<size_t>(end - p) < static_cast<size_t>(name_len)) break;
+        std::string name(reinterpret_cast<const char*>(p), name_len);
+        p += name_len;
 
-        const uint16_t name_len = read_u16_le(sub_hdr);
-        const uint32_t data_len = read_u32_le(sub_hdr + 2);
+        if (static_cast<size_t>(end - p) < 24) break;
+        const uint64_t file_offset = read_u64_le(p);
+        const uint64_t compressed_length = read_u64_le(p + 8);
+        const uint64_t uncompressed_length = read_u64_le(p + 16);
+        p += 24;
 
-        /* read name */
-        std::string name(name_len, '\0');
-        if (!f.read(name.data(), name_len)) break;
-
-        const size_t data_offset = static_cast<size_t>(f.tellg());
-
-        /* first 4 bytes of the compressed block = uncompressed size (lz4 prepend) */
-        size_t uncompressed_length = 0;
-        if (data_len >= 4) {
-            uint8_t sz_buf[4];
-            if (f.read(reinterpret_cast<char*>(sz_buf), 4)) {
-                uncompressed_length = static_cast<size_t>(read_u32_le(sz_buf));
-                f.seekg(static_cast<std::streamoff>(data_len - 4), std::ios::cur);
-            }
-        } else if (data_len > 0) {
-            f.seekg(static_cast<std::streamoff>(data_len), std::ios::cur);
-        }
-
-        result[name] = AssetEntry{ data_offset, static_cast<size_t>(data_len), uncompressed_length };
+        result[name] = AssetEntry{ static_cast<size_t>(file_offset), static_cast<size_t>(compressed_length), static_cast<size_t>(uncompressed_length) };
     }
 
+    m_star_free(out_data, out_len);
     return result;
 }

@@ -125,6 +125,28 @@ elseif(UNIX)
     list(APPEND SOURCE_FILES "platform/linux_legacy.cc")
 endif()
 
+# Import Rust staticlib crates when present. Each crate is self-contained and
+# exposes a C ABI consumed by the C++ shim in the corresponding module.
+set(MILLENNIUM_RUST_CRATES
+    star-codec
+    css-parser-rs
+    class-remapper-rs
+    lua-cjson-rs
+    mep-json
+)
+set(MILLENNIUM_RUST_TARGETS "")
+foreach(rust_crate IN LISTS MILLENNIUM_RUST_CRATES)
+    set(rust_manifest "${MILLENNIUM_BASE}/src/rust/${rust_crate}/Cargo.toml")
+    if(EXISTS "${rust_manifest}")
+        string(REPLACE "-" "_" rust_target "${rust_crate}")
+        corrosion_import_crate(
+            MANIFEST_PATH "${rust_manifest}"
+            CRATE_TYPES   staticlib
+        )
+        list(APPEND MILLENNIUM_RUST_TARGETS "${rust_target}")
+    endif()
+endforeach()
+
 if(WIN32)
     add_subdirectory(bootstrap/win32)
 elseif(UNIX AND NOT APPLE)
@@ -255,7 +277,7 @@ elseif(UNIX AND NOT APPLE)
     endif()
 endif()
 
-target_link_libraries(Millennium libcurl minizip nlohmann_json)
+target_link_libraries(Millennium libcurl minizip nlohmann_json ${MILLENNIUM_RUST_TARGETS})
 
 if(NOT WIN32)
     find_package(OpenSSL REQUIRED)

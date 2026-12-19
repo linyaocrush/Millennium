@@ -1,0 +1,9 @@
+[package]
+name = "m-ffi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "m_ffi"
+path = "src/lib.rs"

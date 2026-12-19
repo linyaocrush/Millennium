@@ -21,6 +21,7 @@ set(TEST_SOURCES
   ${CMAKE_SOURCE_DIR}/src/engine/target_url.cc
   ${CMAKE_SOURCE_DIR}/src/engine/plugin_deps.cc
   ${CMAKE_SOURCE_DIR}/src/engine/theme_class_remapper.cc
+  ${CMAKE_SOURCE_DIR}/src/bindings/css_parser.cc
   ${CMAKE_SOURCE_DIR}/src/lua_host/rpc.cc
   ${CMAKE_SOURCE_DIR}/src/mep/ffi_recorder.cc
   ${CMAKE_SOURCE_DIR}/src/mep/mep_message.cc
@@ -28,6 +29,9 @@ set(TEST_SOURCES
   ${CMAKE_SOURCE_DIR}/src/mep/mep_server.cc
   ${CMAKE_SOURCE_DIR}/src/util/semver.cc
 )
+
+file(GLOB RUST_PARITY_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/rust_parity_*_test.cc")
+list(APPEND TEST_SOURCES ${RUST_PARITY_TEST_SOURCES})
 
 find_package(Threads REQUIRED)
 
@@ -48,6 +52,13 @@ target_include_directories(millennium_cpp_tests PRIVATE
 )
 
 target_link_libraries(millennium_cpp_tests PRIVATE Catch2::Catch2WithMain libcurl minizip nlohmann_json::nlohmann_json Threads::Threads luajit::lib)
+
+foreach(rust_crate star-codec css-parser-rs class-remapper-rs lua-cjson-rs mep-json)
+  string(REPLACE "-" "_" rust_target "${rust_crate}")
+  if(TARGET ${rust_target})
+    target_link_libraries(millennium_cpp_tests PRIVATE ${rust_target})
+  endif()
+endforeach()
 
 if(WIN32)
   target_compile_definitions(millennium_cpp_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)

@@ -29,8 +29,11 @@ set(LUA_HOST_SOURCES
     api/filesystem.cc
     api/regex.cc
     api/datetime.cc
-    api/json.c
 )
+
+if(NOT TARGET lua_cjson_rs)
+    list(APPEND LUA_HOST_SOURCES api/json.c)
+endif()
 
 if(WIN32)
     list(APPEND LUA_HOST_SOURCES ${VERSION_FILE})
@@ -57,6 +60,13 @@ target_link_libraries(${MILLENNIUM_RTB_NAME}
     luajit::lib
     nlohmann_json
 )
+
+if(TARGET lua_cjson_rs)
+    target_link_libraries(${MILLENNIUM_RTB_NAME} lua_cjson_rs)
+endif()
+if(TARGET star_codec)
+    target_link_libraries(${MILLENNIUM_RTB_NAME} star_codec)
+endif()
 
 # Suppress warnings on vendored cjson sources.
 set_source_files_properties(

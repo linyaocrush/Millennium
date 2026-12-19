@@ -30,10 +30,15 @@
 
 #pragma once
 #include "millennium/plugin_manager.h"
+#include "rust/star_codec.h"
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 enum class star_js_section
 {
@@ -55,69 +60,19 @@ std::unordered_map<std::string, AssetEntry> star_read_asset_index(const std::fil
 
 inline std::vector<uint8_t> star_decompress(const uint8_t* src, size_t src_len)
 {
-    if (src_len < 4) throw std::runtime_error("star_decompress: input too short");
-
-    const uint32_t orig_size = static_cast<uint32_t>(src[0]) | (static_cast<uint32_t>(src[1]) << 8) | (static_cast<uint32_t>(src[2]) << 16) | (static_cast<uint32_t>(src[3]) << 24);
-
-    static constexpr uint32_t STAR_DECOMPRESS_MAX = 64u * 1024u * 1024u;
-    if (orig_size > STAR_DECOMPRESS_MAX) throw std::runtime_error("star_decompress: decompressed size exceeds 64 MB limit");
-
-    std::vector<uint8_t> out(orig_size);
-
-    const uint8_t* ip = src + 4;
-    const uint8_t* ip_end = src + src_len;
-    uint8_t* op = out.data();
-    uint8_t* const op_end = out.data() + orig_size;
-
-    while (ip < ip_end) {
-        const uint8_t token = *ip++;
-
-        size_t lit_len = static_cast<size_t>(token >> 4);
-        if (lit_len == 15) {
-            const size_t max_lit_len = static_cast<size_t>(op_end - op);
-            while (ip < ip_end) {
-                const uint8_t b = *ip++;
-                lit_len += b;
-
-                /** bail if accumulator exceeds output buffer size, preventing 32bit size_t overflow. */
-                if (lit_len > max_lit_len) throw std::runtime_error("star_decompress: literal overflow");
-                if (b != 255) break;
-            }
-        }
-        if (op + lit_len > op_end || ip + lit_len > ip_end) throw std::runtime_error("star_decompress: literal overflow");
-        std::memcpy(op, ip, lit_len);
-        op += lit_len;
-        ip += lit_len;
-
-        if (ip >= ip_end) break;
-
-        if (ip + 2 > ip_end) throw std::runtime_error("star_decompress: truncated match offset");
-        const size_t offset = static_cast<size_t>(ip[0]) | (static_cast<size_t>(ip[1]) << 8);
-        ip += 2;
-        if (offset == 0) throw std::runtime_error("star_decompress: zero match offset");
-
-        size_t match_len = static_cast<size_t>(token & 0xFu) + 4u;
-        if ((token & 0xFu) == 15u) {
-            const size_t max_match_len = static_cast<size_t>(op_end - op);
-            while (ip < ip_end) {
-                const uint8_t b = *ip++;
-                match_len += b;
-
-                /** same guard as above */
-                if (match_len > max_match_len) throw std::runtime_error("star_decompress: match overflow");
-                if (b != 255) break;
-            }
-        }
-        if (op + match_len > op_end) throw std::runtime_error("star_decompress: match overflow");
-
-        const uint8_t* match_src = op - offset;
-        if (match_src < out.data()) throw std::runtime_error("star_decompress: invalid match offset");
-
-        for (size_t i = 0; i < match_len; ++i)
-            op[i] = match_src[i];
-        op += match_len;
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    char err_buf[256] = {};
+    const int32_t status = m_star_decompress(src, src_len, &out_data, &out_len, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        if (out_data != nullptr) m_star_free(out_data, out_len);
+        throw std::runtime_error(err_buf[0] != '\0' ? std::string(err_buf) : std::string("star_decompress failed"));
     }
 
-    out.resize(static_cast<size_t>(op - out.data()));
-    return out;
+    std::vector<uint8_t> result;
+    if (out_data != nullptr) {
+        result.assign(out_data, out_data + out_len);
+        m_star_free(out_data, out_len);
+    }
+    return result;
 }

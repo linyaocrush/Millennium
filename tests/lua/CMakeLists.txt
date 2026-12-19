@@ -3,19 +3,28 @@ set(LUA_TEST_API_SOURCES
   ${CMAKE_SOURCE_DIR}/src/lua_host/api/datetime.cc
   ${CMAKE_SOURCE_DIR}/src/lua_host/api/filesystem.cc
   ${CMAKE_SOURCE_DIR}/src/lua_host/api/utils.cc
-  ${CMAKE_SOURCE_DIR}/src/lua_host/api/json.c
 )
+
+if(NOT TARGET lua_cjson_rs)
+  list(APPEND LUA_TEST_API_SOURCES ${CMAKE_SOURCE_DIR}/src/lua_host/api/json.c)
+endif()
 
 add_executable(millennium_lua_tests
   main.cc
   ${LUA_TEST_API_SOURCES}
 )
 
-set_source_files_properties(
-  ${CMAKE_SOURCE_DIR}/src/lua_host/api/json.c
-  TARGET_DIRECTORY millennium_lua_tests
-  PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>"
-)
+if(NOT TARGET lua_cjson_rs)
+  set_source_files_properties(
+    ${CMAKE_SOURCE_DIR}/src/lua_host/api/json.c
+    TARGET_DIRECTORY millennium_lua_tests
+    PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>"
+  )
+endif()
+
+if(TARGET lua_cjson_rs)
+  target_link_libraries(millennium_lua_tests PRIVATE lua_cjson_rs)
+endif()
 
 target_compile_features(millennium_lua_tests PRIVATE cxx_std_23)
 

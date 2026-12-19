@@ -2,10 +2,6 @@ cmake_minimum_required(VERSION 3.10)
 project(hhx64 C CXX)
 include(${MILLENNIUM_BASE}/scripts/cmake/millennium_version.cmake)
 
-include(FetchContent)
-FetchContent_Declare(Corrosion URL "${MILLENNIUM_BASE}/thirdparty/corrosion-v0.6.1.tar.gz" DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(Corrosion)
-
 string(TIMESTAMP CURRENT_YEAR "%Y")
 set(VERSION_COMPANY      "Steam Homebrew")
 set(VERSION_COPYRIGHT    "Steam Homebrew ${TIMESTAMP}")

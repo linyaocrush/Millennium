@@ -1,0 +1,23 @@
+[package]
+name = "star-codec"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "star_codec"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+m-ffi = { path = "../m-ffi" }
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

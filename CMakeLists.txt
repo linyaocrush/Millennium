@@ -88,6 +88,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 set(snare_SOURCE_DIR "${CMAKE_SOURCE_DIR}/thirdparty")
 
+if(UNIX AND NOT APPLE AND NOT MILLENNIUM_LINUX_X64)
+    # The 32-bit Linux client (`-m32`) must link a 32-bit Rust staticlib.
+    set(Rust_CARGO_TARGET "i686-unknown-linux-gnu" CACHE STRING "Rust target triple" FORCE)
+endif()
+
+FetchContent_Declare(Corrosion URL "${MILLENNIUM_BASE}/thirdparty/corrosion-v0.6.1.tar.gz" DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(Corrosion)
+
 option(MILLENNIUM_BUILD_MAIN          "Build main Millennium library and tools"            ON)
 option(MILLENNIUM_BUILD_TESTS         "Build testing suite for Millennium"                 ON)
 option(MILLENNIUM_RUN_TESTS_ON_BUILD  "Run native tests automatically after building them" ON)
