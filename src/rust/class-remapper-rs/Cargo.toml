@@ -1,0 +1,25 @@
+[package]
+name = "class-remapper-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "class_remapper_rs"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+m-ffi = { path = "../m-ffi" }
+m-json = { path = "../m-json" }
+serde_json = "1"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

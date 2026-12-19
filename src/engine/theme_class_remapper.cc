@@ -1,154 +1,263 @@
 #include "millennium/theme_class_remapper.h"
 
-#include <nlohmann/json.hpp>
+#include "rust/class_remapper_rs.h"
 
 #include <algorithm>
-#include <array>
+#include <cstdint>
+#include <cstring>
 #include <fstream>
-#include <format>
+#include <mutex>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace
 {
-constexpr double k_outdated_table_presence = 0.5;
-constexpr size_t k_stable_hash_min_length = 21;
-constexpr size_t k_stable_hash_max_length = 23;
+constexpr int32_t k_m_ok = 0;
+constexpr int32_t k_m_err_internal = -4;
 
-constexpr std::array<std::string_view, 4> k_unexpanded_names = { "gpfocus", "gpfocuswithin", "Focusable", "Panel" };
-
-constexpr std::array<std::string_view, 8> k_rule_container_at_rules = { "media", "supports", "layer", "container", "document", "-moz-document", "scope", "starting-style" };
-
-bool is_class_start(char c)
+struct loader_context
 {
-    return c == '-' || c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    std::function<std::string()> table_loader;
+    std::function<std::unordered_set<std::string>()> live_loader;
+    std::string table_storage;
+    std::vector<std::string> live_storage;
+    std::vector<const char*> live_ptrs;
+};
+
+void write_error(char* err_buf, size_t err_cap, const char* message) noexcept
+{
+    if (err_buf == nullptr || err_cap == 0) return;
+    if (message == nullptr) message = "unknown error";
+    const size_t message_len = std::strlen(message);
+    const size_t copy_len = std::min(message_len, err_cap - 1);
+    if (copy_len > 0) std::memcpy(err_buf, message, copy_len);
+    err_buf[copy_len] = '\0';
 }
 
-bool is_class_char(char c)
+extern "C" int32_t table_loader_callback(void* ctx, const uint8_t** out_data, size_t* out_len, char* err_buf, size_t err_cap) noexcept
 {
-    return c == '-' || c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-}
-
-bool is_stable_hash_shape(std::string_view token)
-{
-    if (token.size() < k_stable_hash_min_length || token.size() > k_stable_hash_max_length) return false;
-    bool has_marker = false;
-    size_t uppercase = 0;
-    for (char c : token) {
-        if (!is_class_char(c)) return false;
-        if ((c >= '0' && c <= '9') || c == '_' || c == '-') has_marker = true;
-        if (c >= 'A' && c <= 'Z') uppercase++;
+    loader_context* context = static_cast<loader_context*>(ctx);
+    try
+    {
+        context->table_storage = context->table_loader ? context->table_loader() : std::string{};
+        if (out_data != nullptr) *out_data = reinterpret_cast<const uint8_t*>(context->table_storage.data());
+        if (out_len != nullptr) *out_len = context->table_storage.size();
+        return k_m_ok;
     }
-    if (has_marker) return true;
-    return token.find("CustomCSS") == std::string_view::npos && uppercase * 10 >= token.size() * 3;
+    catch (const std::exception& error)
+    {
+        write_error(err_buf, err_cap, error.what());
+        return k_m_err_internal;
+    }
+    catch (...)
+    {
+        write_error(err_buf, err_cap, "unknown exception in table loader");
+        return k_m_err_internal;
+    }
 }
 
-bool is_valid_identifier(std::string_view token)
+extern "C" int32_t live_loader_callback(void* ctx, const char* const** out_items, size_t* out_count, char* err_buf, size_t err_cap) noexcept
 {
-    if (token.empty()) return false;
-    if (token[0] == '-') return token.size() > 1 && (token[1] == '-' || token[1] == '_' || std::isalpha(static_cast<unsigned char>(token[1])));
-    return token[0] == '_' || std::isalpha(static_cast<unsigned char>(token[0]));
+    loader_context* context = static_cast<loader_context*>(ctx);
+    try
+    {
+        context->live_storage.clear();
+        context->live_ptrs.clear();
+        if (context->live_loader)
+        {
+            const std::unordered_set<std::string> live = context->live_loader();
+            context->live_storage.reserve(live.size());
+            for (const auto& item : live) context->live_storage.push_back(item);
+        }
+        context->live_ptrs.reserve(context->live_storage.size());
+        for (const auto& item : context->live_storage) context->live_ptrs.push_back(item.c_str());
+        if (out_items != nullptr) *out_items = context->live_ptrs.empty() ? nullptr : context->live_ptrs.data();
+        if (out_count != nullptr) *out_count = context->live_ptrs.size();
+        return k_m_ok;
+    }
+    catch (const std::exception& error)
+    {
+        write_error(err_buf, err_cap, error.what());
+        return k_m_err_internal;
+    }
+    catch (...)
+    {
+        write_error(err_buf, err_cap, "unknown exception in live class loader");
+        return k_m_err_internal;
+    }
 }
 
-size_t skip_string(std::string_view text, size_t i)
+std::string take_output(uint8_t* data, size_t len)
 {
-    const char quote = text[i];
-    size_t j = i + 1;
-    while (j < text.size() && text[j] != quote) j += text[j] == '\\' ? 2 : 1;
-    return std::min(j + 1, text.size());
+    std::string result;
+    if (len > 0 && data != nullptr) result.assign(reinterpret_cast<const char*>(data), len);
+    m_remapper_free(data, len);
+    return result;
 }
 
-size_t skip_comment(std::string_view text, size_t i)
+void copy_stats(const MRemapperStats& source, theme_class_remapper::stats* destination) noexcept
 {
-    const size_t end = text.find("*/", i + 2);
-    return end == std::string_view::npos ? text.size() : end + 2;
+    if (destination == nullptr) return;
+    destination->remapped = source.remapped;
+    destination->expanded = source.expanded;
+    destination->unmapped = source.unmapped;
 }
-
-size_t skip_url(std::string_view text, size_t i)
-{
-    size_t j = i + 4;
-    while (j < text.size() && (text[j] == ' ' || text[j] == '\t' || text[j] == '\n' || text[j] == '\r')) j++;
-    if (j < text.size() && (text[j] == '"' || text[j] == '\'')) return i + 4;
-    while (j < text.size() && text[j] != ')') j += text[j] == '\\' ? 2 : 1;
-    return std::min(j + 1, text.size());
-}
-
-bool starts_with_url(std::string_view text, size_t i)
-{
-    if (i + 4 > text.size()) return false;
-    if (i > 0 && (std::isalnum(static_cast<unsigned char>(text[i - 1])) || text[i - 1] == '-' || text[i - 1] == '_')) return false;
-    return (text[i] == 'u' || text[i] == 'U') && (text[i + 1] == 'r' || text[i + 1] == 'R') && (text[i + 2] == 'l' || text[i + 2] == 'L') && text[i + 3] == '(';
-}
-
-std::string_view trim(std::string_view text)
-{
-    size_t begin = 0;
-    size_t end = text.size();
-    while (begin < end && std::isspace(static_cast<unsigned char>(text[begin]))) begin++;
-    while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1]))) end--;
-    return text.substr(begin, end - begin);
-}
-
-std::string at_rule_name(std::string_view prelude)
-{
-    prelude = trim(prelude);
-    if (prelude.empty() || prelude[0] != '@') return {};
-    size_t end = 1;
-    while (end < prelude.size() && (std::isalnum(static_cast<unsigned char>(prelude[end])) || prelude[end] == '-')) end++;
-    std::string name(prelude.substr(1, end - 1));
-    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return name;
-}
-
-bool is_animation_property(std::string_view property)
-{
-    return property == "animation" || property == "animation-name" || property == "-webkit-animation" || property == "-webkit-animation-name";
-}
-
-bool is_keyframes_at_rule(std::string_view name)
-{
-    return name.size() >= 9 && name.substr(name.size() - 9) == "keyframes";
-}
-
-bool is_custom_property_opening(std::string_view prelude)
-{
-    prelude = trim(prelude);
-    if (prelude.size() < 3 || prelude[0] != '-' || prelude[1] != '-') return false;
-    const size_t colon = prelude.find(':');
-    if (colon == std::string_view::npos) return false;
-    return trim(prelude.substr(colon + 1)).empty();
-}
-bool is_class_chain(std::string_view text, size_t dot_index)
-{
-    size_t k = dot_index;
-    while (k > 0 && is_class_char(text[k - 1])) k--;
-    return k > 0 && text[k - 1] == '.';
-}
-
 } // namespace
 
-theme_class_remapper::theme_class_remapper(std::function<std::string()> table_loader, std::function<std::unordered_set<std::string>()> live_class_loader)
-    : m_table_loader(std::move(table_loader)), m_live_class_loader(std::move(live_class_loader))
+struct theme_class_remapper::impl
 {
+    loader_context context;
+    void* handle = nullptr;
+    mutable std::once_flag status_flag;
+    mutable std::string status_cache;
+    std::string status_fallback;
+};
+
+theme_class_remapper::theme_class_remapper(std::function<std::string()> table_loader, std::function<std::unordered_set<std::string>()> live_class_loader)
+    : m_impl(std::make_unique<impl>())
+{
+    m_impl->context.table_loader = std::move(table_loader);
+    m_impl->context.live_loader = std::move(live_class_loader);
+
+    MRemapperCallbacks callbacks{};
+    callbacks.table_loader = &table_loader_callback;
+    callbacks.live_loader = &live_loader_callback;
+    callbacks.ctx = &m_impl->context;
+
+    char err[256] = {};
+    const int32_t status = m_remapper_create(&callbacks, &m_impl->handle, err, sizeof(err));
+    if (status != k_m_ok || m_impl->handle == nullptr)
+    {
+        m_impl->handle = nullptr;
+        m_impl->status_fallback = std::string("inactive, failed to load the class table: ") + (err[0] != '\0' ? err : "remapper initialization failed");
+    }
+}
+
+theme_class_remapper::~theme_class_remapper()
+{
+    if (m_impl && m_impl->handle != nullptr)
+    {
+        m_remapper_destroy(m_impl->handle);
+        m_impl->handle = nullptr;
+    }
+}
+
+bool theme_class_remapper::active() const
+{
+    if (!m_impl || m_impl->handle == nullptr) return false;
+
+    bool result = false;
+    char err[256] = {};
+    const int32_t status = m_remapper_active(m_impl->handle, &result, err, sizeof(err));
+    if (status != k_m_ok) return false;
+    return result;
+}
+
+const std::string& theme_class_remapper::status() const
+{
+    active();
+    std::call_once(m_impl->status_flag, [this]()
+    {
+        if (m_impl->handle == nullptr)
+        {
+            m_impl->status_cache = m_impl->status_fallback.empty() ? std::string("inactive, failed to load the class table: remapper handle is unavailable")
+                                                                    : m_impl->status_fallback;
+            return;
+        }
+        uint8_t* data = nullptr;
+        size_t len = 0;
+        char err[256] = {};
+        const int32_t status = m_remapper_status(m_impl->handle, &data, &len, err, sizeof(err));
+        if (status != k_m_ok)
+        {
+            m_remapper_free(data, len);
+            m_impl->status_cache = "inactive, failed to load the class table: status is unavailable";
+            return;
+        }
+        if (len > 0 && data != nullptr) m_impl->status_cache.assign(reinterpret_cast<const char*>(data), len);
+        m_remapper_free(data, len);
+    });
+    return m_impl->status_cache;
+}
+
+std::string theme_class_remapper::rewrite(std::string_view css, stats* out_stats) const
+{
+    if (out_stats != nullptr) *out_stats = stats{};
+    if (!m_impl || m_impl->handle == nullptr) return std::string(css);
+
+    uint8_t* data = nullptr;
+    size_t out_len = 0;
+    MRemapperStats rust_stats{};
+    char err[256] = {};
+    const int32_t status = m_remapper_rewrite(m_impl->handle, reinterpret_cast<const uint8_t*>(css.data()), css.size(), &data, &out_len, &rust_stats, err, sizeof(err));
+    if (status != k_m_ok)
+    {
+        m_remapper_free(data, out_len);
+        throw std::runtime_error(err[0] != '\0' ? std::string(err) : std::string("theme_class_remapper::rewrite failed"));
+    }
+    copy_stats(rust_stats, out_stats);
+    return take_output(data, out_len);
+}
+
+std::string theme_class_remapper::rewrite_script(std::string_view script, stats* out_stats, bool expand_names) const
+{
+    if (out_stats != nullptr) *out_stats = stats{};
+    if (!m_impl || m_impl->handle == nullptr) return std::string(script);
+
+    uint8_t* data = nullptr;
+    size_t out_len = 0;
+    MRemapperStats rust_stats{};
+    char err[256] = {};
+    const int32_t status = m_remapper_rewrite_script(m_impl->handle, reinterpret_cast<const uint8_t*>(script.data()), script.size(), expand_names, &data, &out_len,
+                                                     &rust_stats, err, sizeof(err));
+    if (status != k_m_ok)
+    {
+        m_remapper_free(data, out_len);
+        throw std::runtime_error(err[0] != '\0' ? std::string(err) : std::string("theme_class_remapper::rewrite_script failed"));
+    }
+    copy_stats(rust_stats, out_stats);
+    return take_output(data, out_len);
 }
 
 std::unordered_set<std::string> theme_class_remapper::scan_class_tokens(std::string_view css)
 {
     std::unordered_set<std::string> found;
-    size_t i = 0;
-    while (i < css.size()) {
-        const char c = css[i];
-        if (c == '/' && i + 1 < css.size() && css[i + 1] == '*') { i = skip_comment(css, i); continue; }
-        if (c == '"' || c == '\'') { i = skip_string(css, i); continue; }
-        if (c == '\\') { i += 2; continue; }
-        if (c == '.' && i + 1 < css.size() && is_class_start(css[i + 1])) {
-            size_t j = i + 1;
-            while (j < css.size() && is_class_char(css[j])) j++;
-            found.emplace(css.substr(i + 1, j - i - 1));
-            i = j;
-            continue;
-        }
-        i++;
+    uint8_t* data = nullptr;
+    size_t len = 0;
+    char err[256] = {};
+    const int32_t status = m_remapper_scan_class_tokens(reinterpret_cast<const uint8_t*>(css.data()), css.size(), &data, &len, err, sizeof(err));
+    if (status != k_m_ok)
+    {
+        m_remapper_free(data, len);
+        return found;
     }
+    if (data == nullptr || len < 4)
+    {
+        m_remapper_free(data, len);
+        return found;
+    }
+
+    const auto read_u32 = [data](size_t offset) -> uint32_t
+    {
+        return static_cast<uint32_t>(data[offset]) | (static_cast<uint32_t>(data[offset + 1]) << 8) | (static_cast<uint32_t>(data[offset + 2]) << 16) |
+               (static_cast<uint32_t>(data[offset + 3]) << 24);
+    };
+
+    const size_t count = read_u32(0);
+    size_t offset = 4;
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (offset > len || len - offset < 4) break;
+        const size_t token_len = read_u32(offset);
+        offset += 4;
+        if (token_len > len - offset) break;
+        found.emplace(reinterpret_cast<const char*>(data + offset), token_len);
+        offset += token_len;
+    }
+    m_remapper_free(data, len);
     return found;
 }
 
@@ -181,450 +290,4 @@ std::unordered_set<std::string> theme_class_remapper::scan_steam_ui(const std::f
     if (buffer.str().find("type=\"module\"") == std::string::npos) return {};
 
     return scan_directory(directory);
-}
-
-void theme_class_remapper::initialise() const
-{
-    try {
-        const std::string raw = m_table_loader();
-        if (raw.empty()) {
-            m_status = "inactive, no class table is bundled";
-            return;
-        }
-
-        const auto parsed = nlohmann::json::parse(raw);
-        m_table.build = parsed.value("build", 0LL);
-        for (const auto& [stable_class, beta_class] : parsed.at("map").items()) m_table.map.emplace(stable_class, beta_class.get<std::string>());
-        if (parsed.contains("multi")) {
-            for (const auto& [stable_class, beta_classes] : parsed.at("multi").items()) m_table.multi.emplace(stable_class, beta_classes.get<std::vector<std::string>>());
-        }
-        for (const auto& [name, classes] : parsed.at("names").items()) m_table.names.emplace(name, classes.get<std::vector<std::string>>());
-    } catch (const std::exception& error) {
-        m_status = std::format("inactive, failed to load the class table: {}", error.what());
-        return;
-    }
-
-    m_live = m_live_class_loader();
-    if (m_live.empty()) {
-        m_status = "inactive, this Steam UI does not use the module build";
-        return;
-    }
-
-    std::unordered_set<std::string> targets;
-    for (const auto& [stable_class, beta_class] : m_table.map) targets.insert(beta_class);
-    if (targets.empty()) {
-        m_status = "inactive, the class table is empty";
-        return;
-    }
-
-    size_t present = 0;
-    for (const auto& target : targets) present += m_live.contains(target) ? 1 : 0;
-    const double ratio = static_cast<double>(present) / static_cast<double>(targets.size());
-
-    m_active = true;
-    m_status = std::format("active for table build {} ({}/{} mapped classes present{})", m_table.build, present, targets.size(),
-                           ratio < k_outdated_table_presence ? ", the table is out of date for this Steam UI" : "");
-}
-
-const std::string& theme_class_remapper::status() const
-{
-    active();
-    return m_status;
-}
-
-bool theme_class_remapper::active() const
-{
-    std::call_once(m_init_flag, [this]() { initialise(); });
-    return m_active;
-}
-
-std::string theme_class_remapper::expand_multi(const std::string& token) const
-{
-    const auto found = m_table.multi.find(token);
-    if (found == m_table.multi.end()) return {};
-
-    std::vector<std::string> members;
-    for (const auto& beta_class : found->second) {
-        if (is_valid_identifier(beta_class)) members.push_back("." + beta_class);
-    }
-
-    if (members.empty()) return {};
-    if (members.size() == 1) return members.front();
-
-    std::string joined = ":is(";
-    for (size_t m = 0; m < members.size(); m++) {
-        if (m) joined.push_back(',');
-        joined.append(members[m]);
-    }
-    joined.push_back(')');
-    return joined;
-}
-
-std::string theme_class_remapper::expand_name(const std::string& token) const
-{
-    const auto named = m_table.names.find(token);
-    if (named == m_table.names.end() || std::find(k_unexpanded_names.begin(), k_unexpanded_names.end(), token) != k_unexpanded_names.end()) return {};
-
-    std::vector<std::string> members;
-    if (m_live.contains(token)) members.push_back("." + token);
-    for (const auto& beta_class : named->second) {
-        if (is_valid_identifier(beta_class)) members.push_back("." + beta_class);
-    }
-
-    if (members.empty()) return {};
-    if (members.size() == 1) return members.front();
-
-    std::string joined = ":is(";
-    for (size_t m = 0; m < members.size(); m++) {
-        if (m) joined.push_back(',');
-        joined.append(members[m]);
-    }
-    joined.push_back(')');
-    return joined;
-}
-
-std::string theme_class_remapper::rewrite_animation_names(std::string_view text, stats& counters) const
-{
-    std::string out;
-    out.reserve(text.size());
-    size_t i = 0;
-
-    while (i < text.size()) {
-        if (!is_class_char(text[i])) {
-            out.push_back(text[i++]);
-            continue;
-        }
-
-        size_t j = i;
-        while (j < text.size() && is_class_char(text[j])) j++;
-        const std::string token(text.substr(i, j - i));
-        i = j;
-
-        if (!is_stable_hash_shape(token)) {
-            out.append(token);
-            continue;
-        }
-
-        const auto mapped = m_table.map.find(token);
-        if (mapped == m_table.map.end()) {
-            out.append(token);
-            counters.unmapped++;
-            continue;
-        }
-        out.append(mapped->second);
-        counters.remapped++;
-    }
-    return out;
-}
-
-std::string theme_class_remapper::rewrite_selector(std::string_view selector, stats& counters) const
-{
-    std::string out;
-    out.reserve(selector.size() + 32);
-    size_t i = 0;
-
-    while (i < selector.size()) {
-        const char c = selector[i];
-
-        if (c == '\\') {
-            out.append(selector.substr(i, 2));
-            i += 2;
-            continue;
-        }
-        if (c == '/' && i + 1 < selector.size() && selector[i + 1] == '*') {
-            const size_t end = skip_comment(selector, i);
-            out.append(selector.substr(i, end - i));
-            i = end;
-            continue;
-        }
-        if (c == '"' || c == '\'') {
-            const size_t end = skip_string(selector, i);
-            out.append(selector.substr(i, end - i));
-            i = end;
-            continue;
-        }
-        if (c == '[') {
-            size_t j = i + 1;
-            while (j < selector.size() && selector[j] != ']') {
-                if (selector[j] == '"' || selector[j] == '\'') j = skip_string(selector, j);
-                else j++;
-            }
-            const size_t end = std::min(j + 1, selector.size());
-            out.append(selector.substr(i, end - i));
-            i = end;
-            continue;
-        }
-        if (c == '.' && i + 1 < selector.size() && is_class_start(selector[i + 1])) {
-            size_t j = i + 1;
-            while (j < selector.size() && is_class_char(selector[j])) j++;
-            const std::string token(selector.substr(i + 1, j - i - 1));
-
-            if (const auto mapped = m_table.map.find(token); mapped != m_table.map.end() && is_valid_identifier(mapped->second)) {
-                out.push_back('.');
-                out.append(mapped->second);
-                counters.remapped++;
-            } else if (const std::string tied = expand_multi(token); !tied.empty()) {
-                out.append(tied);
-                counters.remapped++;
-            } else if (is_stable_hash_shape(token)) {
-                out.push_back('.');
-                out.append(token);
-                counters.unmapped++;
-            } else if (const std::string expanded = expand_name(token); !expanded.empty()) {
-                out.append(expanded);
-                counters.expanded++;
-            } else {
-                out.push_back('.');
-                out.append(token);
-            }
-            i = j;
-            continue;
-        }
-
-        out.push_back(c);
-        i++;
-    }
-    return out;
-}
-
-std::string theme_class_remapper::rewrite_script(std::string_view script, stats* out_stats, bool expand_names) const
-{
-    stats counters;
-    if (!active()) {
-        if (out_stats) *out_stats = counters;
-        return std::string(script);
-    }
-
-    enum class mode
-    {
-        code,
-        quote,
-        tmpl
-    };
-    struct frame
-    {
-        mode kind;
-        char quote;
-        int depth;
-    };
-
-    std::string out;
-    out.reserve(script.size());
-
-    std::vector<frame> stack{ { mode::code, 0, 0 } };
-    size_t i = 0;
-    while (i < script.size()) {
-        const char c = script[i];
-        frame& top = stack.back();
-
-        if (top.kind == mode::quote) {
-            if (c == '\\' && i + 1 < script.size()) {
-                out.push_back(c);
-                out.push_back(script[i + 1]);
-                i += 2;
-                continue;
-            }
-            if (c == top.quote) {
-                stack.pop_back();
-                out.push_back(c);
-                i++;
-                continue;
-            }
-        } else if (top.kind == mode::tmpl) {
-            if (c == '\\' && i + 1 < script.size()) {
-                out.push_back(c);
-                out.push_back(script[i + 1]);
-                i += 2;
-                continue;
-            }
-            if (c == '`') {
-                stack.pop_back();
-                out.push_back(c);
-                i++;
-                continue;
-            }
-            if (c == '$' && i + 1 < script.size() && script[i + 1] == '{') {
-                out.append("${");
-                stack.push_back({ mode::code, 0, 0 });
-                i += 2;
-                continue;
-            }
-        } else {
-            if (c == '"' || c == '\'') {
-                stack.push_back({ mode::quote, c, 0 });
-                out.push_back(c);
-                i++;
-                continue;
-            }
-            if (c == '`') {
-                stack.push_back({ mode::tmpl, 0, 0 });
-                out.push_back(c);
-                i++;
-                continue;
-            }
-            if (c == '{') {
-                top.depth++;
-            } else if (c == '}') {
-                if (top.depth == 0 && stack.size() > 1) {
-                    stack.pop_back();
-                    out.push_back(c);
-                    i++;
-                    continue;
-                }
-                if (top.depth > 0) top.depth--;
-            }
-            if (c == '/' && i + 1 < script.size() && script[i + 1] == '/') {
-                const size_t end = script.find('\n', i);
-                const size_t stop = end == std::string_view::npos ? script.size() : end;
-                out.append(script.substr(i, stop - i));
-                i = stop;
-                continue;
-            }
-            if (c == '/' && i + 1 < script.size() && script[i + 1] == '*') {
-                const size_t end = script.find("*/", i + 2);
-                const size_t stop = end == std::string_view::npos ? script.size() : end + 2;
-                out.append(script.substr(i, stop - i));
-                i = stop;
-                continue;
-            }
-        }
-
-        if (!is_class_char(c)) {
-            out.push_back(c);
-            i++;
-            continue;
-        }
-
-        size_t j = i;
-        while (j < script.size() && is_class_char(script[j])) j++;
-        const std::string_view token = script.substr(i, j - i);
-        const bool in_string = stack.back().kind != mode::code;
-        const bool after_dot = in_string && i > 0 && script[i - 1] == '.';
-        const bool selector_position = after_dot && (i == 1 || !is_class_char(script[i - 2]) || is_class_chain(script, i - 1));
-
-        if (is_stable_hash_shape(token)) {
-            if (const auto mapped = m_table.map.find(std::string(token)); mapped != m_table.map.end()) {
-                out.append(mapped->second);
-                counters.remapped++;
-            } else if (const std::string tied = after_dot ? expand_multi(std::string(token)) : std::string(); !tied.empty()) {
-                out.pop_back();
-                out.append(tied);
-                counters.remapped++;
-            } else {
-                out.append(token);
-                counters.unmapped++;
-            }
-        } else if (selector_position && expand_names) {
-            const std::string expanded = expand_name(std::string(token));
-            if (expanded.empty()) {
-                out.append(token);
-            } else {
-                out.pop_back();
-                out.append(expanded);
-                counters.expanded++;
-            }
-        } else {
-            out.append(token);
-        }
-        i = j;
-    }
-
-    if (out_stats) *out_stats = counters;
-    return out;
-}
-
-std::string theme_class_remapper::rewrite(std::string_view css, stats* out_stats) const
-{
-    stats counters;
-    if (!active()) {
-        if (out_stats) *out_stats = counters;
-        return std::string(css);
-    }
-
-    std::string out;
-    out.reserve(css.size() + css.size() / 8);
-
-    std::vector<block_kind> stack{ block_kind::root };
-    size_t flushed = 0;
-    size_t prelude_start = 0;
-    size_t i = 0;
-
-    const auto rewrite_declaration = [&](size_t begin, size_t end)
-    {
-        const std::string_view declaration = css.substr(begin, end - begin);
-        const size_t colon = declaration.find(':');
-        if (colon == std::string_view::npos) return;
-
-        std::string property(trim(declaration.substr(0, colon)));
-        std::transform(property.begin(), property.end(), property.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (!is_animation_property(property)) return;
-
-        out.append(css.substr(flushed, begin + colon + 1 - flushed));
-        out.append(rewrite_animation_names(declaration.substr(colon + 1), counters));
-        flushed = end;
-    };
-
-    while (i < css.size()) {
-        const char c = css[i];
-
-        if (c == '/' && i + 1 < css.size() && css[i + 1] == '*') { i = skip_comment(css, i); continue; }
-        if (c == '"' || c == '\'') { i = skip_string(css, i); continue; }
-        if (c == '\\') { i += 2; continue; }
-        if (starts_with_url(css, i)) { i = skip_url(css, i); continue; }
-
-        if (c == ';') {
-            if (stack.back() == block_kind::declarations) rewrite_declaration(prelude_start, i);
-            prelude_start = i + 1;
-            i++;
-            continue;
-        }
-
-        if (c == '{') {
-            const std::string_view prelude = css.substr(prelude_start, i - prelude_start);
-            const block_kind context = stack.back();
-            block_kind next = block_kind::opaque;
-
-            if (context == block_kind::opaque) {
-                next = block_kind::opaque;
-            } else if (context == block_kind::declarations && is_custom_property_opening(prelude)) {
-                next = block_kind::opaque;
-            } else {
-                const std::string at_rule = at_rule_name(prelude);
-                if (!at_rule.empty()) {
-                    const bool container = std::find(k_rule_container_at_rules.begin(), k_rule_container_at_rules.end(), at_rule) != k_rule_container_at_rules.end();
-                    if (is_keyframes_at_rule(at_rule)) {
-                        out.append(css.substr(flushed, prelude_start - flushed));
-                        out.append(rewrite_animation_names(prelude, counters));
-                        flushed = i;
-                        next = block_kind::opaque;
-                    } else if (!container) next = block_kind::opaque;
-                    else next = context == block_kind::declarations ? block_kind::declarations : block_kind::rules;
-                } else {
-                    out.append(css.substr(flushed, prelude_start - flushed));
-                    out.append(rewrite_selector(prelude, counters));
-                    flushed = i;
-                    next = block_kind::declarations;
-                }
-            }
-
-            stack.push_back(next);
-            prelude_start = i + 1;
-            i++;
-            continue;
-        }
-
-        if (c == '}') {
-            if (stack.back() == block_kind::declarations) rewrite_declaration(prelude_start, i);
-            if (stack.size() > 1) stack.pop_back();
-            prelude_start = i + 1;
-            i++;
-            continue;
-        }
-
-        i++;
-    }
-
-    out.append(css.substr(flushed));
-    if (out_stats) *out_stats = counters;
-    return out;
 }

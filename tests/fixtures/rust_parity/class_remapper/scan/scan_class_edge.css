@@ -1,0 +1,5 @@
+.a.b.c .x-y ._z .-w .9digits .0 { color: red; }
+/* unterminated .hidden-comment
+.after-unterminated-comment { color: red; }
+.unterminated-string { content: ".hidden-after
+.final { color: red; }

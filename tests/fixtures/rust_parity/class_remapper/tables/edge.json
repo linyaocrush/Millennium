@@ -1,0 +1,64 @@
+{
+  "build": 1,
+  "map": {
+    "NEMXhMlqXOCJwfgWlHXhT": "jxUdB556VLE-",
+    "_1IigUZ3GHaZS2Y-3V3T2rT": "_9wgVBRkm6zw-",
+    "_3gY0aBuNR8_NPTpXIYfkby": "cGtmpwuGgRg-",
+    "_5InvalidMapAbcdefghijK": "1notvalid",
+    "eNLOx4LVceeMwRvTVWh3": "shortmapped-"
+  },
+  "multi": {
+    "_2SingleMultiAbcdefghiK": [
+      "WWWWWWWWWWW-"
+    ],
+    "_3AllInvalidAbcdefghiKL": [
+      "1bad",
+      "-"
+    ],
+    "_4TiedHashAbcdefghijKLm": [
+      "TTTTTTTTTTT-",
+      "UUUUUUUUUUU-"
+    ],
+    "_5MixedMultiAbcdefghijK": [
+      "1bad",
+      "ValidOne-",
+      "ValidTwo-"
+    ]
+  },
+  "names": {
+    "DialogButton": [
+      "DDDDDDDDDDD-"
+    ],
+    "Filtered": [
+      "1Invalid",
+      "-",
+      "--ok",
+      "_ok2"
+    ],
+    "Focusable": [
+      "IIIIIIIIIII-"
+    ],
+    "OnlyInvalid": [
+      "1bad"
+    ],
+    "Panel": [
+      "JJJJJJJJJJJ-"
+    ],
+    "Solo": [
+      "SSSSSSSSSSS-"
+    ],
+    "Title": [
+      "AAAAAAAAAAA-",
+      "BBBBBBBBBBB-"
+    ],
+    "TitleLive": [
+      "AAAAAAAAAAA-"
+    ],
+    "gpfocus": [
+      "GGGGGGGGGGG-"
+    ],
+    "gpfocuswithin": [
+      "HHHHHHHHHHH-"
+    ]
+  }
+}

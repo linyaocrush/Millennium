@@ -1,0 +1,13 @@
+/* malformed input variants (must never throw) */
+.eCdQEGAxYXk- { color: red;
+.XkuUDbaZb3s- { animation: XkuUDbaZb3s- 1s;}
+}}} .uQE2-5aRJtg- {{{ "unterminated
+.DrK06s1thYtpLSPbmfmH4 { content: "still open
+.nZIJPOo7vBM- { content: 'also open
+/* unterminated comment .Gp6XGVynhqerKkZQrWoeo { color: red; }
+.HvJtviy1iXGodW0YBo0bu { background: url(unclosed
+.JB3vz2k1En56vQbe0XtOZ { background: url("quoted"); animation-name: JB3vz2k1En56vQbe0XtOZ }
+.KWPmfzNRc-wwIx_1WI7cQ { --custom: { .KWPmfzNRc-wwIx_1WI7cQ nested opaque } ; color: red }
+@media screen { .M0CWY0Qv-A7dKlvdJ44wC { animation: M0CWY0Qv-A7dKlvdJ44wC 0.2s } }
+@keyframes NEMXhMlqXOCJwfgWlHXhT { from { opacity: 0 } }
+.trailing-backslash { content: "x\

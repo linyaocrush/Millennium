@@ -1,0 +1,5 @@
+.\31 23-escaped, .escaped\.dot { color: red; }
+[class*=".attr-hidden"], [class^='.attr-hidden2'] .attr-visible { color: red; }
+.with-crlf {
+ color: blue;
+}

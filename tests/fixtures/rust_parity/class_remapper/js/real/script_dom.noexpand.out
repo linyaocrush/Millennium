@@ -1,0 +1,572 @@
+// Millennium DOM selector rewrite fixture
+const plain = '.plain-name';
+// item 0
+document.querySelector('.XkuUDbaZb3s- .uQE2-5aRJtg- > .AppPartnerEventsBody:hover');
+el.classList.add('XkuUDbaZb3s-', 'uQE2-5aRJtg-');
+const s0 = ".XkuUDbaZb3s-.AppPartnerEventsBody";
+const t0 = `div .XkuUDbaZb3s- ${x.Title} span .AppPartnerEventsBody`;
+q('._UnmappedFixture100Ab');
+q(':is(.SuBmJd66pXc-,.Bw3dvbxlerY-)');
+/* '.Title' in comment */
+const f0 = obj.Solo; const g0 = 'a/b.Title';
+// item 1
+document.querySelector('._3eMmTFT1nA8- .SPJgXF8Oqn4- > .BasicGameCarouselItem:hover');
+el.classList.add('_3eMmTFT1nA8-', 'SPJgXF8Oqn4-');
+const s1 = "._3eMmTFT1nA8-.BasicGameCarouselItem";
+const t1 = `div ._3eMmTFT1nA8- ${x.Title} span .BasicGameCarouselItem`;
+q('._UnmappedFixture101Ab');
+q(':is(.TkDqfkmzVPM-,.AXNLw5rhh68-)');
+/* '.Title' in comment */
+// item 2
+document.querySelector('.j3nGbGWIKKU- ._63n14KE-T3w- > .CanGrab:hover');
+el.classList.add('j3nGbGWIKKU-', '_63n14KE-T3w-');
+const s2 = ".j3nGbGWIKKU-.CanGrab";
+const t2 = `div .j3nGbGWIKKU- ${x.Title} span .CanGrab`;
+q('._UnmappedFixture102Ab');
+q(':is(.s26W38UV1dU-,.zNAty5YEs-g-)');
+/* '.Title' in comment */
+// item 3
+document.querySelector('.-iRW6L4sisE- .RPYE5HAdGrU- > .Classic:hover');
+el.classList.add('-iRW6L4sisE-', 'RPYE5HAdGrU-');
+const s3 = ".-iRW6L4sisE-.Classic";
+const t3 = `div .-iRW6L4sisE- ${x.Title} span .Classic`;
+q('._UnmappedFixture103Ab');
+q(':is(.y7Fyqdbk0WM-,.ZME2AWtXl20-)');
+/* '.Title' in comment */
+// item 4
+document.querySelector('.CGSP1hurqCs- .s3jO9FbN4u4- > .ComputerHostName:hover');
+el.classList.add('CGSP1hurqCs-', 's3jO9FbN4u4-');
+const s4 = ".CGSP1hurqCs-.ComputerHostName";
+const t4 = `div .CGSP1hurqCs- ${x.Title} span .ComputerHostName`;
+q('._UnmappedFixture104Ab');
+q(':is(.RulqRZOJLg0-,._3ze8WwR78WE-)');
+/* '.Title' in comment */
+// item 5
+document.querySelector('.KH9olz--B7M- .DzHIT5Uwdts- > .DLCFrom3:hover');
+el.classList.add('KH9olz--B7M-', 'DzHIT5Uwdts-');
+const s5 = ".KH9olz--B7M-.DLCFrom3";
+const t5 = `div .KH9olz--B7M- ${x.Title} span .DLCFrom3`;
+q('._UnmappedFixture105Ab');
+q(':is(.HY3URf72iwY-,.I4Qbw0r97cE-)');
+/* '.Title' in comment */
+// item 6
+document.querySelector('.-IV1e5ljOFk- .HbhpxnAX2Kk- > .DlcGrid:hover');
+el.classList.add('-IV1e5ljOFk-', 'HbhpxnAX2Kk-');
+const s6 = ".-IV1e5ljOFk-.DlcGrid";
+const t6 = `div .-IV1e5ljOFk- ${x.Title} span .DlcGrid`;
+q('._UnmappedFixture106Ab');
+q(':is(.YaO7Udb0FYk-,._4-6YoNKzSmk-)');
+/* '.Title' in comment */
+// item 7
+document.querySelector('.RPYE5HAdGrU- .a23JQkVm40o- > .ErrorConditionBackground:hover');
+el.classList.add('RPYE5HAdGrU-', 'a23JQkVm40o-');
+const s7 = ".RPYE5HAdGrU-.ErrorConditionBackground";
+const t7 = `div .RPYE5HAdGrU- ${x.Title} span .ErrorConditionBackground`;
+q('._UnmappedFixture107Ab');
+q(':is(.HDLfhxhu5M4-,.kVUXJ2J6JdQ-)');
+/* '.Title' in comment */
+const f7 = obj.Solo; const g7 = 'a/b.Title';
+// item 8
+document.querySelector('.ZuNCnLlCLBQ- .NsNu4lv7bow- > .FieldLabelValue:hover');
+el.classList.add('ZuNCnLlCLBQ-', 'NsNu4lv7bow-');
+const s8 = ".ZuNCnLlCLBQ-.FieldLabelValue";
+const t8 = `div .ZuNCnLlCLBQ- ${x.Title} span .FieldLabelValue`;
+q('._UnmappedFixture108Ab');
+q(':is(.RulqRZOJLg0-,._3ze8WwR78WE-)');
+/* '.Title' in comment */
+// item 9
+document.querySelector('.Q0ejkMHXGPI- .jCSQoDIvbNc- > .Front:hover');
+el.classList.add('Q0ejkMHXGPI-', 'jCSQoDIvbNc-');
+const s9 = ".Q0ejkMHXGPI-.Front";
+const t9 = `div .Q0ejkMHXGPI- ${x.Title} span .Front`;
+q('._UnmappedFixture109Ab');
+q(':is(.RmeCg3sWRpQ-,.j0Xbeht5c-w-)');
+/* '.Title' in comment */
+// item 10
+document.querySelector('.n7RXDTH-Wf8- ._4XPgNWVf7Kk- > .GuideAuthor:hover');
+el.classList.add('n7RXDTH-Wf8-', '_4XPgNWVf7Kk-');
+const s10 = ".n7RXDTH-Wf8-.GuideAuthor";
+const t10 = `div .n7RXDTH-Wf8- ${x.Title} span .GuideAuthor`;
+q('._UnmappedFixture110Ab');
+q(':is(.LOJLgpHF3Nw-,.HjSto8YnpuA-)');
+/* '.Title' in comment */
+// item 11
+document.querySelector('.WZzEh-SQnS4- .BlWeoXRF0aE- > .IconCheckMark:hover');
+el.classList.add('WZzEh-SQnS4-', 'BlWeoXRF0aE-');
+const s11 = ".WZzEh-SQnS4-.IconCheckMark";
+const t11 = `div .WZzEh-SQnS4- ${x.Title} span .IconCheckMark`;
+q('._UnmappedFixture111Ab');
+q(':is(.HkSmMtIuMqI-,.WFpeJOfsKHQ-,.E98mCzxEyfc-)');
+/* '.Title' in comment */
+// item 12
+document.querySelector('.bJnp2JbJE5I- .mJ80ecy8cr4- > .ItemFocusAnim-translucent-white-20:hover');
+el.classList.add('bJnp2JbJE5I-', 'mJ80ecy8cr4-');
+const s12 = ".bJnp2JbJE5I-.ItemFocusAnim-translucent-white-20";
+const t12 = `div .bJnp2JbJE5I- ${x.Title} span .ItemFocusAnim-translucent-white-20`;
+q('._UnmappedFixture100Ab');
+q(':is(._2Ln1U7XsWGs-,.WPXwnrn16CQ-)');
+/* '.Title' in comment */
+// item 13
+document.querySelector('.GP9qZ9nt-dQ- .XitROH46Amo- > .LinksSection:hover');
+el.classList.add('GP9qZ9nt-dQ-', 'XitROH46Amo-');
+const s13 = ".GP9qZ9nt-dQ-.LinksSection";
+const t13 = `div .GP9qZ9nt-dQ- ${x.Title} span .LinksSection`;
+q('._UnmappedFixture101Ab');
+q(':is(.iCZ9qGvSyRk-,.W9nH3NN6-oY-)');
+/* '.Title' in comment */
+// item 14
+document.querySelector('.j-7wpj1lnTs- .vwHlagovyEY- > .Middle:hover');
+el.classList.add('j-7wpj1lnTs-', 'vwHlagovyEY-');
+const s14 = ".j-7wpj1lnTs-.Middle";
+const t14 = `div .j-7wpj1lnTs- ${x.Title} span .Middle`;
+q('._UnmappedFixture102Ab');
+q(':is(._4oykDUahyE0-,.IshZxlCqRzI-)');
+/* '.Title' in comment */
+const f14 = obj.Solo; const g14 = 'a/b.Title';
+// item 15
+document.querySelector('.oEjHw1q8Cb4- ._3PNPGWpNrDs- > .NumericButtonInput:hover');
+el.classList.add('oEjHw1q8Cb4-', '_3PNPGWpNrDs-');
+const s15 = ".oEjHw1q8Cb4-.NumericButtonInput";
+const t15 = `div .oEjHw1q8Cb4- ${x.Title} span .NumericButtonInput`;
+q('._UnmappedFixture103Ab');
+q(':is(.bN6u4xtOHtc-,.jAnJP1PoV9M-)');
+/* '.Title' in comment */
+// item 16
+document.querySelector('.a23JQkVm40o- .F5VtSLVZAJ0- > .PartnerEventTypeUpdate:hover');
+el.classList.add('a23JQkVm40o-', 'F5VtSLVZAJ0-');
+const s16 = ".a23JQkVm40o-.PartnerEventTypeUpdate";
+const t16 = `div .a23JQkVm40o- ${x.Title} span .PartnerEventTypeUpdate`;
+q('._UnmappedFixture104Ab');
+q(':is(.Ya-yXZaoRmo-,.cNoM3Z1zVQk-)');
+/* '.Title' in comment */
+// item 17
+document.querySelector('.moenWwnGFz8- .KRQYA30hbUE- > .PrePurchaseActionsContainer:hover');
+el.classList.add('moenWwnGFz8-', 'KRQYA30hbUE-');
+const s17 = ".moenWwnGFz8-.PrePurchaseActionsContainer";
+const t17 = `div .moenWwnGFz8- ${x.Title} span .PrePurchaseActionsContainer`;
+q('._UnmappedFixture105Ab');
+q(':is(._0d7t6lEVmvg-,.jyQ04p3biv8-)');
+/* '.Title' in comment */
+// item 18
+document.querySelector('.jmctpXNdlv4- .ympgL4mlkOc- > .RefreshQuitButton:hover');
+el.classList.add('jmctpXNdlv4-', 'ympgL4mlkOc-');
+const s18 = ".jmctpXNdlv4-.RefreshQuitButton";
+const t18 = `div .jmctpXNdlv4- ${x.Title} span .RefreshQuitButton`;
+q('._UnmappedFixture106Ab');
+q(':is(._9NUL7pDqdlI-,.XFburG8hitA-)');
+/* '.Title' in comment */
+// item 19
+document.querySelector('.m2hvR7gx-6w- .O1PayW5JYjM- > .SaleOverlay:hover');
+el.classList.add('m2hvR7gx-6w-', 'O1PayW5JYjM-');
+const s19 = ".m2hvR7gx-6w-.SaleOverlay";
+const t19 = `div .m2hvR7gx-6w- ${x.Title} span .SaleOverlay`;
+q('._UnmappedFixture107Ab');
+q(':is(.LXRxgBwqC-w-,.T-GkOuHt-lY-)');
+/* '.Title' in comment */
+// item 20
+document.querySelector('._1Lbj580KVnI- .uQE2-5aRJtg- > .ShareIcon:hover');
+el.classList.add('_1Lbj580KVnI-', 'uQE2-5aRJtg-');
+const s20 = "._1Lbj580KVnI-.ShareIcon";
+const t20 = `div ._1Lbj580KVnI- ${x.Title} span .ShareIcon`;
+q('._UnmappedFixture108Ab');
+q(':is(.QvIRs-91uTI-,.ZUkt0Vz2vWc-,.ZGWyO7GroHE-)');
+/* '.Title' in comment */
+// item 21
+document.querySelector('.vAZbCg4tuXM- .SPJgXF8Oqn4- > .StandardLayout:hover');
+el.classList.add('vAZbCg4tuXM-', 'SPJgXF8Oqn4-');
+const s21 = ".vAZbCg4tuXM-.StandardLayout";
+const t21 = `div .vAZbCg4tuXM- ${x.Title} span .StandardLayout`;
+q('._UnmappedFixture109Ab');
+q(':is(.hgRTS5e4dgI-,.ARyrUoFBJKQ-)');
+/* '.Title' in comment */
+const f21 = obj.Solo; const g21 = 'a/b.Title';
+// item 22
+document.querySelector('.ofaj--z4Tfg- ._63n14KE-T3w- > .SummaryContainer:hover');
+el.classList.add('ofaj--z4Tfg-', '_63n14KE-T3w-');
+const s22 = ".ofaj--z4Tfg-.SummaryContainer";
+const t22 = `div .ofaj--z4Tfg- ${x.Title} span .SummaryContainer`;
+q('._UnmappedFixture110Ab');
+q(':is(.BS2rS1FpgMA-,._2ifZX3rLnUA-)');
+/* '.Title' in comment */
+// item 23
+document.querySelector('.-wXKjJUacV8- .RPYE5HAdGrU- > .TitleRow:hover');
+el.classList.add('-wXKjJUacV8-', 'RPYE5HAdGrU-');
+const s23 = ".-wXKjJUacV8-.TitleRow";
+const t23 = `div .-wXKjJUacV8- ${x.Title} span .TitleRow`;
+q('._UnmappedFixture111Ab');
+q(':is(.hRn-DAEFNhc-,._1xOfco9qmxw-)');
+/* '.Title' in comment */
+// item 24
+document.querySelector('.BROvyuRWwA4- .s3jO9FbN4u4- > .UpdaterFieldStatusSuccess:hover');
+el.classList.add('BROvyuRWwA4-', 's3jO9FbN4u4-');
+const s24 = ".BROvyuRWwA4-.UpdaterFieldStatusSuccess";
+const t24 = `div .BROvyuRWwA4- ${x.Title} span .UpdaterFieldStatusSuccess`;
+q('._UnmappedFixture100Ab');
+q(':is(._064mqllehJ0-,.qEzDRyeQf4Y-)');
+/* '.Title' in comment */
+// item 25
+document.querySelector('.BlWeoXRF0aE- .DzHIT5Uwdts- > .WidgetHeaderSubText:hover');
+el.classList.add('BlWeoXRF0aE-', 'DzHIT5Uwdts-');
+const s25 = ".BlWeoXRF0aE-.WidgetHeaderSubText";
+const t25 = `div .BlWeoXRF0aE- ${x.Title} span .WidgetHeaderSubText`;
+q('._UnmappedFixture101Ab');
+q(':is(.hRn-DAEFNhc-,._1xOfco9qmxw-)');
+/* '.Title' in comment */
+// item 26
+document.querySelector('.ZoCZEWLduxk- .HbhpxnAX2Kk- > .cracker-right:hover');
+el.classList.add('ZoCZEWLduxk-', 'HbhpxnAX2Kk-');
+const s26 = ".ZoCZEWLduxk-.cracker-right";
+const t26 = `div .ZoCZEWLduxk- ${x.Title} span .cracker-right`;
+q('._UnmappedFixture102Ab');
+q(':is(._2s903v9VGLA-,.kNgVDfwS9EE-,.C-IzHDNanCc-)');
+/* '.Title' in comment */
+// item 27
+document.querySelector('.KvqcpiyOOUg- .a23JQkVm40o- > .miniProfileVideoBackgroundContainer:hover');
+el.classList.add('KvqcpiyOOUg-', 'a23JQkVm40o-');
+const s27 = ".KvqcpiyOOUg-.miniProfileVideoBackgroundContainer";
+const t27 = `div .KvqcpiyOOUg- ${x.Title} span .miniProfileVideoBackgroundContainer`;
+q('._UnmappedFixture103Ab');
+q(':is(.-VzFLRUcnWQ-,.d084wqTAiAU-)');
+/* '.Title' in comment */
+// item 28
+document.querySelector('.F-6xqBlPvlw- .NsNu4lv7bow- > .share_controls_ctn:hover');
+el.classList.add('F-6xqBlPvlw-', 'NsNu4lv7bow-');
+const s28 = ".F-6xqBlPvlw-.share_controls_ctn";
+const t28 = `div .F-6xqBlPvlw- ${x.Title} span .share_controls_ctn`;
+q('._UnmappedFixture104Ab');
+q(':is(.bN6u4xtOHtc-,.jAnJP1PoV9M-)');
+/* '.Title' in comment */
+const f28 = obj.Solo; const g28 = 'a/b.Title';
+// item 29
+document.querySelector('.SJJMt5-Nlqc- .jCSQoDIvbNc- > .Panel:hover');
+el.classList.add('SJJMt5-Nlqc-', 'jCSQoDIvbNc-');
+const s29 = ".SJJMt5-Nlqc-.Panel";
+const t29 = `div .SJJMt5-Nlqc- ${x.Title} span .Panel`;
+q('._UnmappedFixture105Ab');
+q(':is(.BmN8engmzAU-,.XveldNPuZGM-,.iyBNCt1tcfk-)');
+/* '.Title' in comment */
+// item 30
+document.querySelector('.FtsCmJ5X8VU- ._4XPgNWVf7Kk- > .AdditionalFields:hover');
+el.classList.add('FtsCmJ5X8VU-', '_4XPgNWVf7Kk-');
+const s30 = ".FtsCmJ5X8VU-.AdditionalFields";
+const t30 = `div .FtsCmJ5X8VU- ${x.Title} span .AdditionalFields`;
+q('._UnmappedFixture106Ab');
+q(':is(._5f3QkoSSbs8-,.X5QNRu-HrK0-)');
+/* '.Title' in comment */
+// item 31
+document.querySelector('.q6fMA9hkMdM- .BlWeoXRF0aE- > .AsyncBackedInputChildren:hover');
+el.classList.add('q6fMA9hkMdM-', 'BlWeoXRF0aE-');
+const s31 = ".q6fMA9hkMdM-.AsyncBackedInputChildren";
+const t31 = `div .q6fMA9hkMdM- ${x.Title} span .AsyncBackedInputChildren`;
+q('._UnmappedFixture107Ab');
+q(':is(.XUbVbaoaRWk-,.hnrSCmObe6A-)');
+/* '.Title' in comment */
+// item 32
+document.querySelector('.mA3zjb8FCiA- .mJ80ecy8cr4- > .BitRateTable:hover');
+el.classList.add('mA3zjb8FCiA-', 'mJ80ecy8cr4-');
+const s32 = ".mA3zjb8FCiA-.BitRateTable";
+const t32 = `div .mA3zjb8FCiA- ${x.Title} span .BitRateTable`;
+q('._UnmappedFixture108Ab');
+q(':is(.MXnxi5etWnM-,._8LKeH8UVf0M-)');
+/* '.Title' in comment */
+// item 33
+document.querySelector('.dKFMU6tNwxY- .XitROH46Amo- > .CategoryIcon:hover');
+el.classList.add('dKFMU6tNwxY-', 'XitROH46Amo-');
+const s33 = ".dKFMU6tNwxY-.CategoryIcon";
+const t33 = `div .dKFMU6tNwxY- ${x.Title} span .CategoryIcon`;
+q('._UnmappedFixture109Ab');
+q(':is(.Mt-q5bmB8q4-,._5UPRr10HRlY-)');
+/* '.Title' in comment */
+// item 34
+document.querySelector('._3PNPGWpNrDs- .vwHlagovyEY- > .CodeInputField:hover');
+el.classList.add('_3PNPGWpNrDs-', 'vwHlagovyEY-');
+const s34 = "._3PNPGWpNrDs-.CodeInputField";
+const t34 = `div ._3PNPGWpNrDs- ${x.Title} span .CodeInputField`;
+q('._UnmappedFixture110Ab');
+q(':is(._9ABR-BIkMrY-,.KcGhqrX8l8s-)');
+/* '.Title' in comment */
+// item 35
+document.querySelector('.TqmYHkdB064- ._3PNPGWpNrDs- > .ContinueMessageWithButton:hover');
+el.classList.add('TqmYHkdB064-', '_3PNPGWpNrDs-');
+const s35 = ".TqmYHkdB064-.ContinueMessageWithButton";
+const t35 = `div .TqmYHkdB064- ${x.Title} span .ContinueMessageWithButton`;
+q('._UnmappedFixture111Ab');
+q(':is(._9XKxg7u6vBk-,.DoJMMQBzDoQ-)');
+/* '.Title' in comment */
+const f35 = obj.Solo; const g35 = 'a/b.Title';
+// item 36
+document.querySelector('.-qUiuiDBQFw- .F5VtSLVZAJ0- > .DemoLayoutPopup:hover');
+el.classList.add('-qUiuiDBQFw-', 'F5VtSLVZAJ0-');
+const s36 = ".-qUiuiDBQFw-.DemoLayoutPopup";
+const t36 = `div .-qUiuiDBQFw- ${x.Title} span .DemoLayoutPopup`;
+q('._UnmappedFixture100Ab');
+q(':is(.qB3n0TXyDbU-,.Q9ExVcFnTZs-)');
+/* '.Title' in comment */
+// item 37
+document.querySelector('.Ij3ftpY1DeU- .KRQYA30hbUE- > .DriveUsageText:hover');
+el.classList.add('Ij3ftpY1DeU-', 'KRQYA30hbUE-');
+const s37 = ".Ij3ftpY1DeU-.DriveUsageText";
+const t37 = `div .Ij3ftpY1DeU- ${x.Title} span .DriveUsageText`;
+q('._UnmappedFixture101Ab');
+q(':is(._7GE4TR2MB3I-,.pYxY-oYjIxc-,.Mq-yAxjkoj4-)');
+/* '.Title' in comment */
+// item 38
+document.querySelector('.msaXFqTtFtk- .ympgL4mlkOc- > .EventRow:hover');
+el.classList.add('msaXFqTtFtk-', 'ympgL4mlkOc-');
+const s38 = ".msaXFqTtFtk-.EventRow";
+const t38 = `div .msaXFqTtFtk- ${x.Title} span .EventRow`;
+q('._UnmappedFixture102Ab');
+q(':is(.SOCVIgNFc8Q-,.kuFZsg6PKFw-)');
+/* '.Title' in comment */
+// item 39
+document.querySelector('.dkeB0hs-n7s- .O1PayW5JYjM- > .FloatingControls:hover');
+el.classList.add('dkeB0hs-n7s-', 'O1PayW5JYjM-');
+const s39 = ".dkeB0hs-n7s-.FloatingControls";
+const t39 = `div .dkeB0hs-n7s- ${x.Title} span .FloatingControls`;
+q('._UnmappedFixture103Ab');
+q(':is(.o4uy0Czt1Hs-,.Zf1uYcQrWH4-,.MzV73uQVrcU-)');
+/* '.Title' in comment */
+// item 40
+document.querySelector('.CUkejOuNqPg- .uQE2-5aRJtg- > .GameResolutionExplainer:hover');
+el.classList.add('CUkejOuNqPg-', 'uQE2-5aRJtg-');
+const s40 = ".CUkejOuNqPg-.GameResolutionExplainer";
+const t40 = `div .CUkejOuNqPg- ${x.Title} span .GameResolutionExplainer`;
+q('._UnmappedFixture104Ab');
+q(':is(.MC-b8sbiF0M-,.uQE2-5aRJtg-)');
+/* '.Title' in comment */
+// item 41
+document.querySelector('.VYkhSm5FPfE- .SPJgXF8Oqn4- > .HeaderActions:hover');
+el.classList.add('VYkhSm5FPfE-', 'SPJgXF8Oqn4-');
+const s41 = ".VYkhSm5FPfE-.HeaderActions";
+const t41 = `div .VYkhSm5FPfE- ${x.Title} span .HeaderActions`;
+q('._UnmappedFixture105Ab');
+q(':is(.pQYV6KivA1I-,.xbX-APAH9aY-,.v15xRo4R128-)');
+/* '.Title' in comment */
+// item 42
+document.querySelector('.m3m9NBNyRFo- ._63n14KE-T3w- > .InappropriateLinks:hover');
+el.classList.add('m3m9NBNyRFo-', '_63n14KE-T3w-');
+const s42 = ".m3m9NBNyRFo-.InappropriateLinks";
+const t42 = `div .m3m9NBNyRFo- ${x.Title} span .InappropriateLinks`;
+q('._UnmappedFixture106Ab');
+q(':is(._5RUfdCnLcps-,.F7OWUnvBYhA-)');
+/* '.Title' in comment */
+const f42 = obj.Solo; const g42 = 'a/b.Title';
+// item 43
+document.querySelector('.O1PayW5JYjM- .RPYE5HAdGrU- > .LabelCtn:hover');
+el.classList.add('O1PayW5JYjM-', 'RPYE5HAdGrU-');
+const s43 = ".O1PayW5JYjM-.LabelCtn";
+const t43 = `div .O1PayW5JYjM- ${x.Title} span .LabelCtn`;
+q('._UnmappedFixture107Ab');
+q(':is(.xxYhQmrboRU-,.EB74GtYGlBA-,.z8NjGLKg3z0-)');
+/* '.Title' in comment */
+// item 44
+document.querySelector('.yEWiNUJm9rE- .s3jO9FbN4u4- > .LogoSpacerBottom:hover');
+el.classList.add('yEWiNUJm9rE-', 's3jO9FbN4u4-');
+const s44 = ".yEWiNUJm9rE-.LogoSpacerBottom";
+const t44 = `div .yEWiNUJm9rE- ${x.Title} span .LogoSpacerBottom`;
+q('._UnmappedFixture108Ab');
+q(':is(.Ka0HRCy3Lk4-,.paAHwnp3f6w-)');
+/* '.Title' in comment */
+// item 45
+document.querySelector('.XkuUDbaZb3s- .DzHIT5Uwdts- > .NameText:hover');
+el.classList.add('XkuUDbaZb3s-', 'DzHIT5Uwdts-');
+const s45 = ".XkuUDbaZb3s-.NameText";
+const t45 = `div .XkuUDbaZb3s- ${x.Title} span .NameText`;
+q('._UnmappedFixture109Ab');
+q(':is(._1Be3592R7Ao-,.IAKrDVUwKA0-)');
+/* '.Title' in comment */
+// item 46
+document.querySelector('._3eMmTFT1nA8- .HbhpxnAX2Kk- > .OuterContainer:hover');
+el.classList.add('_3eMmTFT1nA8-', 'HbhpxnAX2Kk-');
+const s46 = "._3eMmTFT1nA8-.OuterContainer";
+const t46 = `div ._3eMmTFT1nA8- ${x.Title} span .OuterContainer`;
+q('._UnmappedFixture110Ab');
+q(':is(.HDLfhxhu5M4-,.kVUXJ2J6JdQ-)');
+/* '.Title' in comment */
+// item 47
+document.querySelector('.j3nGbGWIKKU- .a23JQkVm40o- > .PingReduced:hover');
+el.classList.add('j3nGbGWIKKU-', 'a23JQkVm40o-');
+const s47 = ".j3nGbGWIKKU-.PingReduced";
+const t47 = `div .j3nGbGWIKKU- ${x.Title} span .PingReduced`;
+q('._UnmappedFixture111Ab');
+q(':is(.f4t5CjthjT0-,.fXvcT3pVP7Q-)');
+/* '.Title' in comment */
+// item 48
+document.querySelector('.-iRW6L4sisE- .NsNu4lv7bow- > .QRBits:hover');
+el.classList.add('-iRW6L4sisE-', 'NsNu4lv7bow-');
+const s48 = ".-iRW6L4sisE-.QRBits";
+const t48 = `div .-iRW6L4sisE- ${x.Title} span .QRBits`;
+q('._UnmappedFixture100Ab');
+q(':is(.X3wLLwkQQYg-,.hOkfMPRv1Ow-,.efDF5Gmt0pc-)');
+/* '.Title' in comment */
+// item 49
+document.querySelector('.CGSP1hurqCs- .jCSQoDIvbNc- > .ResetWarning:hover');
+el.classList.add('CGSP1hurqCs-', 'jCSQoDIvbNc-');
+const s49 = ".CGSP1hurqCs-.ResetWarning";
+const t49 = `div .CGSP1hurqCs- ${x.Title} span .ResetWarning`;
+q('._UnmappedFixture101Ab');
+q(':is(.xd6KpaPfudA-,._6ZE-Qqv7a0I-)');
+/* '.Title' in comment */
+const f49 = obj.Solo; const g49 = 'a/b.Title';
+// item 50
+document.querySelector('.KH9olz--B7M- ._4XPgNWVf7Kk- > .ScrollForMore:hover');
+el.classList.add('KH9olz--B7M-', '_4XPgNWVf7Kk-');
+const s50 = ".KH9olz--B7M-.ScrollForMore";
+const t50 = `div .KH9olz--B7M- ${x.Title} span .ScrollForMore`;
+q('._UnmappedFixture102Ab');
+q(':is(.X3wLLwkQQYg-,.hOkfMPRv1Ow-,.efDF5Gmt0pc-)');
+/* '.Title' in comment */
+// item 51
+document.querySelector('.-IV1e5ljOFk- .BlWeoXRF0aE- > .SingleStat:hover');
+el.classList.add('-IV1e5ljOFk-', 'BlWeoXRF0aE-');
+const s51 = ".-IV1e5ljOFk-.SingleStat";
+const t51 = `div .-IV1e5ljOFk- ${x.Title} span .SingleStat`;
+q('._UnmappedFixture103Ab');
+q(':is(.GVpXgbE60tk-,.x-k1SH-zui8-,.IryQCxexsoI-)');
+/* '.Title' in comment */
+// item 52
+document.querySelector('.RPYE5HAdGrU- .mJ80ecy8cr4- > .SteamAwardVoteWidget:hover');
+el.classList.add('RPYE5HAdGrU-', 'mJ80ecy8cr4-');
+const s52 = ".RPYE5HAdGrU-.SteamAwardVoteWidget";
+const t52 = `div .RPYE5HAdGrU- ${x.Title} span .SteamAwardVoteWidget`;
+q('._UnmappedFixture104Ab');
+q(':is(._9ENIsG85Rvs-,.ueYm-C5YXoM-,.gSXm1jp6e8w-)');
+/* '.Title' in comment */
+// item 53
+document.querySelector('.ZuNCnLlCLBQ- .XitROH46Amo- > .TagCtn:hover');
+el.classList.add('ZuNCnLlCLBQ-', 'XitROH46Amo-');
+const s53 = ".ZuNCnLlCLBQ-.TagCtn";
+const t53 = `div .ZuNCnLlCLBQ- ${x.Title} span .TagCtn`;
+q('._UnmappedFixture105Ab');
+q(':is(.BAxvn17x9dE-,.DGEn10uZwi8-)');
+/* '.Title' in comment */
+// item 54
+document.querySelector('.Q0ejkMHXGPI- .vwHlagovyEY- > .TopRow:hover');
+el.classList.add('Q0ejkMHXGPI-', 'vwHlagovyEY-');
+const s54 = ".Q0ejkMHXGPI-.TopRow";
+const t54 = `div .Q0ejkMHXGPI- ${x.Title} span .TopRow`;
+q('._UnmappedFixture106Ab');
+q(':is(._0-HS3A7ajm4-,.-u9-WvCqWdQ-)');
+/* '.Title' in comment */
+// item 55
+document.querySelector('.n7RXDTH-Wf8- ._3PNPGWpNrDs- > .Variant-dim:hover');
+el.classList.add('n7RXDTH-Wf8-', '_3PNPGWpNrDs-');
+const s55 = ".n7RXDTH-Wf8-.Variant-dim";
+const t55 = `div .n7RXDTH-Wf8- ${x.Title} span .Variant-dim`;
+q('._UnmappedFixture107Ab');
+q(':is(._5ArA4GuPzR4-,.A5PesNrMQG4-)');
+/* '.Title' in comment */
+// item 56
+document.querySelector('.WZzEh-SQnS4- .F5VtSLVZAJ0- > .action-mode-contact-hold:hover');
+el.classList.add('WZzEh-SQnS4-', 'F5VtSLVZAJ0-');
+const s56 = ".WZzEh-SQnS4-.action-mode-contact-hold";
+const t56 = `div .WZzEh-SQnS4- ${x.Title} span .action-mode-contact-hold`;
+q('._UnmappedFixture108Ab');
+q(':is(.Ya-yXZaoRmo-,.cNoM3Z1zVQk-)');
+/* '.Title' in comment */
+const f56 = obj.Solo; const g56 = 'a/b.Title';
+// item 57
+document.querySelector('.bJnp2JbJE5I- .KRQYA30hbUE- > .drop-76:hover');
+el.classList.add('bJnp2JbJE5I-', 'KRQYA30hbUE-');
+const s57 = ".bJnp2JbJE5I-.drop-76";
+const t57 = `div .bJnp2JbJE5I- ${x.Title} span .drop-76`;
+q('._UnmappedFixture109Ab');
+q(':is(.uPYJTi2a2ac-,._4zgHrEhJ1Ew-)');
+/* '.Title' in comment */
+// item 58
+document.querySelector('.GP9qZ9nt-dQ- .ympgL4mlkOc- > .p-8:hover');
+el.classList.add('GP9qZ9nt-dQ-', 'ympgL4mlkOc-');
+const s58 = ".GP9qZ9nt-dQ-.p-8";
+const t58 = `div .GP9qZ9nt-dQ- ${x.Title} span .p-8`;
+q('._UnmappedFixture110Ab');
+q(':is(.NVGWlxxdjGI-,.GLH-CkYHN2E-)');
+/* '.Title' in comment */
+// item 59
+document.querySelector('.j-7wpj1lnTs- .O1PayW5JYjM- > .wrapper:hover');
+el.classList.add('j-7wpj1lnTs-', 'O1PayW5JYjM-');
+const s59 = ".j-7wpj1lnTs-.wrapper";
+const t59 = `div .j-7wpj1lnTs- ${x.Title} span .wrapper`;
+q('._UnmappedFixture111Ab');
+q(':is(.qB3n0TXyDbU-,.Q9ExVcFnTZs-)');
+/* '.Title' in comment */
+// item 60
+document.querySelector('.oEjHw1q8Cb4- .uQE2-5aRJtg- > .AboutSteamDialog:hover');
+el.classList.add('oEjHw1q8Cb4-', 'uQE2-5aRJtg-');
+const s60 = ".oEjHw1q8Cb4-.AboutSteamDialog";
+const t60 = `div .oEjHw1q8Cb4- ${x.Title} span .AboutSteamDialog`;
+q('._UnmappedFixture100Ab');
+q(':is(.SuBmJd66pXc-,.Bw3dvbxlerY-)');
+/* '.Title' in comment */
+// item 61
+document.querySelector('.a23JQkVm40o- .SPJgXF8Oqn4- > .AppActivityDate:hover');
+el.classList.add('a23JQkVm40o-', 'SPJgXF8Oqn4-');
+const s61 = ".a23JQkVm40o-.AppActivityDate";
+const t61 = `div .a23JQkVm40o- ${x.Title} span .AppActivityDate`;
+q('._UnmappedFixture101Ab');
+q(':is(.TkDqfkmzVPM-,.AXNLw5rhh68-)');
+/* '.Title' in comment */
+// item 62
+document.querySelector('.moenWwnGFz8- ._63n14KE-T3w- > .BackgroundBlurArt:hover');
+el.classList.add('moenWwnGFz8-', '_63n14KE-T3w-');
+const s62 = ".moenWwnGFz8-.BackgroundBlurArt";
+const t62 = `div .moenWwnGFz8- ${x.Title} span .BackgroundBlurArt`;
+q('._UnmappedFixture102Ab');
+q(':is(.s26W38UV1dU-,.zNAty5YEs-g-)');
+/* '.Title' in comment */
+// item 63
+document.querySelector('.jmctpXNdlv4- .RPYE5HAdGrU- > .BoxSizerValidRegion:hover');
+el.classList.add('jmctpXNdlv4-', 'RPYE5HAdGrU-');
+const s63 = ".jmctpXNdlv4-.BoxSizerValidRegion";
+const t63 = `div .jmctpXNdlv4- ${x.Title} span .BoxSizerValidRegion`;
+q('._UnmappedFixture103Ab');
+q(':is(.y7Fyqdbk0WM-,.ZME2AWtXl20-)');
+/* '.Title' in comment */
+const f63 = obj.Solo; const g63 = 'a/b.Title';
+// item 64
+document.querySelector('.m2hvR7gx-6w- .s3jO9FbN4u4- > .ChatMessageTweet_Created:hover');
+el.classList.add('m2hvR7gx-6w-', 's3jO9FbN4u4-');
+const s64 = ".m2hvR7gx-6w-.ChatMessageTweet_Created";
+const t64 = `div .m2hvR7gx-6w- ${x.Title} span .ChatMessageTweet_Created`;
+q('._UnmappedFixture104Ab');
+q(':is(.RulqRZOJLg0-,._3ze8WwR78WE-)');
+/* '.Title' in comment */
+// item 65
+document.querySelector('._1Lbj580KVnI- .DzHIT5Uwdts- > .Comment:hover');
+el.classList.add('_1Lbj580KVnI-', 'DzHIT5Uwdts-');
+const s65 = "._1Lbj580KVnI-.Comment";
+const t65 = `div ._1Lbj580KVnI- ${x.Title} span .Comment`;
+q('._UnmappedFixture105Ab');
+q(':is(.HY3URf72iwY-,.I4Qbw0r97cE-)');
+/* '.Title' in comment */
+// item 66
+document.querySelector('.vAZbCg4tuXM- .HbhpxnAX2Kk- > .CopyPulse:hover');
+el.classList.add('vAZbCg4tuXM-', 'HbhpxnAX2Kk-');
+const s66 = ".vAZbCg4tuXM-.CopyPulse";
+const t66 = `div .vAZbCg4tuXM- ${x.Title} span .CopyPulse`;
+q('._UnmappedFixture106Ab');
+q(':is(.YaO7Udb0FYk-,._4-6YoNKzSmk-)');
+/* '.Title' in comment */
+// item 67
+document.querySelector('.ofaj--z4Tfg- .a23JQkVm40o- > .DialogContainer:hover');
+el.classList.add('ofaj--z4Tfg-', 'a23JQkVm40o-');
+const s67 = ".ofaj--z4Tfg-.DialogContainer";
+const t67 = `div .ofaj--z4Tfg- ${x.Title} span .DialogContainer`;
+q('._UnmappedFixture107Ab');
+q(':is(.HDLfhxhu5M4-,.kVUXJ2J6JdQ-)');
+/* '.Title' in comment */
+// item 68
+document.querySelector('.-wXKjJUacV8- .NsNu4lv7bow- > .EditableInput:hover');
+el.classList.add('-wXKjJUacV8-', 'NsNu4lv7bow-');
+const s68 = ".-wXKjJUacV8-.EditableInput";
+const t68 = `div .-wXKjJUacV8- ${x.Title} span .EditableInput`;
+q('._UnmappedFixture108Ab');
+q(':is(.RulqRZOJLg0-,._3ze8WwR78WE-)');
+/* '.Title' in comment */
+// item 69
+document.querySelector('.BROvyuRWwA4- .jCSQoDIvbNc- > .ExternalDisplay:hover');
+el.classList.add('BROvyuRWwA4-', 'jCSQoDIvbNc-');
+const s69 = ".BROvyuRWwA4-.ExternalDisplay";
+const t69 = `div .BROvyuRWwA4- ${x.Title} span .ExternalDisplay`;
+q('._UnmappedFixture109Ab');
+q(':is(.RmeCg3sWRpQ-,.j0Xbeht5c-w-)');
+/* '.Title' in comment */

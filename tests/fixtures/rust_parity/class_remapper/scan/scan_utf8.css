@@ -1,0 +1,2 @@
+/* 中文 .not-a-class */ .real-class-1 { content: "中文 .also-not"; }
+.real-class-2, .real_3::before { color: red; }

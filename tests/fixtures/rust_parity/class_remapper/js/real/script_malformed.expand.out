@@ -1,0 +1,7 @@
+// malformed script variants
+const a = ':is(.nZIJPOo7vBM-,.zoEfwsUDm0I-,.MKX16W30XZ8-,.ZXO97Clwnps-,.NW1M68ZOVSo-,.Xqa6TO4Q140-,.W3nz0BMsbZA-,.q2yJ05nztMI-,.tDzL6L5-2N8-,.i1DfO67Q98g-,.YhW9H-T-Hto-,.e3aaQ99w4H0-,.fhefwW6bGXQ-,._5ZF42Zpn1vA-,.tcq6sOJzyso-,.-vWC5FGoI9o-,.tY8D5VTUjwU-,.hynDdiYfmco-,.v-EthzHKLkU-,.ldDpFgRYF7Q-,._3-l3Dnlgyfo-,._2xRgD0Vq5M0-,.Hfe0edN6RZs-,.uumYw3cDsgI-,.U0DA8ukfbGQ-,._5i0PRNSH8VE-,.BJtqrOYmVE8-,.E-VA5n4h1iQ-,.xxZU8j2aVKQ-,.jdk-aEHo5Jo-,.IlzD6T2226M-,.IdjQXo6E9yc-,.moenWwnGFz8-,.zlfXWvTScyE-,.HBOea35fIZU-,.sIIj7wudkqU-,.tzjnPisLJmE-,.iY3n5K5Zz-Y-,.coOj1PrCK88-,.ifxfOQVR6MY-,.VQI2c84ZmQc-,.pVLCs3Pe7WY-,.e1fzTFadJpI-,._6To7MqHVMN0-,.HSd7y0APYxY-,.AAuicaihzn0-,._57CihSqjDX8-,._6vJTDTsvp3I-,.rV85V2Yv93c-,.u3DNbIlsT6k-,.fwj1prfLcwI-,.TUjBWtJNJeU-,.Je1UlrNsT2M-,.t-ABaStaULU-,.TlIkt3DOVVQ-,.ddY-0M7JaJA-,.fT-urEn3zo8-,.rGhgUBylzyI-,.i-odneOCLqI-,.ztzPi4-L6uE-,.SG9Xn5tF5a0-)
+const b = ".eCdQEGAxYXk-
+const c = `.XkuUDbaZb3s- ${ q('.Solo') 
+/* unterminated comment .uQE2-5aRJtg-
+const d = '._533FND0-3rA-';
+const trailing = "abc\

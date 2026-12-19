@@ -1,0 +1,13 @@
+/* 中文注释 UTF-8 — theme fixture */
+.\31 23-escaped, .escaped\.dot { color: red; }
+.Ojdg2vBD3O1oroxYVU2zB { content: "中文 .Pr0VCo6YB9GN5VnGd_wvF"; }
+/* .RCuL60vD-fW2zF5PlEKHx inside comment */
+.SLpyhiN-Dagi3V8ZKukaK[data-label="类名"]::after { content: "\2014"; }
+@media (min-width: 1.5em) {
+    .Tnbha3tWPPwHGt_6bS--Z { background: url(data:image/png;base64,AAAA///==); }
+    .V0GgcGqSWSpKmV8RTzFU0 { color: #abcdef; }
+}
+[class*='class*'], [class^="WGh-tmGeSGLSo1TjE4FlX"] { outline: none; }
+.XshNh8OHVlOoxz_Yj0fkc { animation: XshNh8OHVlOoxz_Yj0fkc 3s steps(4, end); }
+.ZHAfj0MPg1zDLXRnCzSsx { background-image: url("a b c.png"); }
+.plain { color: red; }

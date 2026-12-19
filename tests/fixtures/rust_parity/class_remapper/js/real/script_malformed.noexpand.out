@@ -1,0 +1,7 @@
+// malformed script variants
+const a = '.Title
+const b = ".eCdQEGAxYXk-
+const c = `.XkuUDbaZb3s- ${ q('.Solo') 
+/* unterminated comment .uQE2-5aRJtg-
+const d = '._533FND0-3rA-';
+const trailing = "abc\
