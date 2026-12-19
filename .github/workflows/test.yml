@@ -162,6 +162,8 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
 
       - name: Build tests
+        env:
+          ASAN_OPTIONS: detect_leaks=0
         run: cmake --build build-asan --target millennium_cpp_tests millennium_lua_tests --parallel
 
       - name: Run C++ tests under sanitizers
