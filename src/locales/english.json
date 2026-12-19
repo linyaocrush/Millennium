@@ -302,5 +302,9 @@
     "dependencyBrowsePlugins": "Find plugins on steambrew.app",
     "updatePanelUpdateAll": "Update All",
     "updatePanelUpdateAllPlugins": "Update all plugins",
-    "updatePanelUpdateAllPluginsDescription": "Downloads every plugin update listed here, then reloads Steam once."
+    "updatePanelUpdateAllPluginsDescription": "Downloads every plugin update listed here, then reloads Steam once.",
+    "strSortBy": "Sort by",
+    "sortOrderDefault": "Default",
+    "sortOrderName": "Name",
+    "sortOrderEnabledFirst": "Enabled first"
 }
