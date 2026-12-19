@@ -1,0 +1,17 @@
+/* Steam theme root colors */
+:root {
+  /* @name Accent */
+  /* @description The Steam accent color */
+  --accent: #66c0f4;
+  /*
+   * @name Background
+   * @description Main background color
+   */
+  --background: #1b2838;
+  /* @name Text */
+  --text: rgb(255, 255, 255);
+  --panel: rgba(0, 0, 0, 0.50);
+  --legacy: 42, 42, 42;
+  --short: #fff;
+  --invalid: 0,0,0;
+}

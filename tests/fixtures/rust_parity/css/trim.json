@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "expected": "",
+      "input": ""
+    },
+    {
+      "expected": "",
+      "input": " "
+    },
+    {
+      "expected": "",
+      "input": "   "
+    },
+    {
+      "expected": "",
+      "input": "\t\n\r"
+    },
+    {
+      "expected": "abc",
+      "input": " \t\n\rabc  \r\n"
+    },
+    {
+      "expected": "abc",
+      "input": "abc"
+    },
+    {
+      "expected": "abc",
+      "input": "  abc"
+    },
+    {
+      "expected": "abc",
+      "input": "abc  "
+    },
+    {
+      "expected": "abc",
+      "input": "\r\nabc\r\n"
+    },
+    {
+      "expected": "a b",
+      "input": " a b "
+    },
+    {
+      "expected": "\u000babc\f",
+      "input": "\u000babc\f"
+    },
+    {
+      "expected": " abc ",
+      "input": " abc "
+    },
+    {
+      "expected": "a\tb\nc",
+      "input": "a\tb\nc"
+    },
+    {
+      "expected": "#fff",
+      "input": "#fff"
+    }
+  ]
+}

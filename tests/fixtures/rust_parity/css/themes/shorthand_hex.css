@@ -1,0 +1,7 @@
+:root {
+  /* @name Short */
+  --short: #abc;
+  --short-upper: #ABC;
+  --four-char: #1234;
+  --eight: #11223344;
+}

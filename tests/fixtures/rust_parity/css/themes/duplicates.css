@@ -1,0 +1,8 @@
+:root {
+  /* @name First */
+  --dup: #111;
+  --dup: #222;
+  /* @name Third */
+  --other: #333;
+  --other: #444;
+}

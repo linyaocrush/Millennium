@@ -1,0 +1,9 @@
+:root {
+  --first: #111;
+}
+.other {
+  color: blue;
+}
+:root {
+  --second: #222;
+}

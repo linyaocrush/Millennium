@@ -1,0 +1,8 @@
+:root {
+  /* @name Primary RGB */
+  --rgb-color: rgb(255, 0, 128);
+  /* @name RGBA Color
+   * @description Translucent color */
+  --rgba-color: rgba(10, 20, 30, 0.50);
+  --rgb-malformed: rgb(1, 2, 3);
+}

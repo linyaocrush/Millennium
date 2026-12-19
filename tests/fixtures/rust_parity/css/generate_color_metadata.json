@@ -1,0 +1,350 @@
+{
+  "cases": [
+    {
+      "dump": "[]",
+      "name": "empty",
+      "properties": [],
+      "propertyMap": [],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"--hex3\",\"defaultColor\":\"#aabbcc\",\"description\":null,\"name\":\"Short\",\"type\":5},{\"color\":\"--hex5\",\"defaultColor\":\"#1234\",\"description\":null,\"name\":null,\"type\":5},{\"color\":\"--hex6\",\"defaultColor\":\"#ff0000\",\"description\":\"Main red\",\"name\":\"Red\",\"type\":5},{\"color\":\"--hex8\",\"defaultColor\":\"#ff0000ff\",\"description\":null,\"name\":null,\"type\":5},{\"color\":\"--rawrgb\",\"defaultColor\":\"#ff0080\",\"description\":null,\"name\":null,\"type\":1},{\"color\":\"--rawrgba\",\"defaultColor\":\"#010203ff\",\"description\":null,\"name\":null,\"type\":3},{\"color\":\"--rgb\",\"defaultColor\":\"#0a141e\",\"description\":\"Only desc\",\"name\":null,\"type\":2},{\"color\":\"--rgba\",\"defaultColor\":\"#0a141e00\",\"description\":\"With alpha\",\"name\":\"RGBA\",\"type\":4},{\"color\":\"--upper\",\"defaultColor\":\"#AABBCC\",\"description\":null,\"name\":null,\"type\":5}]",
+      "name": "mixed_types",
+      "properties": [
+        [
+          "--hex3",
+          "#abc"
+        ],
+        [
+          "--hex5",
+          "#1234"
+        ],
+        [
+          "--hex6",
+          "#ff0000"
+        ],
+        [
+          "--hex8",
+          "#ff0000ff"
+        ],
+        [
+          "--rawrgb",
+          "255, 0, 128"
+        ],
+        [
+          "--rawrgba",
+          "1, 2, 3, 1"
+        ],
+        [
+          "--rgb",
+          "rgb(10, 20, 30)"
+        ],
+        [
+          "--rgba",
+          "rgba(10, 20, 30, 0.50)"
+        ],
+        [
+          "--unknown",
+          "not-a-color"
+        ],
+        [
+          "--upper",
+          "#ABC"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--extra",
+          [
+            "No prop",
+            "No prop desc"
+          ]
+        ],
+        [
+          "--hex3",
+          [
+            "Short",
+            ""
+          ]
+        ],
+        [
+          "--hex6",
+          [
+            "Red",
+            "Main red"
+          ]
+        ],
+        [
+          "--rawrgb",
+          [
+            "",
+            ""
+          ]
+        ],
+        [
+          "--rgb",
+          [
+            "",
+            "Only desc"
+          ]
+        ],
+        [
+          "--rgba",
+          [
+            "RGBA",
+            "With alpha"
+          ]
+        ],
+        [
+          "--unknown",
+          [
+            "Skipped",
+            "Ignored"
+          ]
+        ]
+      ],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"--a\",\"defaultColor\":\"#ffffff\",\"description\":null,\"name\":null,\"type\":5},{\"color\":\"--b\",\"defaultColor\":\"#010203\",\"description\":null,\"name\":null,\"type\":2},{\"color\":\"--c\",\"defaultColor\":\"#010203\",\"description\":null,\"name\":null,\"type\":1}]",
+      "name": "missing_metadata",
+      "properties": [
+        [
+          "--a",
+          "#fff"
+        ],
+        [
+          "--b",
+          "rgb(1, 2, 3)"
+        ],
+        [
+          "--c",
+          "1, 2, 3"
+        ]
+      ],
+      "propertyMap": [],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"--a\",\"defaultColor\":\"#ffffff\",\"description\":null,\"name\":null,\"type\":5},{\"color\":\"--b\",\"defaultColor\":\"#000000\",\"description\":null,\"name\":\"NameOnly\",\"type\":5}]",
+      "name": "empty_strings_metadata",
+      "properties": [
+        [
+          "--a",
+          "#fff"
+        ],
+        [
+          "--b",
+          "#000"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--a",
+          [
+            "",
+            ""
+          ]
+        ],
+        [
+          "--b",
+          [
+            "NameOnly",
+            ""
+          ]
+        ]
+      ],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"a\",\"defaultColor\":\"#000000\",\"description\":\"a desc\",\"name\":\"A\",\"type\":5},{\"color\":\"m\",\"defaultColor\":\"#112233\",\"description\":null,\"name\":null,\"type\":5},{\"color\":\"z\",\"defaultColor\":\"#ffffff\",\"description\":\"z desc\",\"name\":\"Z\",\"type\":5}]",
+      "name": "sorted_order",
+      "properties": [
+        [
+          "a",
+          "#000"
+        ],
+        [
+          "m",
+          "#123"
+        ],
+        [
+          "z",
+          "#fff"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "a",
+          [
+            "A",
+            "a desc"
+          ]
+        ],
+        [
+          "z",
+          [
+            "Z",
+            "z desc"
+          ]
+        ]
+      ],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"--color\",\"defaultColor\":\"#ffffff\",\"description\":\"The \\\"main\\\" color\\\\slash\\nnext line\\t\\ttab\",\"name\":\"主色\",\"type\":5}]",
+      "name": "utf8_metadata",
+      "properties": [
+        [
+          "--color",
+          "#fff"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--color",
+          [
+            "主色",
+            "The \"main\" color\\slash\nnext line\t\ttab"
+          ]
+        ]
+      ],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"--a\",\"defaultColor\":\"#0a141e00\",\"description\":\"alpha zero\",\"name\":\"A\",\"type\":3},{\"color\":\"--b\",\"defaultColor\":\"#0a141eff\",\"description\":\"alpha one\",\"name\":\"B\",\"type\":3},{\"color\":\"--c\",\"defaultColor\":\"#0a141e1fe\",\"description\":null,\"name\":null,\"type\":3},{\"color\":\"--d\",\"defaultColor\":\"#0a141e00\",\"description\":null,\"name\":null,\"type\":4},{\"color\":\"--e\",\"defaultColor\":\"#0a141eff\",\"description\":null,\"name\":null,\"type\":4},{\"color\":\"--f\",\"defaultColor\":\"#0a141e-ff\",\"description\":null,\"name\":null,\"type\":3}]",
+      "name": "alpha_variants",
+      "properties": [
+        [
+          "--a",
+          "10, 20, 30, 0"
+        ],
+        [
+          "--b",
+          "10, 20, 30, 1"
+        ],
+        [
+          "--c",
+          "10, 20, 30, 2"
+        ],
+        [
+          "--d",
+          "rgba(10, 20, 30, 0.50)"
+        ],
+        [
+          "--e",
+          "rgba(10, 20, 30, 1)"
+        ],
+        [
+          "--f",
+          "10, 20, 30, -1"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--a",
+          [
+            "A",
+            "alpha zero"
+          ]
+        ],
+        [
+          "--b",
+          [
+            "B",
+            "alpha one"
+          ]
+        ]
+      ],
+      "result": "value"
+    },
+    {
+      "exception": "invalid_argument",
+      "name": "rgb_malformed_throw",
+      "properties": [
+        [
+          "--a",
+          "rgb(abc, 1, 2)"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--a",
+          [
+            "Bad",
+            "desc"
+          ]
+        ]
+      ],
+      "result": "throw"
+    },
+    {
+      "exception": "invalid_argument",
+      "name": "rgba_malformed_empty_token_throw",
+      "properties": [
+        [
+          "--a",
+          "rgba(1,,2,3)"
+        ]
+      ],
+      "propertyMap": [],
+      "result": "throw"
+    },
+    {
+      "exception": "out_of_range",
+      "name": "raw_out_of_range_throw",
+      "properties": [
+        [
+          "--a",
+          "99999999999999999999, 1, 2"
+        ]
+      ],
+      "propertyMap": [],
+      "result": "throw"
+    },
+    {
+      "dump": "[{\"color\":\"--a\",\"defaultColor\":\"#-10203\",\"description\":\"neg\",\"name\":\"Neg\",\"type\":1}]",
+      "name": "raw_rgb_negative",
+      "properties": [
+        [
+          "--a",
+          "-1, 2, 3"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--a",
+          [
+            "Neg",
+            "neg"
+          ]
+        ]
+      ],
+      "result": "value"
+    },
+    {
+      "dump": "[{\"color\":\"--a\",\"defaultColor\":\"#xxyyzz\",\"description\":null,\"name\":null,\"type\":5},{\"color\":\"--b\",\"defaultColor\":\"#ffffff\",\"description\":\"b\",\"name\":\"B\",\"type\":5}]",
+      "name": "shorthand_then_unknown",
+      "properties": [
+        [
+          "--a",
+          "#xyz"
+        ],
+        [
+          "--b",
+          "#fff"
+        ]
+      ],
+      "propertyMap": [
+        [
+          "--b",
+          [
+            "B",
+            "b"
+          ]
+        ]
+      ],
+      "result": "value"
+    }
+  ]
+}

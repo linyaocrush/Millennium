@@ -1,0 +1,4 @@
+:root {
+  .nested { color: red; }
+  --primary: #abcdef;
+}

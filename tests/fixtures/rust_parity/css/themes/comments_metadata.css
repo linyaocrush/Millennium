@@ -1,0 +1,12 @@
+:root {
+  /* @name Primary
+     @description The main theme color */
+  --primary: #123456;
+  /*
+   * @name Secondary
+   * @description Second color
+   */
+  --secondary: #654321;
+  /* @description No name here */
+  --desc-only: #111;
+}

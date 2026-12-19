@@ -1,0 +1,10 @@
+:root {
+  /* @name Single */
+  --a: #111;
+  --b: #222; /* trailing */
+  /* @name Unclosed
+  --c: #333;
+  /* start
+  middle */
+  --d: #444;
+}

@@ -1,0 +1,7 @@
+:root {
+  --no-semicolon: #fff
+  --good: #abc;
+  --too-many: #fff; extra;
+  --empty: ;
+  --valid-rgb: rgb(1, 2, 3);
+}

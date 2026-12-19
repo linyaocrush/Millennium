@@ -1,0 +1,7 @@
+/* :root { --fake: #fff; } */
+:root {
+  --real: #123;
+}
+:root {
+  --second: #456;
+}

@@ -1,0 +1,1002 @@
+{
+  "cases": [
+    {
+      "color": "255, 0, 128",
+      "result": "value",
+      "type": 1,
+      "value": "#ff0080"
+    },
+    {
+      "color": "0, 0, 0",
+      "result": "value",
+      "type": 1,
+      "value": "#000000"
+    },
+    {
+      "color": "255, 255, 255",
+      "result": "value",
+      "type": 1,
+      "value": "#ffffff"
+    },
+    {
+      "color": "15, 16, 17",
+      "result": "value",
+      "type": 1,
+      "value": "#0f1011"
+    },
+    {
+      "color": "1, 10, 100",
+      "result": "value",
+      "type": 1,
+      "value": "#010a64"
+    },
+    {
+      "color": "1,2,3",
+      "result": "value",
+      "type": 1,
+      "value": "#010203"
+    },
+    {
+      "color": " 255 , 128 , 64 ",
+      "result": "value",
+      "type": 1,
+      "value": "#ff8040"
+    },
+    {
+      "color": "12.9, 34.1, 56.7",
+      "result": "value",
+      "type": 1,
+      "value": "#0c2238"
+    },
+    {
+      "color": "-1, -2, -3",
+      "result": "value",
+      "type": 1,
+      "value": "#-1-2-3"
+    },
+    {
+      "color": "-16, -255, -256",
+      "result": "value",
+      "type": 1,
+      "value": "#-10-ff-100"
+    },
+    {
+      "color": "+5, 07, 0x10",
+      "result": "value",
+      "type": 1,
+      "value": "#050700"
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "value",
+      "type": 1,
+      "value": "#010203"
+    },
+    {
+      "color": "1,2,3,",
+      "result": "value",
+      "type": 1,
+      "value": "#010203"
+    },
+    {
+      "color": "0, 0, 15",
+      "result": "value",
+      "type": 1,
+      "value": "#00000f"
+    },
+    {
+      "color": "2147483647, 2147483647, 2147483647",
+      "result": "value",
+      "type": 1,
+      "value": "#7fffffff7fffffff7fffffff"
+    },
+    {
+      "color": "-2147483648, 0, 1",
+      "result": "value",
+      "type": 1,
+      "value": "#-800000000001"
+    },
+    {
+      "color": "1, abc, 3",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "1,,3",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "99999999999999999999, 1, 2",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "2147483648, 1, 2",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "-2147483649, 1, 2",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "1, 2, 3, 4, 5",
+      "result": "value",
+      "type": 1,
+      "value": "#010203"
+    },
+    {
+      "color": "0x10, 1, 2",
+      "result": "value",
+      "type": 1,
+      "value": "#000102"
+    },
+    {
+      "color": "rgb(255, 0, 128)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb(1,2,3)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb( 1 , 2 , 3 )",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb(0, 0, 15)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb(10, 20, 30)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgba(10, 20, 30, 0.5)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "255, 0, 128",
+      "result": "value",
+      "type": 1,
+      "value": "#ff0080"
+    },
+    {
+      "color": "rgb(255, 0, 128",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb( 255, 128, 64 );",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "xx(1, 2, 3)yy",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "12)34(56, 7, 8",
+      "result": "value",
+      "type": 1,
+      "value": "#0c0708"
+    },
+    {
+      "color": "rgb(abc, 1, 2)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb(1, 99999999999999999999, 2)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "rgb(1,,2)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 1
+    },
+    {
+      "color": "255, 0, 128",
+      "result": "value",
+      "type": 2,
+      "value": "#ff0080"
+    },
+    {
+      "color": "0, 0, 0",
+      "result": "value",
+      "type": 2,
+      "value": "#000000"
+    },
+    {
+      "color": "255, 255, 255",
+      "result": "value",
+      "type": 2,
+      "value": "#ffffff"
+    },
+    {
+      "color": "15, 16, 17",
+      "result": "value",
+      "type": 2,
+      "value": "#0f1011"
+    },
+    {
+      "color": "1, 10, 100",
+      "result": "value",
+      "type": 2,
+      "value": "#010a64"
+    },
+    {
+      "color": "1,2,3",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": " 255 , 128 , 64 ",
+      "result": "value",
+      "type": 2,
+      "value": "#ff8040"
+    },
+    {
+      "color": "12.9, 34.1, 56.7",
+      "result": "value",
+      "type": 2,
+      "value": "#0c2238"
+    },
+    {
+      "color": "-1, -2, -3",
+      "result": "value",
+      "type": 2,
+      "value": "#-1-2-3"
+    },
+    {
+      "color": "-16, -255, -256",
+      "result": "value",
+      "type": 2,
+      "value": "#-10-ff-100"
+    },
+    {
+      "color": "+5, 07, 0x10",
+      "result": "value",
+      "type": 2,
+      "value": "#050700"
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": "1,2,3,",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": "0, 0, 15",
+      "result": "value",
+      "type": 2,
+      "value": "#00000f"
+    },
+    {
+      "color": "2147483647, 2147483647, 2147483647",
+      "result": "value",
+      "type": 2,
+      "value": "#7fffffff7fffffff7fffffff"
+    },
+    {
+      "color": "-2147483648, 0, 1",
+      "result": "value",
+      "type": 2,
+      "value": "#-800000000001"
+    },
+    {
+      "color": "1, abc, 3",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "1,,3",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "99999999999999999999, 1, 2",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "2147483648, 1, 2",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "-2147483649, 1, 2",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "1, 2, 3, 4, 5",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": "0x10, 1, 2",
+      "result": "value",
+      "type": 2,
+      "value": "#000102"
+    },
+    {
+      "color": "rgb(255, 0, 128)",
+      "result": "value",
+      "type": 2,
+      "value": "#ff0080"
+    },
+    {
+      "color": "rgb(1,2,3)",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": "rgb( 1 , 2 , 3 )",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": "rgb(0, 0, 15)",
+      "result": "value",
+      "type": 2,
+      "value": "#00000f"
+    },
+    {
+      "color": "rgb(10, 20, 30)",
+      "result": "value",
+      "type": 2,
+      "value": "#0a141e"
+    },
+    {
+      "color": "rgba(10, 20, 30, 0.5)",
+      "result": "value",
+      "type": 2,
+      "value": "#0a141e"
+    },
+    {
+      "color": "255, 0, 128",
+      "result": "value",
+      "type": 2,
+      "value": "#ff0080"
+    },
+    {
+      "color": "rgb(255, 0, 128",
+      "result": "value",
+      "type": 2,
+      "value": "#ff0080"
+    },
+    {
+      "color": "rgb( 255, 128, 64 );",
+      "result": "value",
+      "type": 2,
+      "value": "#ff8040"
+    },
+    {
+      "color": "xx(1, 2, 3)yy",
+      "result": "value",
+      "type": 2,
+      "value": "#010203"
+    },
+    {
+      "color": "12)34(56, 7, 8",
+      "result": "value",
+      "type": 2,
+      "value": "#380708"
+    },
+    {
+      "color": "rgb(abc, 1, 2)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "rgb(1, 99999999999999999999, 2)",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "rgb(1,,2)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 2
+    },
+    {
+      "color": "rgba(10, 20, 30, 0)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(10, 20, 30, 1)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(10, 20, 30, 2)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(10, 20, 30, -1)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(255, 128, 64, 0.50)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(1, 2, 3, 10)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(0, 0, 0, 0)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba( 1 , 2 , 3 , 4 )",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(1,2,3,0.5)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(abc, 1, 2, 3)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgba(1, 2, 3, 99999999999999999999)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "rgb(10, 20, 30, 0.5)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "10, 20, 30, 0",
+      "result": "value",
+      "type": 3,
+      "value": "#0a141e00"
+    },
+    {
+      "color": "10, 20, 30, 1",
+      "result": "value",
+      "type": 3,
+      "value": "#0a141eff"
+    },
+    {
+      "color": "10, 20, 30, 2",
+      "result": "value",
+      "type": 3,
+      "value": "#0a141e1fe"
+    },
+    {
+      "color": "10, 20, 30, -1",
+      "result": "value",
+      "type": 3,
+      "value": "#0a141e-ff"
+    },
+    {
+      "color": "1, 2, 3, 10",
+      "result": "value",
+      "type": 3,
+      "value": "#0102039f6"
+    },
+    {
+      "color": "1,2,3,0",
+      "result": "value",
+      "type": 3,
+      "value": "#01020300"
+    },
+    {
+      "color": "1, 2, 3, 0.50",
+      "result": "value",
+      "type": 3,
+      "value": "#01020300"
+    },
+    {
+      "color": "1, 2, 3, 0, 5",
+      "result": "value",
+      "type": 3,
+      "value": "#01020300"
+    },
+    {
+      "color": "1, 2, 3, abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "1, 2, 3, 99999999999999999999",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 3
+    },
+    {
+      "color": "1, 2, 3, -10",
+      "result": "value",
+      "type": 3,
+      "value": "#010203-9f6"
+    },
+    {
+      "color": "1, 2, 3, 100",
+      "result": "value",
+      "type": 3,
+      "value": "#010203639c"
+    },
+    {
+      "color": "rgba(10, 20, 30, 0)",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e00"
+    },
+    {
+      "color": "rgba(10, 20, 30, 1)",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141eff"
+    },
+    {
+      "color": "rgba(10, 20, 30, 2)",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e1fe"
+    },
+    {
+      "color": "rgba(10, 20, 30, -1)",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e-ff"
+    },
+    {
+      "color": "rgba(255, 128, 64, 0.50)",
+      "result": "value",
+      "type": 4,
+      "value": "#ff804000"
+    },
+    {
+      "color": "rgba(1, 2, 3, 10)",
+      "result": "value",
+      "type": 4,
+      "value": "#0102039f6"
+    },
+    {
+      "color": "rgba(0, 0, 0, 0)",
+      "result": "value",
+      "type": 4,
+      "value": "#00000000"
+    },
+    {
+      "color": "rgba( 1 , 2 , 3 , 4 )",
+      "result": "value",
+      "type": 4,
+      "value": "#0102033fc"
+    },
+    {
+      "color": "rgba(1,2,3,0.5)",
+      "result": "value",
+      "type": 4,
+      "value": "#01020300"
+    },
+    {
+      "color": "rgba(abc, 1, 2, 3)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 4
+    },
+    {
+      "color": "rgba(1, 2, 3, 99999999999999999999)",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 4
+    },
+    {
+      "color": "rgb(10, 20, 30, 0.5)",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e00"
+    },
+    {
+      "color": "10, 20, 30, 0",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e00"
+    },
+    {
+      "color": "10, 20, 30, 1",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141eff"
+    },
+    {
+      "color": "10, 20, 30, 2",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e1fe"
+    },
+    {
+      "color": "10, 20, 30, -1",
+      "result": "value",
+      "type": 4,
+      "value": "#0a141e-ff"
+    },
+    {
+      "color": "1, 2, 3, 10",
+      "result": "value",
+      "type": 4,
+      "value": "#0102039f6"
+    },
+    {
+      "color": "1,2,3,0",
+      "result": "value",
+      "type": 4,
+      "value": "#01020300"
+    },
+    {
+      "color": "1, 2, 3, 0.50",
+      "result": "value",
+      "type": 4,
+      "value": "#01020300"
+    },
+    {
+      "color": "1, 2, 3, 0, 5",
+      "result": "value",
+      "type": 4,
+      "value": "#01020300"
+    },
+    {
+      "color": "1, 2, 3, abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 4
+    },
+    {
+      "color": "1, 2, 3, 99999999999999999999",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 4
+    },
+    {
+      "color": "1, 2, 3, -10",
+      "result": "value",
+      "type": 4,
+      "value": "#010203-9f6"
+    },
+    {
+      "color": "1, 2, 3, 100",
+      "result": "value",
+      "type": 4,
+      "value": "#010203639c"
+    },
+    {
+      "color": "",
+      "result": "null",
+      "type": 0
+    },
+    {
+      "color": "1, 2, 3",
+      "result": "null",
+      "type": 0
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "null",
+      "type": 0
+    },
+    {
+      "color": "1,2",
+      "result": "null",
+      "type": 0
+    },
+    {
+      "color": "abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 0
+    },
+    {
+      "color": "1,,2",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 0
+    },
+    {
+      "color": "99999999999999999999",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 0
+    },
+    {
+      "color": "",
+      "result": "value",
+      "type": 5,
+      "value": ""
+    },
+    {
+      "color": "#fff",
+      "result": "value",
+      "type": 5,
+      "value": "#fff"
+    },
+    {
+      "color": "#abcd",
+      "result": "value",
+      "type": 5,
+      "value": "#abcd"
+    },
+    {
+      "color": "hello",
+      "result": "value",
+      "type": 5,
+      "value": "hello"
+    },
+    {
+      "color": "rgb(1,2,3)",
+      "result": "value",
+      "type": 5,
+      "value": "rgb(1,2,3)"
+    },
+    {
+      "color": "1, 2, 3",
+      "result": "value",
+      "type": 5,
+      "value": "1, 2, 3"
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "value",
+      "type": 5,
+      "value": "1, 2, 3, 4"
+    },
+    {
+      "color": "1,2",
+      "result": "value",
+      "type": 5,
+      "value": "1,2"
+    },
+    {
+      "color": "abc",
+      "result": "value",
+      "type": 5,
+      "value": "abc"
+    },
+    {
+      "color": "1,,2",
+      "result": "value",
+      "type": 5,
+      "value": "1,,2"
+    },
+    {
+      "color": "99999999999999999999",
+      "result": "value",
+      "type": 5,
+      "value": "99999999999999999999"
+    },
+    {
+      "color": "颜色",
+      "result": "value",
+      "type": 5,
+      "value": "颜色"
+    },
+    {
+      "color": "",
+      "result": "null",
+      "type": 6
+    },
+    {
+      "color": "#fff",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "#abcd",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "hello",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "rgb(1,2,3)",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "1, 2, 3",
+      "result": "null",
+      "type": 6
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "null",
+      "type": 6
+    },
+    {
+      "color": "1,2",
+      "result": "null",
+      "type": 6
+    },
+    {
+      "color": "abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "1,,2",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "99999999999999999999",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "颜色",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 6
+    },
+    {
+      "color": "",
+      "result": "null",
+      "type": 7
+    },
+    {
+      "color": "1, 2, 3",
+      "result": "null",
+      "type": 7
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "null",
+      "type": 7
+    },
+    {
+      "color": "1,2",
+      "result": "null",
+      "type": 7
+    },
+    {
+      "color": "abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 7
+    },
+    {
+      "color": "1,,2",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": 7
+    },
+    {
+      "color": "99999999999999999999",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": 7
+    },
+    {
+      "color": "",
+      "result": "null",
+      "type": -1
+    },
+    {
+      "color": "1, 2, 3",
+      "result": "null",
+      "type": -1
+    },
+    {
+      "color": "1, 2, 3, 4",
+      "result": "null",
+      "type": -1
+    },
+    {
+      "color": "1,2",
+      "result": "null",
+      "type": -1
+    },
+    {
+      "color": "abc",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": -1
+    },
+    {
+      "color": "1,,2",
+      "exception": "invalid_argument",
+      "result": "throw",
+      "type": -1
+    },
+    {
+      "color": "99999999999999999999",
+      "exception": "out_of_range",
+      "result": "throw",
+      "type": -1
+    }
+  ]
+}

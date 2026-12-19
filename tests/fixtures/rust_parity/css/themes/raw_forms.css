@@ -1,0 +1,6 @@
+:root {
+  --raw-rgb: 255, 0, 128;
+  --raw-rgba: 1, 2, 3, 1;
+  --not-raw: 1,2,3;
+  --bad: not a color;
+}
