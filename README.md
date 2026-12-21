@@ -1,80 +1,124 @@
-# Millennium（个人修改版）
+<!-- Language switcher: BEGIN -->
+<p align="center">
+  <a href="./readme-en-US.md"><img src="https://img.shields.io/badge/English-6e7681?style=flat-square" alt="English" /></a>
+  <a href="./README.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-1a9fff?style=flat-square" alt="简体中文" /></a>
+  <a href="./readme-zh-TW.md"><img src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="繁體中文" /></a>
+  <a href="./readme-pt-BR.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs%20%28BR%29-6e7681?style=flat-square" alt="Português (BR)" /></a>
+  <a href="./readme-es-ES.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-6e7681?style=flat-square" alt="Español" /></a>
+  <a href="./readme-es-419.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol%20%28LatAm%29-6e7681?style=flat-square" alt="Español (LatAm)" /></a>
+  <a href="./readme-bg-BG.md"><img src="https://img.shields.io/badge/%D0%91%D1%8A%D0%BB%D0%B3%D0%B0%D1%80%D1%81%D0%BA%D0%B8-6e7681?style=flat-square" alt="Български" /></a>
+  <a href="./readme-da-DK.md"><img src="https://img.shields.io/badge/Dansk-6e7681?style=flat-square" alt="Dansk" /></a>
+  <a href="./readme-nl-NL.md"><img src="https://img.shields.io/badge/Nederlands-6e7681?style=flat-square" alt="Nederlands" /></a>
+  <a href="./readme-fr-FR.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7681?style=flat-square" alt="Français" /></a>
+  <a href="./readme-de-DE.md"><img src="https://img.shields.io/badge/Deutsch-6e7681?style=flat-square" alt="Deutsch" /></a>
+  <a href="./readme-hu-HU.md"><img src="https://img.shields.io/badge/Magyar-6e7681?style=flat-square" alt="Magyar" /></a>
+  <a href="./readme-id-ID.md"><img src="https://img.shields.io/badge/Indonesia-6e7681?style=flat-square" alt="Indonesia" /></a>
+  <a href="./readme-it-IT.md"><img src="https://img.shields.io/badge/Italiano-6e7681?style=flat-square" alt="Italiano" /></a>
+  <a href="./readme-ja-JP.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-6e7681?style=flat-square" alt="日本語" /></a>
+  <a href="./readme-ko-KR.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-6e7681?style=flat-square" alt="한국어" /></a>
+  <a href="./readme-nb-NO.md"><img src="https://img.shields.io/badge/Norsk-6e7681?style=flat-square" alt="Norsk" /></a>
+  <a href="./readme-pl-PL.md"><img src="https://img.shields.io/badge/Polski-6e7681?style=flat-square" alt="Polski" /></a>
+  <a href="./readme-ru-RU.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7681?style=flat-square" alt="Русский" /></a>
+  <a href="./readme-sv-SE.md"><img src="https://img.shields.io/badge/Svenska-6e7681?style=flat-square" alt="Svenska" /></a>
+  <a href="./readme-tr-TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-6e7681?style=flat-square" alt="Türkçe" /></a>
+  <a href="./readme-uk-UA.md"><img src="https://img.shields.io/badge/%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-6e7681?style=flat-square" alt="Українська" /></a>
+  <a href="./readme-vi-VN.md"><img src="https://img.shields.io/badge/Ti%E1%BA%BFng%20Vi%E1%BB%87t-6e7681?style=flat-square" alt="Tiếng Việt" /></a>
+</p>
+<!-- Language switcher: END -->
+
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=%E9%9D%A2%E5%90%91%20Steam%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9A%84%E5%BC%80%E6%BA%90%E6%A8%A1%E7%BB%84%E6%A1%86%E6%9E%B6&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
+
+<p>
+  <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
+  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
+</p>
+
+<p>
+  <a href="https://github.com/linyaocrush/Millennium/stargazers"><img src="https://img.shields.io/github/stars/linyaocrush/Millennium?style=for-the-badge&color=2df6d0&labelColor=0d1117" alt="Stars" /></a>
+  <a href="https://github.com/linyaocrush/Millennium/forks"><img src="https://img.shields.io/github/forks/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Forks" /></a>
+  <a href="https://github.com/linyaocrush/Millennium/issues"><img src="https://img.shields.io/github/issues/linyaocrush/Millennium?style=for-the-badge&color=2df6d0&labelColor=0d1117" alt="Issues" /></a>
+  <a href="https://github.com/linyaocrush/Millennium/graphs/contributors"><img src="https://img.shields.io/github/contributors/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Contributors" /></a>
+</p>
+
+<p>
+  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/%E4%B8%BB%E9%A1%B5-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="主页" /></a>
+  <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
+  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="文档" /></a>
+  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%E4%B8%8E%E5%8E%9F%E7%89%88%E7%9A%84%E5%8C%BA%E5%88%AB-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="与原版的区别" /></a>
+</p>
+
+<br />
+
+<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="Millennium 设置页面预览" width="86%" />
+
+</div>
 
 > [!NOTE]
-> 本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的**个人修改版（Fork）**，并非官方仓库。
-> 下方的主页、Discord 和文档链接均指向**官方**资源；本仓库与原版的区别请参见 [与原版的区别](.github/docs/FORK_DIFFERENCES.md)。
+> 本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的**个人修改版（Fork）**，并非官方仓库。上方的主页、Discord 和文档链接均指向**官方**资源；本仓库与原版的区别请参见 [与原版的区别](.github/docs/FORK_DIFFERENCES.md)。
 
-[主页](https://steambrew.app/)（官方） • [Discord](https://steambrew.app/discord)（官方） • [文档](https://docs.steambrew.app/)（官方）
+## ✨ 特性
 
-用于创建和管理 Steam 客户端主题与插件的开源模组框架。
+- 🎨 **自定义 CSS 与主题** — 内置 CSS 编辑器，支持实时编辑
+- 🧩 **插件支持** — 通过强大的插件完全掌控 Steam
+- ⚡ **极致优化** — 占用空间极小，性能出色
+- 🛡️ **注重隐私** — 开箱即用拦截 Steam 分析数据与崩溃报告，且不含内置遥测
+- 📦 **完全便携** — 所有内容都集中在一个自包含的环境中
+- 🚀 **维护积极** — 大多数常见问题会在数小时内修复
+- 💙 **属于你** — 按*你*想要的方式使用它
 
-`Windows` `Linux` 
+## 🚀 安装
 
-![Millennium 设置页面预览](https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73)
+安装 Millennium 只需几个步骤。更详细的说明请参阅官方[安装指南](https://docs.steambrew.app/users/getting-started/installation)。
 
-## 安装[^1]
+<p align="center">
+  <a href="https://docs.steambrew.app/users/getting-started/installation">
+    <img src="https://img.shields.io/badge/%E5%AE%89%E8%A3%85%E6%8C%87%E5%8D%97-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="安装指南" />
+  </a>
+</p>
 
-安装 Millennium 只需几个步骤。更详细的指南请参见[此处](https://docs.steambrew.app/users/getting-started/installation)。
+## 📦 打包状态
 
-## 打包状态[^2]
+Millennium 已被打包/移植到以下外部仓库。SteamClientHomebrew **仅维护部分**衍生版本，所有其他仓库均由社区维护。
 
-Millennium 已被打包/移植到以下外部仓库。SteamClientHomebrew **仅维护部分**衍生版本，所有其他仓库均由社区维护。  
+| 平台 | 软件包 |
+| :--- | :--- |
+| **NixOS** | [GitHub Discussions #832](https://github.com/SteamClientHomebrew/Millennium/discussions/832) |
+| **Arch Linux (AUR)** | [GitHub Discussions #833](https://github.com/SteamClientHomebrew/Millennium/discussions/833) |
 
-* NixOS：https://github.com/SteamClientHomebrew/Millennium/discussions/832
-* Arch Linux (AUR)：https://github.com/SteamClientHomebrew/Millennium/discussions/833
+可以通过 Pull Request 提交外部软件包。
 
-可以通过 Pull Request 提交外部软件包。 
+## 🛠️ 从源码构建
 
-## 从源码构建[^3]
+各受支持平台的构建说明请参见 [BUILDING.md](.github/docs/BUILDING.md)。
 
-各平台的构建说明请参见 [BUILDING.md](.github/docs/BUILDING.md)。 
+## 🌐 语言支持
 
-## 特性[^3]
+Millennium 支持本页顶部列出的全部语言。目前所有受支持语言的翻译覆盖率均为 **100%**，缺失的键会回退为英语。
 
-* 自定义 CSS 与主题：内置 CSS 编辑器，支持实时编辑
-* 插件支持，可完全掌控 Steam
-* 极致优化，占用空间极小
-* 注重隐私：开箱即用拦截 Steam 分析数据与崩溃报告，且不含内置遥测
-* 完全便携
-* 维护非常积极，大多数常见 bug 会在数小时内修复
-* 属于你。按*你*想要的方式使用它。
+翻译文件位于 [src/locales](./src/locales)，以 [english.json](./src/locales/english.json) 为基础。你可以在其中添加或改进翻译，并在 [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts) 中注册新语言区域。
 
-## 语言支持[^5]
+> [!NOTE]
+> 仅支持 Steam 官方提供的语言。英语由 SteamClientHomebrew 维护，其他语言区域均由社区维护。
 
-### 添加新语言区域
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
+    <img alt="所有受支持语言的翻译覆盖率" src=".github/assets/i18n-coverage-light.svg" />
+  </picture>
+</p>
 
-只有 Steam 官方支持的语言才能添加到 Millennium。
-请在**“全平台支持语言（Full Platform Supported Languages）”**部分查看[列表](https://partner.steamgames.com/doc/store/localization/languages)。
-以现有的[英语](./src/locales/english.json)语言区域为基础，将其放入[现有](./src/locales)语言区域中。
-将文件命名为 **lang.json**，其中 *lang* 是[受支持语言列表](https://partner.steamgames.com/doc/store/localization/languages)中的**“API 语言代码”**，
-并将目标文件追加到[此处](./src/typescript/frontend/utils/localization-manager.ts)的 **localizationFiles** 中。
-
-### 更新现有语言区域
-
-将语言区域与 [english.json](./src/locales/english.json) 进行对比，并翻译任何缺失的条目。保持键名一致，保留 `{0}` 和 `{1}` 等占位符，并在译文中保留链接和命令。现有语言区域已在 `localizationFiles` 中注册。
-
-### 语言区域由社区管理
-
-SteamClientHomebrew 仅维护英语语言区域。如果对英语语言区域所做的更改破坏了其他语言，贡献者有责任进行更新。
-
-### 翻译覆盖率
-
-各语言相对于英语的翻译覆盖率。覆盖率统计英语语言区域中键对应的非空条目数；缺失的条目将回退为英语。
-
-尚未翻译英语语言区域近期新增内容的语言区域，这些字符串将回退为英语。
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg">
-  <img alt="各语言本地化覆盖率" src=".github/assets/i18n-coverage-light.svg">
-</picture>
-
-## 赞助商[^6]
+## 💝 赞助商
 
 Windows 上的免费代码签名由 [SignPath.io](https://signpath.io/) 提供，证书由 [SignPath Foundation](https://signpath.org/) 提供。
 
-[^1]: 安装和使用 Millennium
-[^2]: 外部仓库打包状态
-[^3]: 使用 Millennium 源码进行构建和开发
-[^4]: 查看 Millennium 功能列表
-[^5]: Millennium 语言支持
-[^6]: 代码签名证书赞助
+## 📄 许可证
+
+本项目基于 [MIT 许可证](./LICENSE.md) 授权。
+
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />
+</div>
