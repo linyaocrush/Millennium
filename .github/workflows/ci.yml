@@ -154,7 +154,7 @@ jobs:
       - name: Upload Signed Build Release
         id: upload-signed-artifact
         if: ${{ env.SIGNPATH_API_TOKEN != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           include-hidden-files: true
           name: signed-millennium-windows

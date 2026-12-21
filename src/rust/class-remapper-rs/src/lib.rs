@@ -728,7 +728,7 @@ mod tests {
         );
         assert_eq!(
             String::from_utf8(out).unwrap(),
-            ".cGtmpwuGgRg- :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-) { color: red }"
+            ".cGtmpwuGgRg- :is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-) { color: red }"
         );
         assert_eq!(
             stats,
@@ -743,7 +743,7 @@ mod tests {
             call_rewrite_script(handle, format!("q('.{STABLE_A} .Solo');").as_bytes(), true);
         assert_eq!(
             String::from_utf8(out).unwrap(),
-            "q('.cGtmpwuGgRg- .SSSSSSSSSSS-');"
+            "q('.cGtmpwuGgRg- :is(.Solo,.SSSSSSSSSSS-)');"
         );
         assert_eq!(
             stats,
@@ -1059,9 +1059,9 @@ mod tests {
         let handle_addr = handle as usize;
 
         let css = format!(".{STABLE_A} .Title {{ color: red }}");
-        let css_expected = ".cGtmpwuGgRg- :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-) { color: red }";
+        let css_expected = ".cGtmpwuGgRg- :is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-) { color: red }";
         let js = format!("q('.{STABLE_A} .Solo');");
-        let js_expected = "q('.cGtmpwuGgRg- .SSSSSSSSSSS-');";
+        let js_expected = "q('.cGtmpwuGgRg- :is(.Solo,.SSSSSSSSSSS-)');";
 
         std::thread::scope(|scope| {
             for _ in 0..8 {

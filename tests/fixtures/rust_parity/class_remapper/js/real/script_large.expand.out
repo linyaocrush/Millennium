@@ -1,301 +1,301 @@
 // large script fixture generated deterministically
-export function f0() { return document.querySelectorAll('.XkuUDbaZb3s- .l03g-bF3byg-, .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
+export function f0() { return document.querySelectorAll('.XkuUDbaZb3s- :is(.AppActivityDate,.l03g-bF3byg-), .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
 const v0 = `a ${o.Title} .XkuUDbaZb3s- .uQE2-5aRJtg-`;
-export function f1() { return document.querySelectorAll('._5Z-RRwAygl0- .qBjd4pG-7NI-, .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
+export function f1() { return document.querySelectorAll('._5Z-RRwAygl0- :is(.CanGrab,.qBjd4pG-7NI-), .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
 const v1 = `a ${o.Title} ._5Z-RRwAygl0- .nurHJPSnJ5Q-`;
-export function f2() { return document.querySelectorAll('.SPJgXF8Oqn4- .Ug0-pbNDR3g-, .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
+export function f2() { return document.querySelectorAll('.SPJgXF8Oqn4- :is(.ContinueMessageWithButton,.Ug0-pbNDR3g-), .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
 const v2 = `a ${o.Title} .SPJgXF8Oqn4- .WKgRiS6f9K0-`;
-export function f3() { return document.querySelectorAll('.qVhohSfcErA- .SZ95vUvucno-, .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
+export function f3() { return document.querySelectorAll('.qVhohSfcErA- :is(.EditableInput,.SZ95vUvucno-), .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
 const v3 = `a ${o.Title} .qVhohSfcErA- .CGSP1hurqCs-`;
-export function f4() { return document.querySelectorAll('.KH9olz--B7M- .g1VEgslk2-k-, .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
+export function f4() { return document.querySelectorAll('.KH9olz--B7M- :is(.Front,.g1VEgslk2-k-), .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
 const v4 = `a ${o.Title} .KH9olz--B7M- .QXFgCtxilS4-`;
-export function f5() { return document.querySelectorAll('.FH7NML3EHKg- .MgBXKkBR0N0-, .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
+export function f5() { return document.querySelectorAll('.FH7NML3EHKg- :is(.InappropriateLinks,.MgBXKkBR0N0-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
 const v5 = `a ${o.Title} .FH7NML3EHKg- .JAqRmjUCRhw-`;
-export function f6() { return document.querySelectorAll('._37mAWMKV9ks- ._6a8WNcsIuC4-, ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
+export function f6() { return document.querySelectorAll('._37mAWMKV9ks- :is(.MarketLinkhover,._6a8WNcsIuC4-), ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
 const v6 = `a ${o.Title} ._37mAWMKV9ks- ._27C9eHxUmTE-`;
 export function f7() { return document.querySelectorAll('.WAl4Go9XbdQ- :is(.PartnerEventTypeUpdate,._1div5oCXL7E-), .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
 const v7 = `a ${o.Title} .WAl4Go9XbdQ- .Q0ejkMHXGPI-`;
 export function f8() { return document.querySelectorAll('.n7RXDTH-Wf8- :is(.ResetWarning,.ffrE4d9FXAI-), .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
 const v8 = `a ${o.Title} .n7RXDTH-Wf8- .djGv4ELpLhA-`;
-export function f9() { return document.querySelectorAll('.WB-PgqgF-xs- .evHwd--K2VY-, .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
+export function f9() { return document.querySelectorAll('.WB-PgqgF-xs- :is(.Snowflake-9,.evHwd--K2VY-), .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
 const v9 = `a ${o.Title} .WB-PgqgF-xs- .DzHIT5Uwdts-`;
-export function f10() { return document.querySelectorAll('.OEdv4TCAhEw- :is(.-EEbXf-3XVE-,.sTi-DVm2zMY-,.k9Sm1n-4mwI-,.qFZtjvdCOxo-,._6koTzpHyyWw-), .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
+export function f10() { return document.querySelectorAll('.OEdv4TCAhEw- :is(.TitleRow,.-EEbXf-3XVE-,.sTi-DVm2zMY-,.k9Sm1n-4mwI-,.qFZtjvdCOxo-,._6koTzpHyyWw-), .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
 const v10 = `a ${o.Title} .OEdv4TCAhEw- .PZ2dh9brop4-`;
-export function f11() { return document.querySelectorAll('.HbhpxnAX2Kk- .Tj1ygmY0MtY-, .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
+export function f11() { return document.querySelectorAll('.HbhpxnAX2Kk- :is(.action-mode-contact-hold,.Tj1ygmY0MtY-), .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
 const v11 = `a ${o.Title} .HbhpxnAX2Kk- .j-7wpj1lnTs-`;
-export function f12() { return document.querySelectorAll('.oEjHw1q8Cb4- .Rks89SEFpRQ-, .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
+export function f12() { return document.querySelectorAll('.oEjHw1q8Cb4- :is(.pt-8,.Rks89SEFpRQ-), .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
 const v12 = `a ${o.Title} .oEjHw1q8Cb4- .TkM9nyNO0Xs-`;
-export function f13() { return document.querySelectorAll('._6p29S3mTX1g- ._3dcx7kIkNGw-, ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
+export function f13() { return document.querySelectorAll('._6p29S3mTX1g- :is(.AdditionalFields,._3dcx7kIkNGw-), ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
 const v13 = `a ${o.Title} ._6p29S3mTX1g- ._9SYycREX-94-`;
-export function f14() { return document.querySelectorAll('.O6-bj2KvXcU- .nE-LwRJzvNM-, .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
+export function f14() { return document.querySelectorAll('.O6-bj2KvXcU- :is(.BoxSizerValidRegion,.nE-LwRJzvNM-), .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
 const v14 = `a ${o.Title} .O6-bj2KvXcU- .ceAsvWIygUQ-`;
-export function f15() { return document.querySelectorAll('.uECRuo1RUJc- .vmlt-naJ90M-, .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
+export function f15() { return document.querySelectorAll('.uECRuo1RUJc- :is(.ComputerHostName,.vmlt-naJ90M-), .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
 const v15 = `a ${o.Title} .uECRuo1RUJc- .m2hvR7gx-6w-`;
-export function f16() { return document.querySelectorAll('._1Lbj580KVnI- .fLfB9QDH1O8-, .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
+export function f16() { return document.querySelectorAll('._1Lbj580KVnI- :is(.DriveUsageText,.fLfB9QDH1O8-), .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
 const v16 = `a ${o.Title} ._1Lbj580KVnI- .XfqzUVkdjWM-`;
 export function f17() { return document.querySelectorAll('.ELL-aMGmpMg- :is(.FrameNextInstructions,.Z45WsPJnEKY-), .cI9FOTX2QCs-:hover, ._UnmappedFixture105Ab'); }
 const v17 = `a ${o.Title} .ELL-aMGmpMg- .cI9FOTX2QCs-`;
 export function f18() { return document.querySelectorAll('.et-fFy37f00- :is(.IconCheckMark,.boQtjulYiNo-), ._4XPgNWVf7Kk-:hover, ._UnmappedFixture106Ab'); }
 const v18 = `a ${o.Title} .et-fFy37f00- ._4XPgNWVf7Kk-`;
-export function f19() { return document.querySelectorAll('.gvXmZeMxxFM- .Z6T9fXc-hak-, .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
+export function f19() { return document.querySelectorAll('.gvXmZeMxxFM- :is(.LogoSpacerBottom,.Z6T9fXc-hak-), .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
 const v19 = `a ${o.Title} .gvXmZeMxxFM- .BROvyuRWwA4-`;
-export function f20() { return document.querySelectorAll('.BlWeoXRF0aE- :is(.rB0bL-tvRQQ-,._2z011FprYp4-), ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
+export function f20() { return document.querySelectorAll('.BlWeoXRF0aE- :is(.PagedSettingsDialog_PageListItem,.rB0bL-tvRQQ-,._2z011FprYp4-), ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
 const v20 = `a ${o.Title} .BlWeoXRF0aE- ._-5DvQLwqgoA-`;
-export function f21() { return document.querySelectorAll('.-TlrALOOSOk- :is(.JRre8-r--eY-,._3fENdv-iJbw-), .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
+export function f21() { return document.querySelectorAll('.-TlrALOOSOk- :is(.RefreshQuitButton,.JRre8-r--eY-,._3fENdv-iJbw-), .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
 const v21 = `a ${o.Title} .-TlrALOOSOk- .g2m1tomZf5Y-`;
-export function f22() { return document.querySelectorAll('.YmWBElpK1PI- .YjeKz7damPQ-, ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
+export function f22() { return document.querySelectorAll('.YmWBElpK1PI- :is(.SingleStat,.YjeKz7damPQ-), ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
 const v22 = `a ${o.Title} .YmWBElpK1PI- ._9PVhWUbR3rk-`;
-export function f23() { return document.querySelectorAll('.SKz7XdctdG4- .kTZDgZ5dX-8-, .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
+export function f23() { return document.querySelectorAll('.SKz7XdctdG4- :is(.ThumbnialClickable,.kTZDgZ5dX-8-), .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
 const v23 = `a ${o.Title} .SKz7XdctdG4- .SJJMt5-Nlqc-`;
-export function f24() { return document.querySelectorAll('.FtsCmJ5X8VU- .MFeNsPbs3Hc-, .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
+export function f24() { return document.querySelectorAll('.FtsCmJ5X8VU- :is(.WidgetHeaderSubText,.MFeNsPbs3Hc-), .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
 const v24 = `a ${o.Title} .FtsCmJ5X8VU- .EB74GtYGlBA-`;
-export function f25() { return document.querySelectorAll('.gzkptxt8fKY- .fKNsGNbPWHA-, .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
+export function f25() { return document.querySelectorAll('.gzkptxt8fKY- :is(.p-8,.fKNsGNbPWHA-), .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
 const v25 = `a ${o.Title} .gzkptxt8fKY- .eOVDqb2TKgI-`;
-export function f26() { return document.querySelectorAll('._0g6M5pARBnY- .FtsCmJ5X8VU-, .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
+export function f26() { return document.querySelectorAll('._0g6M5pARBnY- :is(.ActivateResultContainer,.FtsCmJ5X8VU-), .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
 const v26 = `a ${o.Title} ._0g6M5pARBnY- .q88PfbGpUo8-`;
 export function f27() { return document.querySelectorAll('.PwlxW1x5FXI- :is(.BitRateTable,.nnah9qU1oQc-), ._3PNPGWpNrDs-:hover, ._UnmappedFixture103Ab'); }
 const v27 = `a ${o.Title} .PwlxW1x5FXI- ._3PNPGWpNrDs-`;
 export function f28() { return document.querySelectorAll('.TqmYHkdB064- :is(.Comment,._9kkOwC5QNik-), .IkMQf2eHpu8-:hover, ._UnmappedFixture104Ab'); }
 const v28 = `a ${o.Title} .TqmYHkdB064- .IkMQf2eHpu8-`;
-export function f29() { return document.querySelectorAll('.F5VtSLVZAJ0- ._3kKLl3QpdkA-, .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
+export function f29() { return document.querySelectorAll('.F5VtSLVZAJ0- :is(.DlcGrid,._3kKLl3QpdkA-), .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
 const v29 = `a ${o.Title} .F5VtSLVZAJ0- .LW0yzZQPAX8-`;
-export function f30() { return document.querySelectorAll('.st-1-ZsMToI- .tfUecRshvwk-, .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
+export function f30() { return document.querySelectorAll('.st-1-ZsMToI- :is(.FloatingControls,.tfUecRshvwk-), .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
 const v30 = `a ${o.Title} .st-1-ZsMToI- .MIRPCLiqTN4-`;
-export function f31() { return document.querySelectorAll('.Zp5qgaFVUps- .VtEMM5jMNHQ-, .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
+export function f31() { return document.querySelectorAll('.Zp5qgaFVUps- :is(.HiddenGameLabel,.VtEMM5jMNHQ-), .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
 const v31 = `a ${o.Title} .Zp5qgaFVUps- .dkeB0hs-n7s-`;
-export function f32() { return document.querySelectorAll('.CUkejOuNqPg- .dK5e9X-GnA8-, .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
+export function f32() { return document.querySelectorAll('.CUkejOuNqPg- :is(.LinksSection,.dK5e9X-GnA8-), .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
 const v32 = `a ${o.Title} .CUkejOuNqPg- .hKIADPYJUtg-`;
-export function f33() { return document.querySelectorAll('.jIxEJrmgx50- :is(.CRYUjV9dgXQ-,.ZgWB4b-NxaM-,.rOIqmU9Ripo-), .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
+export function f33() { return document.querySelectorAll('.jIxEJrmgx50- :is(.OuterContainer,.CRYUjV9dgXQ-,.ZgWB4b-NxaM-,.rOIqmU9Ripo-), .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
 const v33 = `a ${o.Title} .jIxEJrmgx50- .oln6i1TGpO0-`;
-export function f34() { return document.querySelectorAll('.SHMRrCfeWAQ- ._5sCuWsES-IU-, ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
+export function f34() { return document.querySelectorAll('.SHMRrCfeWAQ- :is(.RateLimitProgressBarContainer,._5sCuWsES-IU-), ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
 const v34 = `a ${o.Title} .SHMRrCfeWAQ- ._31h-2bjAFrs-`;
-export function f35() { return document.querySelectorAll('.DOUT0U7SXEE- :is(.D0L0mwSYCaE-,.EB8AbGg3SZI-,.ewSnc5hAWJ0-), .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
+export function f35() { return document.querySelectorAll('.DOUT0U7SXEE- :is(.ShareIcon,.D0L0mwSYCaE-,.EB8AbGg3SZI-,.ewSnc5hAWJ0-), .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
 const v35 = `a ${o.Title} .DOUT0U7SXEE- .yEWiNUJm9rE-`;
-export function f36() { return document.querySelectorAll('.XkuUDbaZb3s- .jlmH9AdM3-w-, .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
+export function f36() { return document.querySelectorAll('.XkuUDbaZb3s- :is(.TagCtn,.jlmH9AdM3-w-), .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
 const v36 = `a ${o.Title} .XkuUDbaZb3s- .uQE2-5aRJtg-`;
-export function f37() { return document.querySelectorAll('._5Z-RRwAygl0- ._8e-OuguuCeI-, .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
+export function f37() { return document.querySelectorAll('._5Z-RRwAygl0- :is(.VoiceChannels,._8e-OuguuCeI-), .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
 const v37 = `a ${o.Title} ._5Z-RRwAygl0- .nurHJPSnJ5Q-`;
-export function f38() { return document.querySelectorAll('.SPJgXF8Oqn4- .muiMo43G1Mg-, .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
+export function f38() { return document.querySelectorAll('.SPJgXF8Oqn4- :is(.miniProfileVideoBackgroundContainer,.muiMo43G1Mg-), .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
 const v38 = `a ${o.Title} .SPJgXF8Oqn4- .WKgRiS6f9K0-`;
 export function f39() { return document.querySelectorAll('.qVhohSfcErA- :is(.AboutSteamDialog,.VkpmUf6R0uY-), .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
 const v39 = `a ${o.Title} .qVhohSfcErA- .CGSP1hurqCs-`;
-export function f40() { return document.querySelectorAll('.KH9olz--B7M- .fM-KufRuWbQ-, .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
+export function f40() { return document.querySelectorAll('.KH9olz--B7M- :is(.BasicGameCarouselItem,.fM-KufRuWbQ-), .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
 const v40 = `a ${o.Title} .KH9olz--B7M- .QXFgCtxilS4-`;
-export function f41() { return document.querySelectorAll('.FH7NML3EHKg- :is(.Q4oIchnKCxw-,._1uyXmUht1Ak-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
+export function f41() { return document.querySelectorAll('.FH7NML3EHKg- :is(.CodeInputField,.Q4oIchnKCxw-,._1uyXmUht1Ak-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
 const v41 = `a ${o.Title} .FH7NML3EHKg- .JAqRmjUCRhw-`;
-export function f42() { return document.querySelectorAll('._37mAWMKV9ks- :is(.HH3DPrj13YU-,.igzPFeZk-3g-), ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
+export function f42() { return document.querySelectorAll('._37mAWMKV9ks- :is(.DialogContainer,.HH3DPrj13YU-,.igzPFeZk-3g-), ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
 const v42 = `a ${o.Title} ._37mAWMKV9ks- ._27C9eHxUmTE-`;
-export function f43() { return document.querySelectorAll('.WAl4Go9XbdQ- .jKcZfoWTIco-, .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
+export function f43() { return document.querySelectorAll('.WAl4Go9XbdQ- :is(.FieldLabelValue,.jKcZfoWTIco-), .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
 const v43 = `a ${o.Title} .WAl4Go9XbdQ- .Q0ejkMHXGPI-`;
-export function f44() { return document.querySelectorAll('.n7RXDTH-Wf8- ._6CLtcdakfg8-, .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
+export function f44() { return document.querySelectorAll('.n7RXDTH-Wf8- :is(.HeaderActions,._6CLtcdakfg8-), .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
 const v44 = `a ${o.Title} .n7RXDTH-Wf8- .djGv4ELpLhA-`;
-export function f45() { return document.querySelectorAll('.WB-PgqgF-xs- .hje5SXfbNfg-, .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
+export function f45() { return document.querySelectorAll('.WB-PgqgF-xs- :is(.LeftSideMajorUpdateBar,.hje5SXfbNfg-), .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
 const v45 = `a ${o.Title} .WB-PgqgF-xs- .DzHIT5Uwdts-`;
-export function f46() { return document.querySelectorAll('.OEdv4TCAhEw- .llltEBXF3Pw-, .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
+export function f46() { return document.querySelectorAll('.OEdv4TCAhEw- :is(.NumericButtonInput,.llltEBXF3Pw-), .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
 const v46 = `a ${o.Title} .OEdv4TCAhEw- .PZ2dh9brop4-`;
-export function f47() { return document.querySelectorAll('.HbhpxnAX2Kk- .RuVnOcF9yRI-, .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
+export function f47() { return document.querySelectorAll('.HbhpxnAX2Kk- :is(.QRBits,.RuVnOcF9yRI-), .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
 const v47 = `a ${o.Title} .HbhpxnAX2Kk- .j-7wpj1lnTs-`;
-export function f48() { return document.querySelectorAll('.oEjHw1q8Cb4- .SdKBQgwvKlA-, .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
+export function f48() { return document.querySelectorAll('.oEjHw1q8Cb4- :is(.Seen,.SdKBQgwvKlA-), .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
 const v48 = `a ${o.Title} .oEjHw1q8Cb4- .TkM9nyNO0Xs-`;
-export function f49() { return document.querySelectorAll('._6p29S3mTX1g- .rXDx-8SNsfQ-, ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
+export function f49() { return document.querySelectorAll('._6p29S3mTX1g- :is(.SummaryContainer,.rXDx-8SNsfQ-), ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
 const v49 = `a ${o.Title} ._6p29S3mTX1g- ._9SYycREX-94-`;
-export function f50() { return document.querySelectorAll('.O6-bj2KvXcU- .cnHW45U8yJQ-, .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
+export function f50() { return document.querySelectorAll('.O6-bj2KvXcU- :is(.Variant-dim,.cnHW45U8yJQ-), .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
 const v50 = `a ${o.Title} .O6-bj2KvXcU- .ceAsvWIygUQ-`;
-export function f51() { return document.querySelectorAll('.uECRuo1RUJc- .Z0SSuhxggBg-, .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
+export function f51() { return document.querySelectorAll('.uECRuo1RUJc- :is(.goldfetti-emoji-3,.Z0SSuhxggBg-), .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
 const v51 = `a ${o.Title} .uECRuo1RUJc- .m2hvR7gx-6w-`;
 export function f52() { return document.querySelectorAll('._1Lbj580KVnI- .Panel, .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
 const v52 = `a ${o.Title} ._1Lbj580KVnI- .XfqzUVkdjWM-`;
-export function f53() { return document.querySelectorAll('.ELL-aMGmpMg- .C0kCfL1rSr0-, .cI9FOTX2QCs-:hover, ._UnmappedFixture105Ab'); }
+export function f53() { return document.querySelectorAll('.ELL-aMGmpMg- :is(.BackgroundBlurArt,.C0kCfL1rSr0-), .cI9FOTX2QCs-:hover, ._UnmappedFixture105Ab'); }
 const v53 = `a ${o.Title} .ELL-aMGmpMg- .cI9FOTX2QCs-`;
-export function f54() { return document.querySelectorAll('.et-fFy37f00- .-EO4FT59VAE-, ._4XPgNWVf7Kk-:hover, ._UnmappedFixture106Ab'); }
+export function f54() { return document.querySelectorAll('.et-fFy37f00- :is(.Classic,.-EO4FT59VAE-), ._4XPgNWVf7Kk-:hover, ._UnmappedFixture106Ab'); }
 const v54 = `a ${o.Title} .et-fFy37f00- ._4XPgNWVf7Kk-`;
-export function f55() { return document.querySelectorAll('.gvXmZeMxxFM- ._0NV574ls55I-, .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
+export function f55() { return document.querySelectorAll('.gvXmZeMxxFM- :is(.DemoLayoutPopup,._0NV574ls55I-), .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
 const v55 = `a ${o.Title} .gvXmZeMxxFM- .BROvyuRWwA4-`;
-export function f56() { return document.querySelectorAll('.BlWeoXRF0aE- .a5z0nRZLYVA-, ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
+export function f56() { return document.querySelectorAll('.BlWeoXRF0aE- :is(.ExternalDisplay,.a5z0nRZLYVA-), ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
 const v56 = `a ${o.Title} .BlWeoXRF0aE- ._-5DvQLwqgoA-`;
-export function f57() { return document.querySelectorAll('.-TlrALOOSOk- ._0HPC1McLfoE-, .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
+export function f57() { return document.querySelectorAll('.-TlrALOOSOk- :is(.GuideAuthor,._0HPC1McLfoE-), .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
 const v57 = `a ${o.Title} .-TlrALOOSOk- .g2m1tomZf5Y-`;
-export function f58() { return document.querySelectorAll('.YmWBElpK1PI- ._9XweTSYhq8I-, ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
+export function f58() { return document.querySelectorAll('.YmWBElpK1PI- :is(.LabelCtn,._9XweTSYhq8I-), ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
 const v58 = `a ${o.Title} .YmWBElpK1PI- ._9PVhWUbR3rk-`;
-export function f59() { return document.querySelectorAll('.SKz7XdctdG4- .cyEFk2UjEM8-, .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
+export function f59() { return document.querySelectorAll('.SKz7XdctdG4- :is(.NoRecent,.cyEFk2UjEM8-), .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
 const v59 = `a ${o.Title} .SKz7XdctdG4- .SJJMt5-Nlqc-`;
-export function f60() { return document.querySelectorAll('.FtsCmJ5X8VU- .BJmo8NFeWao-, .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
+export function f60() { return document.querySelectorAll('.FtsCmJ5X8VU- :is(.PrePurchaseActionsContainer,.BJmo8NFeWao-), .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
 const v60 = `a ${o.Title} .FtsCmJ5X8VU- .EB74GtYGlBA-`;
-export function f61() { return document.querySelectorAll('.gzkptxt8fKY- :is(.rqckCo9ldIE-,._1IZlbkTrpPU-), .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
+export function f61() { return document.querySelectorAll('.gzkptxt8fKY- :is(.ScrollForMore,.rqckCo9ldIE-,._1IZlbkTrpPU-), .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
 const v61 = `a ${o.Title} .gzkptxt8fKY- .eOVDqb2TKgI-`;
-export function f62() { return document.querySelectorAll('._0g6M5pARBnY- .uAIAoFNJNFg-, .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
+export function f62() { return document.querySelectorAll('._0g6M5pARBnY- :is(.StoreLink,.uAIAoFNJNFg-), .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
 const v62 = `a ${o.Title} ._0g6M5pARBnY- .q88PfbGpUo8-`;
-export function f63() { return document.querySelectorAll('.PwlxW1x5FXI- ._-7xYaXeQDEY-, ._3PNPGWpNrDs-:hover, ._UnmappedFixture103Ab'); }
+export function f63() { return document.querySelectorAll('.PwlxW1x5FXI- :is(.UpdaterFieldStatusSuccess,._-7xYaXeQDEY-), ._3PNPGWpNrDs-:hover, ._UnmappedFixture103Ab'); }
 const v63 = `a ${o.Title} .PwlxW1x5FXI- ._3PNPGWpNrDs-`;
-export function f64() { return document.querySelectorAll('.TqmYHkdB064- ._3MnVyfUIbc8-, .IkMQf2eHpu8-:hover, ._UnmappedFixture104Ab'); }
+export function f64() { return document.querySelectorAll('.TqmYHkdB064- :is(.drop-76,._3MnVyfUIbc8-), .IkMQf2eHpu8-:hover, ._UnmappedFixture104Ab'); }
 const v64 = `a ${o.Title} .TqmYHkdB064- .IkMQf2eHpu8-`;
 export function f65() { return document.querySelectorAll('.F5VtSLVZAJ0- .Focusable, .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
 const v65 = `a ${o.Title} .F5VtSLVZAJ0- .LW0yzZQPAX8-`;
-export function f66() { return document.querySelectorAll('.st-1-ZsMToI- .fvzPftp4k2Y-, .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
+export function f66() { return document.querySelectorAll('.st-1-ZsMToI- :is(.AsyncBackedInputChildren,.fvzPftp4k2Y-), .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
 const v66 = `a ${o.Title} .st-1-ZsMToI- .MIRPCLiqTN4-`;
-export function f67() { return document.querySelectorAll('.Zp5qgaFVUps- .lMamtEx1St8-, .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
+export function f67() { return document.querySelectorAll('.Zp5qgaFVUps- :is(.ChatMessageTweet_Created,.lMamtEx1St8-), .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
 const v67 = `a ${o.Title} .Zp5qgaFVUps- .dkeB0hs-n7s-`;
-export function f68() { return document.querySelectorAll('.CUkejOuNqPg- .RIyW-vpQPi0-, .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
+export function f68() { return document.querySelectorAll('.CUkejOuNqPg- :is(.DLCFrom3,.RIyW-vpQPi0-), .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
 const v68 = `a ${o.Title} .CUkejOuNqPg- .hKIADPYJUtg-`;
-export function f69() { return document.querySelectorAll('.jIxEJrmgx50- :is(.gSXm1jp6e8w-,.zstB61TOiBA-), .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
+export function f69() { return document.querySelectorAll('.jIxEJrmgx50- :is(.EventRow,.gSXm1jp6e8w-,.zstB61TOiBA-), .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
 const v69 = `a ${o.Title} .jIxEJrmgx50- .oln6i1TGpO0-`;
-export function f70() { return document.querySelectorAll('.SHMRrCfeWAQ- .wKfbYb0vfPk-, ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
+export function f70() { return document.querySelectorAll('.SHMRrCfeWAQ- :is(.Gloss,.wKfbYb0vfPk-), ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
 const v70 = `a ${o.Title} .SHMRrCfeWAQ- ._31h-2bjAFrs-`;
-export function f71() { return document.querySelectorAll('.DOUT0U7SXEE- .GFO737LU3xU-, .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
+export function f71() { return document.querySelectorAll('.DOUT0U7SXEE- :is(.ItemFocusAnim-translucent-white-20,.GFO737LU3xU-), .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
 const v71 = `a ${o.Title} .DOUT0U7SXEE- .yEWiNUJm9rE-`;
-export function f72() { return document.querySelectorAll('.XkuUDbaZb3s- .knHav0fSqh4-, .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
+export function f72() { return document.querySelectorAll('.XkuUDbaZb3s- :is(.NameText,.knHav0fSqh4-), .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
 const v72 = `a ${o.Title} .XkuUDbaZb3s- .uQE2-5aRJtg-`;
-export function f73() { return document.querySelectorAll('._5Z-RRwAygl0- .lLAtYwwfC6c-, .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
+export function f73() { return document.querySelectorAll('._5Z-RRwAygl0- :is(.PlayerHighlightBanner,.lLAtYwwfC6c-), .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
 const v73 = `a ${o.Title} ._5Z-RRwAygl0- .nurHJPSnJ5Q-`;
-export function f74() { return document.querySelectorAll('.SPJgXF8Oqn4- .QYd-JimFMMk-, .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
+export function f74() { return document.querySelectorAll('.SPJgXF8Oqn4- :is(.SaleOverlay,.QYd-JimFMMk-), .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
 const v74 = `a ${o.Title} .SPJgXF8Oqn4- .WKgRiS6f9K0-`;
-export function f75() { return document.querySelectorAll('.qVhohSfcErA- .eWqTMj--x0o-, .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
+export function f75() { return document.querySelectorAll('.qVhohSfcErA- :is(.SteamAwardVoteWidget,.eWqTMj--x0o-), .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
 const v75 = `a ${o.Title} .qVhohSfcErA- .CGSP1hurqCs-`;
-export function f76() { return document.querySelectorAll('.KH9olz--B7M- .WJjiWDf9EtY-, .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
+export function f76() { return document.querySelectorAll('.KH9olz--B7M- :is(.UGCButton,.WJjiWDf9EtY-), .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
 const v76 = `a ${o.Title} .KH9olz--B7M- .QXFgCtxilS4-`;
-export function f77() { return document.querySelectorAll('.FH7NML3EHKg- .IPLbRTKrMN4-, .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
+export function f77() { return document.querySelectorAll('.FH7NML3EHKg- :is(.cracker-right,.IPLbRTKrMN4-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
 const v77 = `a ${o.Title} .FH7NML3EHKg- .JAqRmjUCRhw-`;
-export function f78() { return document.querySelectorAll('._37mAWMKV9ks- .jhZ68t8aO0U-, ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
+export function f78() { return document.querySelectorAll('._37mAWMKV9ks- :is(.wrapper,.jhZ68t8aO0U-), ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
 const v78 = `a ${o.Title} ._37mAWMKV9ks- ._27C9eHxUmTE-`;
-export function f79() { return document.querySelectorAll('.WAl4Go9XbdQ- .LwJMhK0HNVM-, .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
+export function f79() { return document.querySelectorAll('.WAl4Go9XbdQ- :is(.AppPartnerEventsBody,.LwJMhK0HNVM-), .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
 const v79 = `a ${o.Title} .WAl4Go9XbdQ- .Q0ejkMHXGPI-`;
-export function f80() { return document.querySelectorAll('.n7RXDTH-Wf8- :is(.y1XjkIvVj6A-,._9ltdnbqRBVs-), .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
+export function f80() { return document.querySelectorAll('.n7RXDTH-Wf8- :is(.CategoryIcon,.y1XjkIvVj6A-,._9ltdnbqRBVs-), .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
 const v80 = `a ${o.Title} .n7RXDTH-Wf8- .djGv4ELpLhA-`;
-export function f81() { return document.querySelectorAll('.WB-PgqgF-xs- .AbFuPc4wYqY-, .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
+export function f81() { return document.querySelectorAll('.WB-PgqgF-xs- :is(.CopyPulse,.AbFuPc4wYqY-), .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
 const v81 = `a ${o.Title} .WB-PgqgF-xs- .DzHIT5Uwdts-`;
-export function f82() { return document.querySelectorAll('.OEdv4TCAhEw- .oGFktibbG5E-, .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
+export function f82() { return document.querySelectorAll('.OEdv4TCAhEw- :is(.ErrorConditionBackground,.oGFktibbG5E-), .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
 const v82 = `a ${o.Title} .OEdv4TCAhEw- .PZ2dh9brop4-`;
-export function f83() { return document.querySelectorAll('.HbhpxnAX2Kk- .h0SL5zCqNBw-, .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
+export function f83() { return document.querySelectorAll('.HbhpxnAX2Kk- :is(.GameResolutionExplainer,.h0SL5zCqNBw-), .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
 const v83 = `a ${o.Title} .HbhpxnAX2Kk- .j-7wpj1lnTs-`;
-export function f84() { return document.querySelectorAll('.oEjHw1q8Cb4- .q8jAq4KzxAM-, .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
+export function f84() { return document.querySelectorAll('.oEjHw1q8Cb4- :is(.InstanceDivider,.q8jAq4KzxAM-), .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
 const v84 = `a ${o.Title} .oEjHw1q8Cb4- .TkM9nyNO0Xs-`;
-export function f85() { return document.querySelectorAll('._6p29S3mTX1g- :is(.rotRuUkbxFk-,.JLa-cYppoN0-), ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
+export function f85() { return document.querySelectorAll('._6p29S3mTX1g- :is(.Middle,.rotRuUkbxFk-,.JLa-cYppoN0-), ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
 const v85 = `a ${o.Title} ._6p29S3mTX1g- ._9SYycREX-94-`;
-export function f86() { return document.querySelectorAll('.O6-bj2KvXcU- :is(.G-bNsCWWLzw-,.NRBhocWY-Gg-), .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
+export function f86() { return document.querySelectorAll('.O6-bj2KvXcU- :is(.PingReduced,.G-bNsCWWLzw-,.NRBhocWY-Gg-), .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
 const v86 = `a ${o.Title} .O6-bj2KvXcU- .ceAsvWIygUQ-`;
-export function f87() { return document.querySelectorAll('.uECRuo1RUJc- .ODWVuhz7KZM-, .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
+export function f87() { return document.querySelectorAll('.uECRuo1RUJc- :is(.RightRow,.ODWVuhz7KZM-), .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
 const v87 = `a ${o.Title} .uECRuo1RUJc- .m2hvR7gx-6w-`;
-export function f88() { return document.querySelectorAll('._1Lbj580KVnI- :is(._3M1tVbU6uAM-,.VFALyjRcbQY-), .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
+export function f88() { return document.querySelectorAll('._1Lbj580KVnI- :is(.StandardLayout,._3M1tVbU6uAM-,.VFALyjRcbQY-), .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
 const v88 = `a ${o.Title} ._1Lbj580KVnI- .XfqzUVkdjWM-`;
 export function f89() { return document.querySelectorAll('.ELL-aMGmpMg- :is(.TopRow,.PJ9IP9M475k-), .cI9FOTX2QCs-:hover, ._UnmappedFixture105Ab'); }
 const v89 = `a ${o.Title} .ELL-aMGmpMg- .cI9FOTX2QCs-`;
 export function f90() { return document.querySelectorAll('.et-fFy37f00- :is(.confetti-32,.c0WO2yCMgRY-), ._4XPgNWVf7Kk-:hover, ._UnmappedFixture106Ab'); }
 const v90 = `a ${o.Title} .et-fFy37f00- ._4XPgNWVf7Kk-`;
-export function f91() { return document.querySelectorAll('.gvXmZeMxxFM- .G9e5dN5XFKM-, .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
+export function f91() { return document.querySelectorAll('.gvXmZeMxxFM- :is(.share_controls_ctn,.G9e5dN5XFKM-), .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
 const v91 = `a ${o.Title} .gvXmZeMxxFM- .BROvyuRWwA4-`;
-export function f92() { return document.querySelectorAll('.BlWeoXRF0aE- .l03g-bF3byg-, ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
+export function f92() { return document.querySelectorAll('.BlWeoXRF0aE- :is(.AppActivityDate,.l03g-bF3byg-), ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
 const v92 = `a ${o.Title} .BlWeoXRF0aE- ._-5DvQLwqgoA-`;
-export function f93() { return document.querySelectorAll('.-TlrALOOSOk- .qBjd4pG-7NI-, .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
+export function f93() { return document.querySelectorAll('.-TlrALOOSOk- :is(.CanGrab,.qBjd4pG-7NI-), .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
 const v93 = `a ${o.Title} .-TlrALOOSOk- .g2m1tomZf5Y-`;
-export function f94() { return document.querySelectorAll('.YmWBElpK1PI- .Ug0-pbNDR3g-, ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
+export function f94() { return document.querySelectorAll('.YmWBElpK1PI- :is(.ContinueMessageWithButton,.Ug0-pbNDR3g-), ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
 const v94 = `a ${o.Title} .YmWBElpK1PI- ._9PVhWUbR3rk-`;
-export function f95() { return document.querySelectorAll('.SKz7XdctdG4- .SZ95vUvucno-, .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
+export function f95() { return document.querySelectorAll('.SKz7XdctdG4- :is(.EditableInput,.SZ95vUvucno-), .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
 const v95 = `a ${o.Title} .SKz7XdctdG4- .SJJMt5-Nlqc-`;
-export function f96() { return document.querySelectorAll('.FtsCmJ5X8VU- .g1VEgslk2-k-, .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
+export function f96() { return document.querySelectorAll('.FtsCmJ5X8VU- :is(.Front,.g1VEgslk2-k-), .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
 const v96 = `a ${o.Title} .FtsCmJ5X8VU- .EB74GtYGlBA-`;
-export function f97() { return document.querySelectorAll('.gzkptxt8fKY- .MgBXKkBR0N0-, .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
+export function f97() { return document.querySelectorAll('.gzkptxt8fKY- :is(.InappropriateLinks,.MgBXKkBR0N0-), .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
 const v97 = `a ${o.Title} .gzkptxt8fKY- .eOVDqb2TKgI-`;
-export function f98() { return document.querySelectorAll('._0g6M5pARBnY- ._6a8WNcsIuC4-, .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
+export function f98() { return document.querySelectorAll('._0g6M5pARBnY- :is(.MarketLinkhover,._6a8WNcsIuC4-), .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
 const v98 = `a ${o.Title} ._0g6M5pARBnY- .q88PfbGpUo8-`;
 export function f99() { return document.querySelectorAll('.PwlxW1x5FXI- :is(.PartnerEventTypeUpdate,._1div5oCXL7E-), ._3PNPGWpNrDs-:hover, ._UnmappedFixture103Ab'); }
 const v99 = `a ${o.Title} .PwlxW1x5FXI- ._3PNPGWpNrDs-`;
 export function f100() { return document.querySelectorAll('.TqmYHkdB064- :is(.ResetWarning,.ffrE4d9FXAI-), .IkMQf2eHpu8-:hover, ._UnmappedFixture104Ab'); }
 const v100 = `a ${o.Title} .TqmYHkdB064- .IkMQf2eHpu8-`;
-export function f101() { return document.querySelectorAll('.F5VtSLVZAJ0- .evHwd--K2VY-, .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
+export function f101() { return document.querySelectorAll('.F5VtSLVZAJ0- :is(.Snowflake-9,.evHwd--K2VY-), .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
 const v101 = `a ${o.Title} .F5VtSLVZAJ0- .LW0yzZQPAX8-`;
-export function f102() { return document.querySelectorAll('.st-1-ZsMToI- :is(.-EEbXf-3XVE-,.sTi-DVm2zMY-,.k9Sm1n-4mwI-,.qFZtjvdCOxo-,._6koTzpHyyWw-), .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
+export function f102() { return document.querySelectorAll('.st-1-ZsMToI- :is(.TitleRow,.-EEbXf-3XVE-,.sTi-DVm2zMY-,.k9Sm1n-4mwI-,.qFZtjvdCOxo-,._6koTzpHyyWw-), .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
 const v102 = `a ${o.Title} .st-1-ZsMToI- .MIRPCLiqTN4-`;
-export function f103() { return document.querySelectorAll('.Zp5qgaFVUps- .Tj1ygmY0MtY-, .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
+export function f103() { return document.querySelectorAll('.Zp5qgaFVUps- :is(.action-mode-contact-hold,.Tj1ygmY0MtY-), .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
 const v103 = `a ${o.Title} .Zp5qgaFVUps- .dkeB0hs-n7s-`;
-export function f104() { return document.querySelectorAll('.CUkejOuNqPg- .Rks89SEFpRQ-, .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
+export function f104() { return document.querySelectorAll('.CUkejOuNqPg- :is(.pt-8,.Rks89SEFpRQ-), .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
 const v104 = `a ${o.Title} .CUkejOuNqPg- .hKIADPYJUtg-`;
-export function f105() { return document.querySelectorAll('.jIxEJrmgx50- ._3dcx7kIkNGw-, .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
+export function f105() { return document.querySelectorAll('.jIxEJrmgx50- :is(.AdditionalFields,._3dcx7kIkNGw-), .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
 const v105 = `a ${o.Title} .jIxEJrmgx50- .oln6i1TGpO0-`;
-export function f106() { return document.querySelectorAll('.SHMRrCfeWAQ- .nE-LwRJzvNM-, ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
+export function f106() { return document.querySelectorAll('.SHMRrCfeWAQ- :is(.BoxSizerValidRegion,.nE-LwRJzvNM-), ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
 const v106 = `a ${o.Title} .SHMRrCfeWAQ- ._31h-2bjAFrs-`;
-export function f107() { return document.querySelectorAll('.DOUT0U7SXEE- .vmlt-naJ90M-, .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
+export function f107() { return document.querySelectorAll('.DOUT0U7SXEE- :is(.ComputerHostName,.vmlt-naJ90M-), .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
 const v107 = `a ${o.Title} .DOUT0U7SXEE- .yEWiNUJm9rE-`;
-export function f108() { return document.querySelectorAll('.XkuUDbaZb3s- .fLfB9QDH1O8-, .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
+export function f108() { return document.querySelectorAll('.XkuUDbaZb3s- :is(.DriveUsageText,.fLfB9QDH1O8-), .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
 const v108 = `a ${o.Title} .XkuUDbaZb3s- .uQE2-5aRJtg-`;
 export function f109() { return document.querySelectorAll('._5Z-RRwAygl0- :is(.FrameNextInstructions,.Z45WsPJnEKY-), .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
 const v109 = `a ${o.Title} ._5Z-RRwAygl0- .nurHJPSnJ5Q-`;
 export function f110() { return document.querySelectorAll('.SPJgXF8Oqn4- :is(.IconCheckMark,.boQtjulYiNo-), .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
 const v110 = `a ${o.Title} .SPJgXF8Oqn4- .WKgRiS6f9K0-`;
-export function f111() { return document.querySelectorAll('.qVhohSfcErA- .Z6T9fXc-hak-, .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
+export function f111() { return document.querySelectorAll('.qVhohSfcErA- :is(.LogoSpacerBottom,.Z6T9fXc-hak-), .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
 const v111 = `a ${o.Title} .qVhohSfcErA- .CGSP1hurqCs-`;
-export function f112() { return document.querySelectorAll('.KH9olz--B7M- :is(.rB0bL-tvRQQ-,._2z011FprYp4-), .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
+export function f112() { return document.querySelectorAll('.KH9olz--B7M- :is(.PagedSettingsDialog_PageListItem,.rB0bL-tvRQQ-,._2z011FprYp4-), .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
 const v112 = `a ${o.Title} .KH9olz--B7M- .QXFgCtxilS4-`;
-export function f113() { return document.querySelectorAll('.FH7NML3EHKg- :is(.JRre8-r--eY-,._3fENdv-iJbw-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
+export function f113() { return document.querySelectorAll('.FH7NML3EHKg- :is(.RefreshQuitButton,.JRre8-r--eY-,._3fENdv-iJbw-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
 const v113 = `a ${o.Title} .FH7NML3EHKg- .JAqRmjUCRhw-`;
-export function f114() { return document.querySelectorAll('._37mAWMKV9ks- .YjeKz7damPQ-, ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
+export function f114() { return document.querySelectorAll('._37mAWMKV9ks- :is(.SingleStat,.YjeKz7damPQ-), ._27C9eHxUmTE-:hover, ._UnmappedFixture106Ab'); }
 const v114 = `a ${o.Title} ._37mAWMKV9ks- ._27C9eHxUmTE-`;
-export function f115() { return document.querySelectorAll('.WAl4Go9XbdQ- .kTZDgZ5dX-8-, .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
+export function f115() { return document.querySelectorAll('.WAl4Go9XbdQ- :is(.ThumbnialClickable,.kTZDgZ5dX-8-), .Q0ejkMHXGPI-:hover, ._UnmappedFixture107Ab'); }
 const v115 = `a ${o.Title} .WAl4Go9XbdQ- .Q0ejkMHXGPI-`;
-export function f116() { return document.querySelectorAll('.n7RXDTH-Wf8- .MFeNsPbs3Hc-, .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
+export function f116() { return document.querySelectorAll('.n7RXDTH-Wf8- :is(.WidgetHeaderSubText,.MFeNsPbs3Hc-), .djGv4ELpLhA-:hover, ._UnmappedFixture108Ab'); }
 const v116 = `a ${o.Title} .n7RXDTH-Wf8- .djGv4ELpLhA-`;
-export function f117() { return document.querySelectorAll('.WB-PgqgF-xs- .fKNsGNbPWHA-, .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
+export function f117() { return document.querySelectorAll('.WB-PgqgF-xs- :is(.p-8,.fKNsGNbPWHA-), .DzHIT5Uwdts-:hover, ._UnmappedFixture109Ab'); }
 const v117 = `a ${o.Title} .WB-PgqgF-xs- .DzHIT5Uwdts-`;
-export function f118() { return document.querySelectorAll('.OEdv4TCAhEw- .FtsCmJ5X8VU-, .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
+export function f118() { return document.querySelectorAll('.OEdv4TCAhEw- :is(.ActivateResultContainer,.FtsCmJ5X8VU-), .PZ2dh9brop4-:hover, ._UnmappedFixture110Ab'); }
 const v118 = `a ${o.Title} .OEdv4TCAhEw- .PZ2dh9brop4-`;
 export function f119() { return document.querySelectorAll('.HbhpxnAX2Kk- :is(.BitRateTable,.nnah9qU1oQc-), .j-7wpj1lnTs-:hover, ._UnmappedFixture111Ab'); }
 const v119 = `a ${o.Title} .HbhpxnAX2Kk- .j-7wpj1lnTs-`;
 export function f120() { return document.querySelectorAll('.oEjHw1q8Cb4- :is(.Comment,._9kkOwC5QNik-), .TkM9nyNO0Xs-:hover, ._UnmappedFixture100Ab'); }
 const v120 = `a ${o.Title} .oEjHw1q8Cb4- .TkM9nyNO0Xs-`;
-export function f121() { return document.querySelectorAll('._6p29S3mTX1g- ._3kKLl3QpdkA-, ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
+export function f121() { return document.querySelectorAll('._6p29S3mTX1g- :is(.DlcGrid,._3kKLl3QpdkA-), ._9SYycREX-94-:hover, ._UnmappedFixture101Ab'); }
 const v121 = `a ${o.Title} ._6p29S3mTX1g- ._9SYycREX-94-`;
-export function f122() { return document.querySelectorAll('.O6-bj2KvXcU- .tfUecRshvwk-, .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
+export function f122() { return document.querySelectorAll('.O6-bj2KvXcU- :is(.FloatingControls,.tfUecRshvwk-), .ceAsvWIygUQ-:hover, ._UnmappedFixture102Ab'); }
 const v122 = `a ${o.Title} .O6-bj2KvXcU- .ceAsvWIygUQ-`;
-export function f123() { return document.querySelectorAll('.uECRuo1RUJc- .VtEMM5jMNHQ-, .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
+export function f123() { return document.querySelectorAll('.uECRuo1RUJc- :is(.HiddenGameLabel,.VtEMM5jMNHQ-), .m2hvR7gx-6w-:hover, ._UnmappedFixture103Ab'); }
 const v123 = `a ${o.Title} .uECRuo1RUJc- .m2hvR7gx-6w-`;
-export function f124() { return document.querySelectorAll('._1Lbj580KVnI- .dK5e9X-GnA8-, .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
+export function f124() { return document.querySelectorAll('._1Lbj580KVnI- :is(.LinksSection,.dK5e9X-GnA8-), .XfqzUVkdjWM-:hover, ._UnmappedFixture104Ab'); }
 const v124 = `a ${o.Title} ._1Lbj580KVnI- .XfqzUVkdjWM-`;
-export function f125() { return document.querySelectorAll('.ELL-aMGmpMg- :is(.CRYUjV9dgXQ-,.ZgWB4b-NxaM-,.rOIqmU9Ripo-), .cI9FOTX2QCs-:hover, ._UnmappedFixture105Ab'); }
+export function f125() { return document.querySelectorAll('.ELL-aMGmpMg- :is(.OuterContainer,.CRYUjV9dgXQ-,.ZgWB4b-NxaM-,.rOIqmU9Ripo-), .cI9FOTX2QCs-:hover, ._UnmappedFixture105Ab'); }
 const v125 = `a ${o.Title} .ELL-aMGmpMg- .cI9FOTX2QCs-`;
-export function f126() { return document.querySelectorAll('.et-fFy37f00- ._5sCuWsES-IU-, ._4XPgNWVf7Kk-:hover, ._UnmappedFixture106Ab'); }
+export function f126() { return document.querySelectorAll('.et-fFy37f00- :is(.RateLimitProgressBarContainer,._5sCuWsES-IU-), ._4XPgNWVf7Kk-:hover, ._UnmappedFixture106Ab'); }
 const v126 = `a ${o.Title} .et-fFy37f00- ._4XPgNWVf7Kk-`;
-export function f127() { return document.querySelectorAll('.gvXmZeMxxFM- :is(.D0L0mwSYCaE-,.EB8AbGg3SZI-,.ewSnc5hAWJ0-), .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
+export function f127() { return document.querySelectorAll('.gvXmZeMxxFM- :is(.ShareIcon,.D0L0mwSYCaE-,.EB8AbGg3SZI-,.ewSnc5hAWJ0-), .BROvyuRWwA4-:hover, ._UnmappedFixture107Ab'); }
 const v127 = `a ${o.Title} .gvXmZeMxxFM- .BROvyuRWwA4-`;
-export function f128() { return document.querySelectorAll('.BlWeoXRF0aE- .jlmH9AdM3-w-, ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
+export function f128() { return document.querySelectorAll('.BlWeoXRF0aE- :is(.TagCtn,.jlmH9AdM3-w-), ._-5DvQLwqgoA-:hover, ._UnmappedFixture108Ab'); }
 const v128 = `a ${o.Title} .BlWeoXRF0aE- ._-5DvQLwqgoA-`;
-export function f129() { return document.querySelectorAll('.-TlrALOOSOk- ._8e-OuguuCeI-, .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
+export function f129() { return document.querySelectorAll('.-TlrALOOSOk- :is(.VoiceChannels,._8e-OuguuCeI-), .g2m1tomZf5Y-:hover, ._UnmappedFixture109Ab'); }
 const v129 = `a ${o.Title} .-TlrALOOSOk- .g2m1tomZf5Y-`;
-export function f130() { return document.querySelectorAll('.YmWBElpK1PI- .muiMo43G1Mg-, ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
+export function f130() { return document.querySelectorAll('.YmWBElpK1PI- :is(.miniProfileVideoBackgroundContainer,.muiMo43G1Mg-), ._9PVhWUbR3rk-:hover, ._UnmappedFixture110Ab'); }
 const v130 = `a ${o.Title} .YmWBElpK1PI- ._9PVhWUbR3rk-`;
 export function f131() { return document.querySelectorAll('.SKz7XdctdG4- :is(.AboutSteamDialog,.VkpmUf6R0uY-), .SJJMt5-Nlqc-:hover, ._UnmappedFixture111Ab'); }
 const v131 = `a ${o.Title} .SKz7XdctdG4- .SJJMt5-Nlqc-`;
-export function f132() { return document.querySelectorAll('.FtsCmJ5X8VU- .fM-KufRuWbQ-, .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
+export function f132() { return document.querySelectorAll('.FtsCmJ5X8VU- :is(.BasicGameCarouselItem,.fM-KufRuWbQ-), .EB74GtYGlBA-:hover, ._UnmappedFixture100Ab'); }
 const v132 = `a ${o.Title} .FtsCmJ5X8VU- .EB74GtYGlBA-`;
-export function f133() { return document.querySelectorAll('.gzkptxt8fKY- :is(.Q4oIchnKCxw-,._1uyXmUht1Ak-), .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
+export function f133() { return document.querySelectorAll('.gzkptxt8fKY- :is(.CodeInputField,.Q4oIchnKCxw-,._1uyXmUht1Ak-), .eOVDqb2TKgI-:hover, ._UnmappedFixture101Ab'); }
 const v133 = `a ${o.Title} .gzkptxt8fKY- .eOVDqb2TKgI-`;
-export function f134() { return document.querySelectorAll('._0g6M5pARBnY- :is(.HH3DPrj13YU-,.igzPFeZk-3g-), .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
+export function f134() { return document.querySelectorAll('._0g6M5pARBnY- :is(.DialogContainer,.HH3DPrj13YU-,.igzPFeZk-3g-), .q88PfbGpUo8-:hover, ._UnmappedFixture102Ab'); }
 const v134 = `a ${o.Title} ._0g6M5pARBnY- .q88PfbGpUo8-`;
-export function f135() { return document.querySelectorAll('.PwlxW1x5FXI- .jKcZfoWTIco-, ._3PNPGWpNrDs-:hover, ._UnmappedFixture103Ab'); }
+export function f135() { return document.querySelectorAll('.PwlxW1x5FXI- :is(.FieldLabelValue,.jKcZfoWTIco-), ._3PNPGWpNrDs-:hover, ._UnmappedFixture103Ab'); }
 const v135 = `a ${o.Title} .PwlxW1x5FXI- ._3PNPGWpNrDs-`;
-export function f136() { return document.querySelectorAll('.TqmYHkdB064- ._6CLtcdakfg8-, .IkMQf2eHpu8-:hover, ._UnmappedFixture104Ab'); }
+export function f136() { return document.querySelectorAll('.TqmYHkdB064- :is(.HeaderActions,._6CLtcdakfg8-), .IkMQf2eHpu8-:hover, ._UnmappedFixture104Ab'); }
 const v136 = `a ${o.Title} .TqmYHkdB064- .IkMQf2eHpu8-`;
-export function f137() { return document.querySelectorAll('.F5VtSLVZAJ0- .hje5SXfbNfg-, .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
+export function f137() { return document.querySelectorAll('.F5VtSLVZAJ0- :is(.LeftSideMajorUpdateBar,.hje5SXfbNfg-), .LW0yzZQPAX8-:hover, ._UnmappedFixture105Ab'); }
 const v137 = `a ${o.Title} .F5VtSLVZAJ0- .LW0yzZQPAX8-`;
-export function f138() { return document.querySelectorAll('.st-1-ZsMToI- .llltEBXF3Pw-, .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
+export function f138() { return document.querySelectorAll('.st-1-ZsMToI- :is(.NumericButtonInput,.llltEBXF3Pw-), .MIRPCLiqTN4-:hover, ._UnmappedFixture106Ab'); }
 const v138 = `a ${o.Title} .st-1-ZsMToI- .MIRPCLiqTN4-`;
-export function f139() { return document.querySelectorAll('.Zp5qgaFVUps- .RuVnOcF9yRI-, .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
+export function f139() { return document.querySelectorAll('.Zp5qgaFVUps- :is(.QRBits,.RuVnOcF9yRI-), .dkeB0hs-n7s-:hover, ._UnmappedFixture107Ab'); }
 const v139 = `a ${o.Title} .Zp5qgaFVUps- .dkeB0hs-n7s-`;
-export function f140() { return document.querySelectorAll('.CUkejOuNqPg- .SdKBQgwvKlA-, .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
+export function f140() { return document.querySelectorAll('.CUkejOuNqPg- :is(.Seen,.SdKBQgwvKlA-), .hKIADPYJUtg-:hover, ._UnmappedFixture108Ab'); }
 const v140 = `a ${o.Title} .CUkejOuNqPg- .hKIADPYJUtg-`;
-export function f141() { return document.querySelectorAll('.jIxEJrmgx50- .rXDx-8SNsfQ-, .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
+export function f141() { return document.querySelectorAll('.jIxEJrmgx50- :is(.SummaryContainer,.rXDx-8SNsfQ-), .oln6i1TGpO0-:hover, ._UnmappedFixture109Ab'); }
 const v141 = `a ${o.Title} .jIxEJrmgx50- .oln6i1TGpO0-`;
-export function f142() { return document.querySelectorAll('.SHMRrCfeWAQ- .cnHW45U8yJQ-, ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
+export function f142() { return document.querySelectorAll('.SHMRrCfeWAQ- :is(.Variant-dim,.cnHW45U8yJQ-), ._31h-2bjAFrs-:hover, ._UnmappedFixture110Ab'); }
 const v142 = `a ${o.Title} .SHMRrCfeWAQ- ._31h-2bjAFrs-`;
-export function f143() { return document.querySelectorAll('.DOUT0U7SXEE- .Z0SSuhxggBg-, .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
+export function f143() { return document.querySelectorAll('.DOUT0U7SXEE- :is(.goldfetti-emoji-3,.Z0SSuhxggBg-), .yEWiNUJm9rE-:hover, ._UnmappedFixture111Ab'); }
 const v143 = `a ${o.Title} .DOUT0U7SXEE- .yEWiNUJm9rE-`;
 export function f144() { return document.querySelectorAll('.XkuUDbaZb3s- .Panel, .uQE2-5aRJtg-:hover, ._UnmappedFixture100Ab'); }
 const v144 = `a ${o.Title} .XkuUDbaZb3s- .uQE2-5aRJtg-`;
-export function f145() { return document.querySelectorAll('._5Z-RRwAygl0- .C0kCfL1rSr0-, .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
+export function f145() { return document.querySelectorAll('._5Z-RRwAygl0- :is(.BackgroundBlurArt,.C0kCfL1rSr0-), .nurHJPSnJ5Q-:hover, ._UnmappedFixture101Ab'); }
 const v145 = `a ${o.Title} ._5Z-RRwAygl0- .nurHJPSnJ5Q-`;
-export function f146() { return document.querySelectorAll('.SPJgXF8Oqn4- .-EO4FT59VAE-, .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
+export function f146() { return document.querySelectorAll('.SPJgXF8Oqn4- :is(.Classic,.-EO4FT59VAE-), .WKgRiS6f9K0-:hover, ._UnmappedFixture102Ab'); }
 const v146 = `a ${o.Title} .SPJgXF8Oqn4- .WKgRiS6f9K0-`;
-export function f147() { return document.querySelectorAll('.qVhohSfcErA- ._0NV574ls55I-, .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
+export function f147() { return document.querySelectorAll('.qVhohSfcErA- :is(.DemoLayoutPopup,._0NV574ls55I-), .CGSP1hurqCs-:hover, ._UnmappedFixture103Ab'); }
 const v147 = `a ${o.Title} .qVhohSfcErA- .CGSP1hurqCs-`;
-export function f148() { return document.querySelectorAll('.KH9olz--B7M- .a5z0nRZLYVA-, .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
+export function f148() { return document.querySelectorAll('.KH9olz--B7M- :is(.ExternalDisplay,.a5z0nRZLYVA-), .QXFgCtxilS4-:hover, ._UnmappedFixture104Ab'); }
 const v148 = `a ${o.Title} .KH9olz--B7M- .QXFgCtxilS4-`;
-export function f149() { return document.querySelectorAll('.FH7NML3EHKg- ._0HPC1McLfoE-, .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
+export function f149() { return document.querySelectorAll('.FH7NML3EHKg- :is(.GuideAuthor,._0HPC1McLfoE-), .JAqRmjUCRhw-:hover, ._UnmappedFixture105Ab'); }
 const v149 = `a ${o.Title} .FH7NML3EHKg- .JAqRmjUCRhw-`;

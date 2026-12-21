@@ -1,5 +1,5 @@
-q('.cGtmpwuGgRg- ._9wgVBRkm6zw- :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-) .SSSSSSSSSSS- :is(.DialogButton,.DDDDDDDDDDD-) :is(.TitleLive,.AAAAAAAAAAA-)');
-q('.gpfocus .gpfocuswithin .Focusable .Panel :is(.--ok,._ok2) .OnlyInvalid');
+q('.cGtmpwuGgRg- ._9wgVBRkm6zw- :is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-) :is(.Solo,.SSSSSSSSSSS-) :is(.DialogButton,.DDDDDDDDDDD-) :is(.TitleLive,.AAAAAAAAAAA-)');
+q('.gpfocus .gpfocuswithin .Focusable .Panel :is(.Filtered,.--ok,._ok2) .OnlyInvalid');
 q('.jxUdB556VLE- .eNLOx4LVceeMwRvTVWh3 ._2KhPXikozxMpbIRo_6jPxW');
 q(':is(.TTTTTTTTTTT-,.UUUUUUUUUUU-)'); el.classList.add('_4TiedHashAbcdefghijKLm');
 q('.WWWWWWWWWWW- ._3AllInvalidAbcdefghiKL :is(.ValidOne-,.ValidTwo-)');
@@ -8,7 +8,7 @@ const v = obj.Solo; const w = 'file.Solo'; const z = 'a/b.Title';
 const t = `div .cGtmpwuGgRg- ${x.Title} ._9wgVBRkm6zw-`;
 // .Solo comment
 /* .Title comment */
-const tpl = `a ${ f(`b ${ g('.SSSSSSSSSSS-') } c`, {k: 1}) } .cGtmpwuGgRg-`;
-const chain = "q('.cGtmpwuGgRg-.SSSSSSSSSSS-')";
-includes("():is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)");q(".cGtmpwuGgRg-");q(":is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)");
-const chromosomal = '.cGtmpwuGgRg- :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)';
+const tpl = `a ${ f(`b ${ g(':is(.Solo,.SSSSSSSSSSS-)') } c`, {k: 1}) } .cGtmpwuGgRg-`;
+const chain = "q('.cGtmpwuGgRg-:is(.Solo,.SSSSSSSSSSS-)')";
+includes("():is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)");q(".cGtmpwuGgRg-");q(":is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)");
+const chromosomal = '.cGtmpwuGgRg- :is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)';

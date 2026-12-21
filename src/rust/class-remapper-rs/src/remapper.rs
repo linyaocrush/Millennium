@@ -47,7 +47,6 @@ pub(crate) struct TableData {
     pub map: HashMap<Vec<u8>, Vec<u8>>,
     pub multi: HashMap<Vec<u8>, Vec<Vec<u8>>>,
     pub names: HashMap<Vec<u8>, Vec<Vec<u8>>>,
-    pub live: HashSet<Vec<u8>>,
     pub active: bool,
     pub status: String,
 }
@@ -58,7 +57,6 @@ impl TableData {
             map: HashMap::new(),
             multi: HashMap::new(),
             names: HashMap::new(),
-            live: HashSet::new(),
             active: false,
             status,
         }
@@ -97,7 +95,6 @@ impl TableData {
             map: parsed.map,
             multi: parsed.multi,
             names: parsed.names,
-            live,
             active: true,
             status,
         }
@@ -190,6 +187,75 @@ pub(crate) fn skip_comment(text: &[u8], i: usize) -> usize {
         Some(end) => end + 2,
         None => text.len(),
     }
+}
+
+fn is_identifier_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b'$'
+}
+
+fn regex_allowed_after(emitted: &[u8]) -> bool {
+    let mut end = emitted.len();
+    while end > 0 && is_ascii_space(emitted[end - 1]) {
+        end -= 1;
+    }
+    if end == 0 {
+        return true;
+    }
+    let last = emitted[end - 1];
+    if is_identifier_char(last) {
+        let mut begin = end;
+        while begin > 0 && is_identifier_char(emitted[begin - 1]) {
+            begin -= 1;
+        }
+        if begin > 0 && emitted[begin - 1] == b'.' {
+            return false;
+        }
+        let word = &emitted[begin..end];
+        return matches!(
+            word,
+            b"return"
+                | b"typeof"
+                | b"instanceof"
+                | b"in"
+                | b"of"
+                | b"new"
+                | b"delete"
+                | b"void"
+                | b"throw"
+                | b"case"
+                | b"do"
+                | b"else"
+                | b"yield"
+                | b"await"
+        );
+    }
+    b"(,=:[!&|?{};+-*%<>~^".contains(&last)
+}
+
+fn regex_literal_end(script: &[u8], start: usize) -> Option<usize> {
+    let mut in_class = false;
+    let mut i = start + 1;
+    while i < script.len() {
+        let c = script[i];
+        if c == b'\\' {
+            i += 2;
+            continue;
+        }
+        if c == b'\n' || c == b'\r' {
+            return None;
+        }
+        if in_class {
+            if c == b']' {
+                in_class = false;
+            }
+        } else if c == b'[' {
+            in_class = true;
+        } else if c == b'/' {
+            return Some(i + 1);
+        }
+        i += 1;
+    }
+    None
 }
 
 pub(crate) fn skip_url(text: &[u8], i: usize) -> usize {
@@ -444,12 +510,10 @@ impl TableData {
             return Vec::new();
         }
         let mut members = Vec::new();
-        if self.live.contains(token) {
-            let mut member = Vec::with_capacity(token.len() + 1);
-            member.push(b'.');
-            member.extend_from_slice(token);
-            members.push(member);
-        }
+        let mut lead = Vec::with_capacity(token.len() + 1);
+        lead.push(b'.');
+        lead.extend_from_slice(token);
+        members.push(lead);
         for beta_class in named_classes {
             if is_valid_identifier(beta_class) {
                 let mut member = Vec::with_capacity(beta_class.len() + 1);
@@ -492,7 +556,14 @@ impl TableData {
         out
     }
 
-    fn rewrite_selector_unmapped(&self, token: &[u8], counters: &mut Stats, out: &mut Vec<u8>) {
+    fn rewrite_selector_unmapped(
+        &self,
+        selector: &[u8],
+        dot: usize,
+        token: &[u8],
+        counters: &mut Stats,
+        out: &mut Vec<u8>,
+    ) -> Option<usize> {
         let tied = self.expand_multi(token);
         if !tied.is_empty() {
             out.extend_from_slice(&tied);
@@ -504,6 +575,20 @@ impl TableData {
         } else {
             let expanded = self.expand_name(token);
             if !expanded.is_empty() {
+                let expanded_is_list = expanded.starts_with(b":is(");
+                let members = if expanded_is_list {
+                    &expanded[4..expanded.len() - 1]
+                } else {
+                    &[][..]
+                };
+                let already_expanded = expanded_is_list
+                    && out.ends_with(b":is(")
+                    && selector[dot..].starts_with(members)
+                    && selector[dot + members.len()..].starts_with(b")");
+                if already_expanded {
+                    out.extend_from_slice(members);
+                    return Some(dot + members.len());
+                }
                 out.extend_from_slice(&expanded);
                 counters.expanded += 1;
             } else {
@@ -511,6 +596,7 @@ impl TableData {
                 out.extend_from_slice(token);
             }
         }
+        None
     }
 
     pub(crate) fn rewrite_selector(&self, selector: &[u8], counters: &mut Stats) -> Vec<u8> {
@@ -563,11 +649,15 @@ impl TableData {
                         out.push(b'.');
                         out.extend_from_slice(mapped);
                         counters.remapped += 1;
-                    } else {
-                        self.rewrite_selector_unmapped(token, counters, &mut out);
+                        i = j;
+                        continue;
                     }
-                } else {
-                    self.rewrite_selector_unmapped(token, counters, &mut out);
+                }
+                if let Some(next) =
+                    self.rewrite_selector_unmapped(selector, i, token, counters, &mut out)
+                {
+                    i = next;
+                    continue;
                 }
                 i = j;
                 continue;
@@ -697,6 +787,13 @@ impl TableData {
                     out.extend_from_slice(&script[i..stop]);
                     i = stop;
                     continue;
+                }
+                if c == b'/' && regex_allowed_after(&out) {
+                    if let Some(stop) = regex_literal_end(script, i) {
+                        out.extend_from_slice(&script[i..stop]);
+                        i = stop;
+                        continue;
+                    }
                 }
             }
 
@@ -1393,9 +1490,9 @@ mod tests {
 
         assert_eq!(
             data.expand_name(b"Title"),
-            b":is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)"
+            b":is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)"
         );
-        assert_eq!(data.expand_name(b"Solo"), b".SSSSSSSSSSS-");
+        assert_eq!(data.expand_name(b"Solo"), b":is(.Solo,.SSSSSSSSSSS-)");
         assert_eq!(
             data.expand_name(b"DialogButton"),
             b":is(.DialogButton,.DDDDDDDDDDD-)"
@@ -1408,8 +1505,8 @@ mod tests {
         assert_eq!(data.expand_name(b"gpfocuswithin"), b"");
         assert_eq!(data.expand_name(b"Focusable"), b"");
         assert_eq!(data.expand_name(b"Panel"), b"");
-        assert_eq!(data.expand_name(b"Filtered"), b":is(.--ok,._ok2)");
-        assert_eq!(data.expand_name(b"OnlyInvalid"), b"");
+        assert_eq!(data.expand_name(b"Filtered"), b":is(.Filtered,.--ok,._ok2)");
+        assert_eq!(data.expand_name(b"OnlyInvalid"), b".OnlyInvalid");
         assert_eq!(data.expand_name(b"Missing"), b"");
     }
 
@@ -1438,9 +1535,12 @@ mod tests {
 
         assert_eq!(
             rewrite(&data, ".Title{a:b}").0,
-            ":is(.AAAAAAAAAAA-,.BBBBBBBBBBB-){a:b}"
+            ":is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-){a:b}"
         );
-        assert_eq!(rewrite(&data, ".Solo{a:b}").0, ".SSSSSSSSSSS-{a:b}");
+        assert_eq!(
+            rewrite(&data, ".Solo{a:b}").0,
+            ":is(.Solo,.SSSSSSSSSSS-){a:b}"
+        );
         assert_eq!(
             rewrite(&data, ".DialogButton{a:b}").0,
             ":is(.DialogButton,.DDDDDDDDDDD-){a:b}"
@@ -1704,7 +1804,7 @@ mod tests {
             "el.querySelector('.Solo .DialogButton'); a.querySelector(\".Title\");",
             true,
         );
-        assert_eq!(out, "el.querySelector('.SSSSSSSSSSS- :is(.DialogButton,.DDDDDDDDDDD-)'); a.querySelector(\":is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)\");");
+        assert_eq!(out, "el.querySelector(':is(.Solo,.SSSSSSSSSSS-) :is(.DialogButton,.DDDDDDDDDDD-)'); a.querySelector(\":is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)\");");
         assert_eq!(stats.expanded, 3);
 
         let source = format!("includes(\"().Title\");q(\".{STABLE_A}\");q(\".Title\")");
@@ -1714,12 +1814,12 @@ mod tests {
         );
         assert_eq!(
             rewrite_script(&data, &source, true).0,
-            "includes(\"():is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)\");q(\".cGtmpwuGgRg-\");q(\":is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)\")"
+            "includes(\"():is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)\");q(\".cGtmpwuGgRg-\");q(\":is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)\")"
         );
 
         assert_eq!(
             rewrite_script(&data, &format!("q('.{STABLE_A}.Solo')"), true).0,
-            "q('.cGtmpwuGgRg-.SSSSSSSSSSS-')"
+            "q('.cGtmpwuGgRg-:is(.Solo,.SSSSSSSSSSS-)')"
         );
 
         let script = "const v = obj.Solo; const f = 'file.Solo'; const g = 'a/b.Title';";
@@ -1739,12 +1839,12 @@ mod tests {
         assert_eq!(rewrite_script(&data, script, true).0, script);
         assert_eq!(
             rewrite_script(&data, "q(`.Solo ${x.Title} .Solo`)", true).0,
-            "q(`.SSSSSSSSSSS- ${x.Title} .SSSSSSSSSSS-`)"
+            "q(`:is(.Solo,.SSSSSSSSSSS-) ${x.Title} :is(.Solo,.SSSSSSSSSSS-)`)"
         );
         let script = "const s = `a ${ f(`b ${ g('.Solo') } c`, {k: 1}) } .Solo`;";
         assert_eq!(
             rewrite_script(&data, script, true).0,
-            "const s = `a ${ f(`b ${ g('.SSSSSSSSSSS-') } c`, {k: 1}) } .SSSSSSSSSSS-`;"
+            "const s = `a ${ f(`b ${ g(':is(.Solo,.SSSSSSSSSSS-)') } c`, {k: 1}) } :is(.Solo,.SSSSSSSSSSS-)`;"
         );
         assert_eq!(
             rewrite_script(&data, &format!("const s = `${{'.{STABLE_A}'}}`;"), true).0,
@@ -1763,14 +1863,14 @@ mod tests {
         let data = sample_table();
         let script = "const f = 'escaped \\' .Solo'; const g = \"double \\\" .Title\";";
         let (out, stats) = rewrite_script(&data, script, true);
-        assert_eq!(out, "const f = 'escaped \\' .SSSSSSSSSSS-'; const g = \"double \\\" :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)\";");
+        assert_eq!(out, "const f = 'escaped \\' :is(.Solo,.SSSSSSSSSSS-)'; const g = \"double \\\" :is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)\";");
         assert_eq!(stats.expanded, 2);
 
         let script = "// line comment .Solo\n/* block .Title */\nconst x = '.Solo';";
         let (out, stats) = rewrite_script(&data, script, true);
         assert_eq!(
             out,
-            "// line comment .Solo\n/* block .Title */\nconst x = '.SSSSSSSSSSS-';"
+            "// line comment .Solo\n/* block .Title */\nconst x = ':is(.Solo,.SSSSSSSSSSS-)';"
         );
         assert_eq!(stats.expanded, 1);
 
@@ -1778,13 +1878,13 @@ mod tests {
         let (out, stats) = rewrite_script(&data, script, true);
         assert_eq!(
             out,
-            "const s = `${ {a: {b: '.SSSSSSSSSSS-'}}.a.b } :is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)`;"
+            "const s = `${ {a: {b: ':is(.Solo,.SSSSSSSSSSS-)'}}.a.b } :is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)`;"
         );
         assert_eq!(stats.expanded, 2);
 
         let script = "const s = `a ${ x } // .Solo`;";
         let (out, stats) = rewrite_script(&data, script, true);
-        assert_eq!(out, "const s = `a ${ x } // .SSSSSSSSSSS-`;");
+        assert_eq!(out, "const s = `a ${ x } // :is(.Solo,.SSSSSSSSSSS-)`;");
         assert_eq!(stats.expanded, 1);
 
         let script = format!("const a = '.{STABLE_A}\n");
@@ -1795,7 +1895,7 @@ mod tests {
         let (out, stats) = rewrite_script(&data, &script, true);
         assert_eq!(
             out,
-            format!("const b = `._9wgVBRkm6zw- ${{ q('.SSSSSSSSSSS-')\n")
+            format!("const b = `._9wgVBRkm6zw- ${{ q(':is(.Solo,.SSSSSSSSSSS-)')\n")
         );
         assert_eq!(stats.remapped, 1);
         assert_eq!(stats.expanded, 1);
@@ -1834,7 +1934,7 @@ mod tests {
 
         let script = format!("q('.{STABLE_A}.Title'); q('.Title:is(.Solo)');");
         let (out, stats) = rewrite_script(&data, &script, true);
-        assert_eq!(out, "q('.cGtmpwuGgRg-:is(.AAAAAAAAAAA-,.BBBBBBBBBBB-)'); q(':is(.AAAAAAAAAAA-,.BBBBBBBBBBB-):is(.SSSSSSSSSSS-)');");
+        assert_eq!(out, "q('.cGtmpwuGgRg-:is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-)'); q(':is(.Title,.AAAAAAAAAAA-,.BBBBBBBBBBB-):is(:is(.Solo,.SSSSSSSSSSS-))');");
         assert_eq!(stats.remapped, 1);
         assert_eq!(stats.expanded, 3);
     }
