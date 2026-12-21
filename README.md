@@ -1,28 +1,28 @@
 <!-- Language switcher: BEGIN -->
 <p align="center">
-  <a href="./readme-en-US.md"><img src="https://img.shields.io/badge/English-6e7681?style=flat-square" alt="English" /></a>
+  <a href=".github/docs/readme/readme-en-US.md"><img src="https://img.shields.io/badge/English-6e7681?style=flat-square" alt="English" /></a>
   <a href="./README.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-1a9fff?style=flat-square" alt="简体中文" /></a>
-  <a href="./readme-zh-TW.md"><img src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="繁體中文" /></a>
-  <a href="./readme-pt-BR.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs%20%28BR%29-6e7681?style=flat-square" alt="Português (BR)" /></a>
-  <a href="./readme-es-ES.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-6e7681?style=flat-square" alt="Español" /></a>
-  <a href="./readme-es-419.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol%20%28LatAm%29-6e7681?style=flat-square" alt="Español (LatAm)" /></a>
-  <a href="./readme-bg-BG.md"><img src="https://img.shields.io/badge/%D0%91%D1%8A%D0%BB%D0%B3%D0%B0%D1%80%D1%81%D0%BA%D0%B8-6e7681?style=flat-square" alt="Български" /></a>
-  <a href="./readme-da-DK.md"><img src="https://img.shields.io/badge/Dansk-6e7681?style=flat-square" alt="Dansk" /></a>
-  <a href="./readme-nl-NL.md"><img src="https://img.shields.io/badge/Nederlands-6e7681?style=flat-square" alt="Nederlands" /></a>
-  <a href="./readme-fr-FR.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7681?style=flat-square" alt="Français" /></a>
-  <a href="./readme-de-DE.md"><img src="https://img.shields.io/badge/Deutsch-6e7681?style=flat-square" alt="Deutsch" /></a>
-  <a href="./readme-hu-HU.md"><img src="https://img.shields.io/badge/Magyar-6e7681?style=flat-square" alt="Magyar" /></a>
-  <a href="./readme-id-ID.md"><img src="https://img.shields.io/badge/Indonesia-6e7681?style=flat-square" alt="Indonesia" /></a>
-  <a href="./readme-it-IT.md"><img src="https://img.shields.io/badge/Italiano-6e7681?style=flat-square" alt="Italiano" /></a>
-  <a href="./readme-ja-JP.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-6e7681?style=flat-square" alt="日本語" /></a>
-  <a href="./readme-ko-KR.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-6e7681?style=flat-square" alt="한국어" /></a>
-  <a href="./readme-nb-NO.md"><img src="https://img.shields.io/badge/Norsk-6e7681?style=flat-square" alt="Norsk" /></a>
-  <a href="./readme-pl-PL.md"><img src="https://img.shields.io/badge/Polski-6e7681?style=flat-square" alt="Polski" /></a>
-  <a href="./readme-ru-RU.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7681?style=flat-square" alt="Русский" /></a>
-  <a href="./readme-sv-SE.md"><img src="https://img.shields.io/badge/Svenska-6e7681?style=flat-square" alt="Svenska" /></a>
-  <a href="./readme-tr-TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-6e7681?style=flat-square" alt="Türkçe" /></a>
-  <a href="./readme-uk-UA.md"><img src="https://img.shields.io/badge/%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-6e7681?style=flat-square" alt="Українська" /></a>
-  <a href="./readme-vi-VN.md"><img src="https://img.shields.io/badge/Ti%E1%BA%BFng%20Vi%E1%BB%87t-6e7681?style=flat-square" alt="Tiếng Việt" /></a>
+  <a href=".github/docs/readme/readme-zh-TW.md"><img src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="繁體中文" /></a>
+  <a href=".github/docs/readme/readme-pt-BR.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs%20%28BR%29-6e7681?style=flat-square" alt="Português (BR)" /></a>
+  <a href=".github/docs/readme/readme-es-ES.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-6e7681?style=flat-square" alt="Español" /></a>
+  <a href=".github/docs/readme/readme-es-419.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol%20%28LatAm%29-6e7681?style=flat-square" alt="Español (LatAm)" /></a>
+  <a href=".github/docs/readme/readme-bg-BG.md"><img src="https://img.shields.io/badge/%D0%91%D1%8A%D0%BB%D0%B3%D0%B0%D1%80%D1%81%D0%BA%D0%B8-6e7681?style=flat-square" alt="Български" /></a>
+  <a href=".github/docs/readme/readme-da-DK.md"><img src="https://img.shields.io/badge/Dansk-6e7681?style=flat-square" alt="Dansk" /></a>
+  <a href=".github/docs/readme/readme-nl-NL.md"><img src="https://img.shields.io/badge/Nederlands-6e7681?style=flat-square" alt="Nederlands" /></a>
+  <a href=".github/docs/readme/readme-fr-FR.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7681?style=flat-square" alt="Français" /></a>
+  <a href=".github/docs/readme/readme-de-DE.md"><img src="https://img.shields.io/badge/Deutsch-6e7681?style=flat-square" alt="Deutsch" /></a>
+  <a href=".github/docs/readme/readme-hu-HU.md"><img src="https://img.shields.io/badge/Magyar-6e7681?style=flat-square" alt="Magyar" /></a>
+  <a href=".github/docs/readme/readme-id-ID.md"><img src="https://img.shields.io/badge/Indonesia-6e7681?style=flat-square" alt="Indonesia" /></a>
+  <a href=".github/docs/readme/readme-it-IT.md"><img src="https://img.shields.io/badge/Italiano-6e7681?style=flat-square" alt="Italiano" /></a>
+  <a href=".github/docs/readme/readme-ja-JP.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-6e7681?style=flat-square" alt="日本語" /></a>
+  <a href=".github/docs/readme/readme-ko-KR.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-6e7681?style=flat-square" alt="한국어" /></a>
+  <a href=".github/docs/readme/readme-nb-NO.md"><img src="https://img.shields.io/badge/Norsk-6e7681?style=flat-square" alt="Norsk" /></a>
+  <a href=".github/docs/readme/readme-pl-PL.md"><img src="https://img.shields.io/badge/Polski-6e7681?style=flat-square" alt="Polski" /></a>
+  <a href=".github/docs/readme/readme-ru-RU.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7681?style=flat-square" alt="Русский" /></a>
+  <a href=".github/docs/readme/readme-sv-SE.md"><img src="https://img.shields.io/badge/Svenska-6e7681?style=flat-square" alt="Svenska" /></a>
+  <a href=".github/docs/readme/readme-tr-TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-6e7681?style=flat-square" alt="Türkçe" /></a>
+  <a href=".github/docs/readme/readme-uk-UA.md"><img src="https://img.shields.io/badge/%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-6e7681?style=flat-square" alt="Українська" /></a>
+  <a href=".github/docs/readme/readme-vi-VN.md"><img src="https://img.shields.io/badge/Ti%E1%BA%BFng%20Vi%E1%BB%87t-6e7681?style=flat-square" alt="Tiếng Việt" /></a>
 </p>
 <!-- Language switcher: END -->
 

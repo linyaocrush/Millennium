@@ -33,7 +33,7 @@
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -48,7 +48,7 @@
   <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/%D0%9D%D0%B0%D1%87%D0%B0%D0%BB%D0%BE-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Начало" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Документация" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%D0%A0%D0%B0%D0%B7%D0%BB%D0%B8%D0%BA%D0%B8%20%D0%B2%D1%8A%D0%B2%20fork-%D0%B0-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Разлики във fork-а" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%D0%A0%D0%B0%D0%B7%D0%BB%D0%B8%D0%BA%D0%B8%20%D0%B2%D1%8A%D0%B2%20fork-%D0%B0-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Разлики във fork-а" /></a>
 </p>
 
 <br />
@@ -58,7 +58,7 @@
 </div>
 
 > [!NOTE]
-> Това хранилище е **личен fork** на [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) и не е официалното хранилище. Връзките към началната страница, Discord и документацията водят към **официални** ресурси. Вижте [разликите във fork-а](.github/docs/FORK_DIFFERENCES.md) за промените в този fork.
+> Това хранилище е **личен fork** на [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) и не е официалното хранилище. Връзките към началната страница, Discord и документацията водят към **официални** ресурси. Вижте [разликите във fork-а](../FORK_DIFFERENCES.md) за промените в този fork.
 
 ## ✨ Функции
 
@@ -93,21 +93,21 @@ Millennium е пакетиран и пренесен в следните вън�
 
 ## 🛠️ Изграждане от изходен код
 
-Вижте [BUILDING.md](.github/docs/BUILDING.md) за инструкции за изграждане на всички поддържани платформи.
+Вижте [BUILDING.md](../BUILDING.md) за инструкции за изграждане на всички поддържани платформи.
 
 ## 🌐 Езикова поддръжка
 
 Millennium поддържа езиците, изброени в горната част на тази страница. Всички поддържани езици вече имат **100% покритие на превода**; липсващите ключове се заменят с английски.
 
-Преводите се намират в [src/locales](./src/locales) и се базират на [english.json](./src/locales/english.json). Добавяйте или подобрявайте преводи там и регистрирайте нови езици в [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts).
+Преводите се намират в [src/locales](../../../src/locales) и се базират на [english.json](../../../src/locales/english.json). Добавяйте или подобрявайте преводи там и регистрирайте нови езици в [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts).
 
 > [!NOTE]
 > Поддържат се само официалните езици на Steam. Английският се поддържа от SteamClientHomebrew; всички останали езици се поддържат от общността.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="Покритие на превода за всички поддържани езици" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="Покритие на превода за всички поддържани езици" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
@@ -117,7 +117,7 @@ Millennium поддържа езиците, изброени в горната �
 
 ## 📄 Лиценз
 
-Лицензирано под [MIT лиценза](./LICENSE.md).
+Лицензирано под [MIT лиценза](../../../LICENSE.md).
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />

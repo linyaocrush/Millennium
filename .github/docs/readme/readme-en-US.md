@@ -1,6 +1,6 @@
 <!-- Language switcher: BEGIN -->
 <p align="center">
-  <a href="./readme-en-US.md"><img src="https://img.shields.io/badge/English-6e7681?style=flat-square" alt="English" /></a>
+  <a href="./readme-en-US.md"><img src="https://img.shields.io/badge/English-1a9fff?style=flat-square" alt="English" /></a>
   <a href="./readme-zh-CN.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="简体中文" /></a>
   <a href="./readme-zh-TW.md"><img src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="繁體中文" /></a>
   <a href="./readme-pt-BR.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs%20%28BR%29-6e7681?style=flat-square" alt="Português (BR)" /></a>
@@ -13,7 +13,7 @@
   <a href="./readme-de-DE.md"><img src="https://img.shields.io/badge/Deutsch-6e7681?style=flat-square" alt="Deutsch" /></a>
   <a href="./readme-hu-HU.md"><img src="https://img.shields.io/badge/Magyar-6e7681?style=flat-square" alt="Magyar" /></a>
   <a href="./readme-id-ID.md"><img src="https://img.shields.io/badge/Indonesia-6e7681?style=flat-square" alt="Indonesia" /></a>
-  <a href="./readme-it-IT.md"><img src="https://img.shields.io/badge/Italiano-1a9fff?style=flat-square" alt="Italiano" /></a>
+  <a href="./readme-it-IT.md"><img src="https://img.shields.io/badge/Italiano-6e7681?style=flat-square" alt="Italiano" /></a>
   <a href="./readme-ja-JP.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-6e7681?style=flat-square" alt="日本語" /></a>
   <a href="./readme-ko-KR.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-6e7681?style=flat-square" alt="한국어" /></a>
   <a href="./readme-nb-NO.md"><img src="https://img.shields.io/badge/Norsk-6e7681?style=flat-square" alt="Norsk" /></a>
@@ -28,12 +28,12 @@
 
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Framework%20di%20modding%20open%20source%20per%20il%20client%20Steam&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Open-source%20modding%20framework%20for%20the%20Steam%20Client&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
 
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -45,79 +45,79 @@
 </p>
 
 <p>
-  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/Pagina%20iniziale-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Pagina iniziale" /></a>
+  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/Homepage-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Homepage" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/Documentazione-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentazione" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Differenze%20del%20fork-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Differenze del fork" /></a>
+  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/Documentation-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentation" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Fork%20Differences-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Fork Differences" /></a>
 </p>
 
 <br />
 
-<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="Anteprima della pagina delle impostazioni di Millennium" width="86%" />
+<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="Millennium settings page preview" width="86%" />
 
 </div>
 
 > [!NOTE]
-> Questo repository è un **fork personale** di [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) e non è il repository ufficiale. I link a homepage, Discord e documentazione puntano a risorse **ufficiali**. Consulta le [differenze del fork](.github/docs/FORK_DIFFERENCES.md) per le modifiche di questo fork.
+> This repository is a **personal fork** of [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) and is not the official repository. The homepage, Discord, and documentation links point to **official** resources. See [fork differences](../FORK_DIFFERENCES.md) for changes in this fork.
 
-## ✨ Funzionalità
+## ✨ Features
 
-- 🎨 **CSS e temi personalizzati** — editor CSS integrato con modifica in tempo reale
-- 🧩 **Supporto ai plugin** — prendi il controllo completo di Steam con potenti plugin
-- ⚡ **Estremamente ottimizzato** — impronta minima e prestazioni elevate
-- 🛡️ **Privacy al primo posto** — blocca analisi e segnalazioni di crash di Steam fin dall'inizio, senza telemetria integrata
-- 📦 **Completamente portatile** — tutto risiede in un'unica installazione autonoma
-- 🚀 **Mantenuto attivamente** — la maggior parte dei bug comuni viene corretta in poche ore
-- 💙 **Tuo** — usalo come *tu* preferisci
+- 🎨 **Custom CSS & themes** — built-in CSS editor with live editing
+- 🧩 **Plugin support** — take full control of Steam with powerful plugins
+- ⚡ **Extremely optimized** — tiny footprint and high performance
+- 🛡️ **Privacy-first** — blocks Steam analytics and crash reporting out of the box, with zero built-in telemetry
+- 📦 **Fully portable** — everything lives in one self-contained setup
+- 🚀 **Actively maintained** — most common bugs are fixed within hours
+- 💙 **Yours** — use it the way *you* want
 
-## 🚀 Installazione
+## 🚀 Installation
 
-Installa Millennium in pochi passaggi. Per istruzioni dettagliate, consulta la [guida all'installazione](https://docs.steambrew.app/users/getting-started/installation) ufficiale.
+Installing Millennium takes only a few steps. For detailed instructions, see the official [installation guide](https://docs.steambrew.app/users/getting-started/installation).
 
 <p align="center">
   <a href="https://docs.steambrew.app/users/getting-started/installation">
-    <img src="https://img.shields.io/badge/Guida%20all%27installazione-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Guida all'installazione" />
+    <img src="https://img.shields.io/badge/Installation%20Guide-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Installation Guide" />
   </a>
 </p>
 
-## 📦 Stato del packaging
+## 📦 Packaging Status
 
-Millennium è pacchettizzato e portato nei seguenti repository esterni. SteamClientHomebrew mantiene solo alcune varianti; tutti gli altri pacchetti sono mantenuti dalla community.
+Millennium is packaged and ported in the following external repositories. SteamClientHomebrew maintains only some derivatives; all other packages are community-maintained.
 
-| Piattaforma | Pacchetto |
+| Platform | Package |
 | :--- | :--- |
 | **NixOS** | [GitHub Discussions #832](https://github.com/SteamClientHomebrew/Millennium/discussions/832) |
 | **Arch Linux (AUR)** | [GitHub Discussions #833](https://github.com/SteamClientHomebrew/Millennium/discussions/833) |
 
-Puoi inviare un pacchetto esterno tramite una Pull Request.
+You can submit an external package via a Pull Request.
 
-## 🛠️ Compilare dai sorgenti
+## 🛠️ Build from Source
 
-Consulta [BUILDING.md](.github/docs/BUILDING.md) per le istruzioni di compilazione su tutte le piattaforme supportate.
+See [BUILDING.md](../BUILDING.md) for build instructions on every supported platform.
 
-## 🌐 Supporto delle lingue
+## 🌐 Language Support
 
-Millennium supporta le lingue elencate nella parte superiore di questa pagina. Tutte le lingue supportate ora hanno una **copertura delle traduzioni del 100%**; le chiavi mancanti usano l'inglese come fallback.
+Millennium supports the languages listed at the top of this page. Every supported language now has **100% translation coverage**; any missing key falls back to English.
 
-Le traduzioni si trovano in [src/locales](./src/locales) e si basano su [english.json](./src/locales/english.json). Aggiungi o migliora le traduzioni lì, poi registra le nuove lingue in [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts).
+Translations live in [src/locales](../../../src/locales) and are based on [english.json](../../../src/locales/english.json). Add or improve translations there, then register new locales in [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts).
 
 > [!NOTE]
-> Sono supportate solo le lingue ufficiali di Steam. L'inglese è mantenuto da SteamClientHomebrew; tutte le altre lingue sono mantenute dalla community.
+> Only official Steam languages are supported. English is maintained by SteamClientHomebrew; all other locales are community-maintained.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="Copertura delle traduzioni per tutte le lingue supportate" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="Translation coverage for all supported languages" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
-## 💝 Sponsor
+## 💝 Sponsors
 
-La firma del codice gratuita su Windows è fornita da [SignPath.io](https://signpath.io/), con certificati rilasciati dalla [SignPath Foundation](https://signpath.org/).
+Free code signing on Windows is provided by [SignPath.io](https://signpath.io/), with certificates issued by the [SignPath Foundation](https://signpath.org/).
 
-## 📄 Licenza
+## 📄 License
 
-Distribuito sotto la [licenza MIT](./LICENSE.md).
+Licensed under the [MIT License](../../../LICENSE.md).
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />

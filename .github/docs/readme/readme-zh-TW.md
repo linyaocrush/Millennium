@@ -33,7 +33,7 @@
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -48,7 +48,7 @@
   <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/%E9%A6%96%E9%A0%81-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="首頁" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/%E6%96%87%E4%BB%B6-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="文件" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%E8%88%87%E5%8E%9F%E7%89%88%E7%9A%84%E5%B7%AE%E7%95%B0-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="與原版的差異" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%E8%88%87%E5%8E%9F%E7%89%88%E7%9A%84%E5%B7%AE%E7%95%B0-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="與原版的差異" /></a>
 </p>
 
 <br />
@@ -58,7 +58,7 @@
 </div>
 
 > [!NOTE]
-> 本專案是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的**個人修改版（Fork）**，並非官方倉庫。上方的主頁、Discord 與文件連結均指向**官方**資源；本專案與原版的差異請參閱 [與原版的差異](.github/docs/FORK_DIFFERENCES.md)。
+> 本專案是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的**個人修改版（Fork）**，並非官方倉庫。上方的主頁、Discord 與文件連結均指向**官方**資源；本專案與原版的差異請參閱 [與原版的差異](../FORK_DIFFERENCES.md)。
 
 ## ✨ 功能特色
 
@@ -93,21 +93,21 @@ Millennium 已被封裝/移植到以下外部倉庫。SteamClientHomebrew **僅�
 
 ## 🛠️ 從原始碼建置
 
-各受支援平台的建置說明請參閱 [BUILDING.md](.github/docs/BUILDING.md)。
+各受支援平台的建置說明請參閱 [BUILDING.md](../BUILDING.md)。
 
 ## 🌐 語言支援
 
 Millennium 支援本頁頂部列出的所有語言。目前所有受支援語言的翻譯覆蓋率均為 **100%**，缺少的鍵值會回退為英文。
 
-翻譯檔案位於 [src/locales](./src/locales)，以 [english.json](./src/locales/english.json) 為基礎。你可以在其中新增或改進翻譯，並在 [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts) 中註冊新的語言地區。
+翻譯檔案位於 [src/locales](../../../src/locales)，以 [english.json](../../../src/locales/english.json) 為基礎。你可以在其中新增或改進翻譯，並在 [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts) 中註冊新的語言地區。
 
 > [!NOTE]
 > 僅支援 Steam 官方提供的語言。英文由 SteamClientHomebrew 維護，其他語言地區均由社群維護。
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="所有受支援語言的翻譯覆蓋率" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="所有受支援語言的翻譯覆蓋率" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
@@ -117,7 +117,7 @@ Windows 上的免費程式碼簽章由 [SignPath.io](https://signpath.io/) 提�
 
 ## 📄 授權條款
 
-本專案依 [MIT 授權條款](./LICENSE.md) 授權。
+本專案依 [MIT 授權條款](../../../LICENSE.md) 授權。
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />

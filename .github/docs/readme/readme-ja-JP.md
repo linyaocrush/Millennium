@@ -33,7 +33,7 @@
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -48,7 +48,7 @@
   <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/%E3%83%9B%E3%83%BC%E3%83%A0%E3%83%9A%E3%83%BC%E3%82%B8-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="ホームページ" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/%E3%83%89%E3%82%AD%E3%83%A5%E3%83%A1%E3%83%B3%E3%83%88-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="ドキュメント" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%E3%83%95%E3%82%A9%E3%83%BC%E3%82%AF%E3%81%A8%E3%81%AE%E5%B7%AE%E5%88%86-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="フォークとの差分" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%E3%83%95%E3%82%A9%E3%83%BC%E3%82%AF%E3%81%A8%E3%81%AE%E5%B7%AE%E5%88%86-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="フォークとの差分" /></a>
 </p>
 
 <br />
@@ -58,7 +58,7 @@
 </div>
 
 > [!NOTE]
-> このリポジトリは [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) の**個人的なフォーク**であり、公式リポジトリではありません。ホームページ、Discord、ドキュメントへのリンクは**公式**のリソースを指しています。このフォークでの変更点については [フォークとの差分](.github/docs/FORK_DIFFERENCES.md) をご覧ください。
+> このリポジトリは [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) の**個人的なフォーク**であり、公式リポジトリではありません。ホームページ、Discord、ドキュメントへのリンクは**公式**のリソースを指しています。このフォークでの変更点については [フォークとの差分](../FORK_DIFFERENCES.md) をご覧ください。
 
 ## ✨ 機能
 
@@ -93,21 +93,21 @@ Pull Request で外部パッケージを提出できます。
 
 ## 🛠️ ソースからビルド
 
-対応プラットフォームごとのビルド手順は [BUILDING.md](.github/docs/BUILDING.md) をご覧ください。
+対応プラットフォームごとのビルド手順は [BUILDING.md](../BUILDING.md) をご覧ください。
 
 ## 🌐 言語対応
 
 Millennium はこのページの上部に記載された言語に対応しています。対応するすべての言語で**翻訳カバレッジが 100%** になり、キーが欠けている場合は英語にフォールバックします。
 
-翻訳は [src/locales](./src/locales) にあり、[english.json](./src/locales/english.json) をベースにしています。翻訳の追加・改善はそちらで行い、新しい言語は [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts) に登録してください。
+翻訳は [src/locales](../../../src/locales) にあり、[english.json](../../../src/locales/english.json) をベースにしています。翻訳の追加・改善はそちらで行い、新しい言語は [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts) に登録してください。
 
 > [!NOTE]
 > 対応しているのは Steam 公式の言語のみです。英語は SteamClientHomebrew が維持し、その他の言語はコミュニティが維持しています。
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="すべての対応言語の翻訳カバレッジ" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="すべての対応言語の翻訳カバレッジ" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
@@ -117,7 +117,7 @@ Windows での無料コード署名は [SignPath.io](https://signpath.io/) に�
 
 ## 📄 ライセンス
 
-[MIT ライセンス](./LICENSE.md) の下でライセンスされています。
+[MIT ライセンス](../../../LICENSE.md) の下でライセンスされています。
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />

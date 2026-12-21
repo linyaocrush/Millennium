@@ -20,20 +20,20 @@
   <a href="./readme-pl-PL.md"><img src="https://img.shields.io/badge/Polski-6e7681?style=flat-square" alt="Polski" /></a>
   <a href="./readme-ru-RU.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7681?style=flat-square" alt="Русский" /></a>
   <a href="./readme-sv-SE.md"><img src="https://img.shields.io/badge/Svenska-6e7681?style=flat-square" alt="Svenska" /></a>
-  <a href="./readme-tr-TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-1a9fff?style=flat-square" alt="Türkçe" /></a>
+  <a href="./readme-tr-TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-6e7681?style=flat-square" alt="Türkçe" /></a>
   <a href="./readme-uk-UA.md"><img src="https://img.shields.io/badge/%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-6e7681?style=flat-square" alt="Українська" /></a>
-  <a href="./readme-vi-VN.md"><img src="https://img.shields.io/badge/Ti%E1%BA%BFng%20Vi%E1%BB%87t-6e7681?style=flat-square" alt="Tiếng Việt" /></a>
+  <a href="./readme-vi-VN.md"><img src="https://img.shields.io/badge/Ti%E1%BA%BFng%20Vi%E1%BB%87t-1a9fff?style=flat-square" alt="Tiếng Việt" /></a>
 </p>
 <!-- Language switcher: END -->
 
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Steam%20istemcisi%20i%C3%A7in%20a%C3%A7%C4%B1k%20kaynak%20modlama%20%C3%A7er%C3%A7evesi&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Khung%20mod%20m%C3%A3%20ngu%E1%BB%93n%20m%E1%BB%9F%20cho%20%E1%BB%A9ng%20d%E1%BB%A5ng%20Steam&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
 
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -45,79 +45,79 @@
 </p>
 
 <p>
-  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/Ana%20sayfa-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Ana sayfa" /></a>
+  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/Trang%20ch%E1%BB%A7-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Trang chủ" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/Belgeler-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Belgeler" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/%C3%87atal%20farkl%C4%B1l%C4%B1klar%C4%B1-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Çatal farklılıkları" /></a>
+  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/T%C3%A0i%20li%E1%BB%87u-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Tài liệu" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Kh%C3%A1c%20bi%E1%BB%87t%20b%E1%BA%A3n%20fork-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Khác biệt bản fork" /></a>
 </p>
 
 <br />
 
-<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="Millennium ayarlar sayfası önizlemesi" width="86%" />
+<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="Xem trước trang cài đặt của Millennium" width="86%" />
 
 </div>
 
 > [!NOTE]
-> Bu depo [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) projesinin **kişisel bir çatalıdır** ve resmi depo değildir. Ana sayfa, Discord ve belge bağlantıları **resmi** kaynaklara yönlendirir. Bu çataldaki değişiklikler için [çatal farklılıkları](.github/docs/FORK_DIFFERENCES.md) sayfasına bakın.
+> Kho lưu trữ này là **bản fork cá nhân** của [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) và không phải kho lưu trữ chính thức. Các liên kết trang chủ, Discord và tài liệu trỏ đến tài nguyên **chính thức**. Xem [khác biệt của bản fork](../FORK_DIFFERENCES.md) để biết các thay đổi trong bản fork này.
 
-## ✨ Özellikler
+## ✨ Tính năng
 
-- 🎨 **Özel CSS ve temalar** — canlı düzenlemeli yerleşik CSS düzenleyici
-- 🧩 **Eklenti desteği** — güçlü eklentilerle Steam üzerinde tam kontrol sağlayın
-- ⚡ **Son derece optimize** — küçük boyut ve yüksek performans
-- 🛡️ **Önce gizlilik** — Steam analizlerini ve çökme raporlarını baştan engeller, yerleşik telemetri içermez
-- 📦 **Tamamen taşınabilir** — her şey tek bir bağımsız kurulumda bulunur
-- 🚀 **Aktif olarak bakımı yapılır** — en yaygın hatalar birkaç saat içinde düzeltilir
-- 💙 **Sizin** — *siz* nasıl isterseniz öyle kullanın
+- 🎨 **CSS và giao diện tùy chỉnh** — trình chỉnh sửa CSS tích hợp với chỉnh sửa trực tiếp
+- 🧩 **Hỗ trợ tiện ích** — kiểm soát hoàn toàn Steam bằng các tiện ích mạnh mẽ
+- ⚡ **Tối ưu cực cao** — dung lượng nhỏ và hiệu năng cao
+- 🛡️ **Ưu tiên quyền riêng tư** — chặn phân tích và báo cáo sự cố của Steam ngay từ đầu, không có telemetry tích hợp
+- 📦 **Hoàn toàn di động** — mọi thứ nằm trong một cài đặt tự chứa duy nhất
+- 🚀 **Được duy trì tích cực** — hầu hết các lỗi phổ biến được sửa trong vài giờ
+- 💙 **Của bạn** — sử dụng theo cách *bạn* muốn
 
-## 🚀 Kurulum
+## 🚀 Cài đặt
 
-Millennium'ı kurmak yalnızca birkaç adım sürer. Ayrıntılı talimatlar için resmi [kurulum kılavuzuna](https://docs.steambrew.app/users/getting-started/installation) bakın.
+Cài đặt Millennium chỉ mất vài bước. Để xem hướng dẫn chi tiết, hãy đọc [hướng dẫn cài đặt](https://docs.steambrew.app/users/getting-started/installation) chính thức.
 
 <p align="center">
   <a href="https://docs.steambrew.app/users/getting-started/installation">
-    <img src="https://img.shields.io/badge/Kurulum%20K%C4%B1lavuzu-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Kurulum Kılavuzu" />
+    <img src="https://img.shields.io/badge/H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20c%C3%A0i%20%C4%91%E1%BA%B7t-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Hướng dẫn cài đặt" />
   </a>
 </p>
 
-## 📦 Paketleme Durumu
+## 📦 Trạng thái đóng gói
 
-Millennium aşağıdaki harici depolarda paketlenir ve taşınır. SteamClientHomebrew yalnızca bazı türevleri sürdürür; diğer tüm paketler topluluk tarafından sürdürülür.
+Millennium được đóng gói và chuyển sang các kho lưu trữ bên ngoài sau. SteamClientHomebrew chỉ duy trì một số biến thể; tất cả các gói khác do cộng đồng duy trì.
 
-| Platform | Paket |
+| Nền tảng | Gói |
 | :--- | :--- |
 | **NixOS** | [GitHub Discussions #832](https://github.com/SteamClientHomebrew/Millennium/discussions/832) |
 | **Arch Linux (AUR)** | [GitHub Discussions #833](https://github.com/SteamClientHomebrew/Millennium/discussions/833) |
 
-Pull Request aracılığıyla harici bir paket gönderebilirsiniz.
+Bạn có thể gửi gói bên ngoài thông qua Pull Request.
 
-## 🛠️ Kaynaktan Derleme
+## 🛠️ Xây dựng từ mã nguồn
 
-Desteklenen tüm platformlardaki derleme talimatları için [BUILDING.md](.github/docs/BUILDING.md) dosyasına bakın.
+Xem [BUILDING.md](../BUILDING.md) để biết hướng dẫn xây dựng trên mọi nền tảng được hỗ trợ.
 
-## 🌐 Dil Desteği
+## 🌐 Hỗ trợ ngôn ngữ
 
-Millennium bu sayfanın üst kısmında listelenen dilleri destekler. Desteklenen tüm diller artık **%100 çeviri kapsamına** sahiptir; eksik anahtarlar İngilizceye geri döner.
+Millennium hỗ trợ các ngôn ngữ được liệt kê ở đầu trang này. Tất cả ngôn ngữ được hỗ trợ hiện có **độ phủ dịch 100%**; khóa còn thiếu sẽ quay về tiếng Anh.
 
-Çeviriler [src/locales](./src/locales) içinde bulunur ve [english.json](./src/locales/english.json) temel alınır. Orada çeviri ekleyin veya iyileştirin, ardından yeni dilleri [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts) içinde kaydedin.
+Bản dịch nằm trong [src/locales](../../../src/locales) và dựa trên [english.json](../../../src/locales/english.json). Thêm hoặc cải thiện bản dịch tại đó, sau đó đăng ký ngôn ngữ mới trong [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts).
 
 > [!NOTE]
-> Yalnızca resmi Steam dilleri desteklenir. İngilizce SteamClientHomebrew tarafından sürdürülür; diğer tüm diller topluluk tarafından sürdürülür.
+> Chỉ hỗ trợ các ngôn ngữ chính thức của Steam. Tiếng Anh do SteamClientHomebrew duy trì; tất cả ngôn ngữ khác do cộng đồng duy trì.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="Desteklenen tüm diller için çeviri kapsamı" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="Độ phủ dịch cho tất cả ngôn ngữ được hỗ trợ" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
-## 💝 Sponsorlar
+## 💝 Nhà tài trợ
 
-Windows'ta ücretsiz kod imzalama [SignPath.io](https://signpath.io/) tarafından sağlanır, sertifikalar [SignPath Foundation](https://signpath.org/) tarafından verilir.
+Việc ký mã miễn phí trên Windows được cung cấp bởi [SignPath.io](https://signpath.io/), với chứng chỉ do [SignPath Foundation](https://signpath.org/) cấp.
 
-## 📄 Lisans
+## 📄 Giấy phép
 
-[MIT Lisansı](./LICENSE.md) altında lisanslanmıştır.
+Được cấp phép theo [Giấy phép MIT](../../../LICENSE.md).
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />

@@ -33,7 +33,7 @@
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -48,7 +48,7 @@
   <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/Accueil-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Accueil" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/Documentation-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentation" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Diff%C3%A9rences%20du%20fork-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Différences du fork" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Diff%C3%A9rences%20du%20fork-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Différences du fork" /></a>
 </p>
 
 <br />
@@ -58,7 +58,7 @@
 </div>
 
 > [!NOTE]
-> Ce dépôt est un **fork personnel** de [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) et n'est pas le dépôt officiel. Les liens vers la page d'accueil, Discord et la documentation pointent vers des ressources **officielles**. Consultez les [différences du fork](.github/docs/FORK_DIFFERENCES.md) pour les changements de ce fork.
+> Ce dépôt est un **fork personnel** de [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) et n'est pas le dépôt officiel. Les liens vers la page d'accueil, Discord et la documentation pointent vers des ressources **officielles**. Consultez les [différences du fork](../FORK_DIFFERENCES.md) pour les changements de ce fork.
 
 ## ✨ Fonctionnalités
 
@@ -93,21 +93,21 @@ Vous pouvez soumettre un paquet externe via une Pull Request.
 
 ## 🛠️ Compiler depuis les sources
 
-Consultez [BUILDING.md](.github/docs/BUILDING.md) pour les instructions de compilation sur toutes les plateformes prises en charge.
+Consultez [BUILDING.md](../BUILDING.md) pour les instructions de compilation sur toutes les plateformes prises en charge.
 
 ## 🌐 Prise en charge des langues
 
 Millennium prend en charge les langues listées en haut de cette page. Toutes les langues prises en charge disposent désormais d'une **couverture de traduction de 100 %** ; toute clé manquante revient à l'anglais.
 
-Les traductions se trouvent dans [src/locales](./src/locales) et sont basées sur [english.json](./src/locales/english.json). Ajoutez ou améliorez les traductions ici, puis enregistrez les nouvelles langues dans [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts).
+Les traductions se trouvent dans [src/locales](../../../src/locales) et sont basées sur [english.json](../../../src/locales/english.json). Ajoutez ou améliorez les traductions ici, puis enregistrez les nouvelles langues dans [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts).
 
 > [!NOTE]
 > Seules les langues officielles de Steam sont prises en charge. L'anglais est maintenu par SteamClientHomebrew ; toutes les autres langues sont maintenues par la communauté.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="Couverture de traduction pour toutes les langues prises en charge" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="Couverture de traduction pour toutes les langues prises en charge" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
@@ -117,7 +117,7 @@ La signature de code gratuite sur Windows est fournie par [SignPath.io](https://
 
 ## 📄 Licence
 
-Distribué sous la [licence MIT](./LICENSE.md).
+Distribué sous la [licence MIT](../../../LICENSE.md).
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />

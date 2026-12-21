@@ -10,8 +10,8 @@
   <a href="./readme-da-DK.md"><img src="https://img.shields.io/badge/Dansk-6e7681?style=flat-square" alt="Dansk" /></a>
   <a href="./readme-nl-NL.md"><img src="https://img.shields.io/badge/Nederlands-6e7681?style=flat-square" alt="Nederlands" /></a>
   <a href="./readme-fr-FR.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7681?style=flat-square" alt="Français" /></a>
-  <a href="./readme-de-DE.md"><img src="https://img.shields.io/badge/Deutsch-1a9fff?style=flat-square" alt="Deutsch" /></a>
-  <a href="./readme-hu-HU.md"><img src="https://img.shields.io/badge/Magyar-6e7681?style=flat-square" alt="Magyar" /></a>
+  <a href="./readme-de-DE.md"><img src="https://img.shields.io/badge/Deutsch-6e7681?style=flat-square" alt="Deutsch" /></a>
+  <a href="./readme-hu-HU.md"><img src="https://img.shields.io/badge/Magyar-1a9fff?style=flat-square" alt="Magyar" /></a>
   <a href="./readme-id-ID.md"><img src="https://img.shields.io/badge/Indonesia-6e7681?style=flat-square" alt="Indonesia" /></a>
   <a href="./readme-it-IT.md"><img src="https://img.shields.io/badge/Italiano-6e7681?style=flat-square" alt="Italiano" /></a>
   <a href="./readme-ja-JP.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-6e7681?style=flat-square" alt="日本語" /></a>
@@ -28,12 +28,12 @@
 
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Open-Source-Modding-Framework%20f%C3%BCr%20den%20Steam-Client&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a9fff,100:2df6d0&height=220&section=header&text=Millennium&fontSize=72&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Ny%C3%ADlt%20forr%C3%A1sk%C3%B3d%C3%BA%20modding%20keretrendszer%20a%20Steam%20klienshez&descAlign=50&descAlignY=58&descSize=18" alt="Millennium" />
 
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
+  <a href="../../../LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />
 </p>
 
@@ -45,79 +45,79 @@
 </p>
 
 <p>
-  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/Startseite-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Startseite" /></a>
+  <a href="https://steambrew.app/"><img src="https://img.shields.io/badge/F%C5%91oldal-1a9fff?style=for-the-badge&logo=steam&logoColor=white" alt="Főoldal" /></a>
   <a href="https://steambrew.app/discord"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/Dokumentation-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Dokumentation" /></a>
-  <a href=".github/docs/FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Fork-Unterschiede-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Fork-Unterschiede" /></a>
+  <a href="https://docs.steambrew.app/"><img src="https://img.shields.io/badge/Dokument%C3%A1ci%C3%B3-2df6d0?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Dokumentáció" /></a>
+  <a href="../FORK_DIFFERENCES.md"><img src="https://img.shields.io/badge/Fork%20elt%C3%A9r%C3%A9sei-6e7681?style=for-the-badge&logo=git&logoColor=white" alt="Fork eltérései" /></a>
 </p>
 
 <br />
 
-<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="Vorschau der Millennium-Einstellungsseite" width="86%" />
+<img src="https://github.com/user-attachments/assets/97478b09-4a98-487d-96de-e5ccb6282a73" alt="A Millennium beállítási oldalának előnézete" width="86%" />
 
 </div>
 
 > [!NOTE]
-> Dieses Repository ist ein **persönlicher Fork** von [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) und nicht das offizielle Repository. Die Links zu Homepage, Discord und Dokumentation verweisen auf **offizielle** Ressourcen. Siehe [Fork-Unterschiede](.github/docs/FORK_DIFFERENCES.md) für die Änderungen in diesem Fork.
+> Ez a tároló a [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) **személyes forkja**, nem a hivatalos tároló. A főoldalra, Discordra és dokumentációra mutató hivatkozások **hivatalos** erőforrásokra vezetnek. A forkban történt változásokért lásd a [fork eltéréseit](../FORK_DIFFERENCES.md).
 
-## ✨ Funktionen
+## ✨ Funkciók
 
-- 🎨 **Eigenes CSS & Themes** — integrierter CSS-Editor mit Live-Bearbeitung
-- 🧩 **Plug-in-Unterstützung** — übernimm mit leistungsstarken Plug-ins die volle Kontrolle über Steam
-- ⚡ **Extrem optimiert** — minimaler Fußabdruck und hohe Leistung
-- 🛡️ **Datenschutz zuerst** — blockiert Steam-Analysen und Absturzberichte von Anfang an, ohne integrierte Telemetrie
-- 📦 **Vollständig portabel** — alles befindet sich in einer eigenständigen Installation
-- 🚀 **Aktiv gepflegt** — die meisten häufigen Fehler werden innerhalb von Stunden behoben
-- 💙 **Deins** — nutze es so, wie *du* es möchtest
+- 🎨 **Egyéni CSS és témák** — beépített CSS-szerkesztő élő szerkesztéssel
+- 🧩 **Bővítménytámogatás** — vedd át teljesen a Steam feletti irányítást erőteljes bővítményekkel
+- ⚡ **Rendkívül optimalizált** — minimális helyfoglalás és nagy teljesítmény
+- 🛡️ **Adatvédelem elsőként** — alapból blokkolja a Steam elemzéseit és összeomlás-jelentéseit, beépített telemetria nélkül
+- 📦 **Teljesen hordozható** — minden egyetlen önálló telepítésben található
+- 🚀 **Aktívan karbantartott** — a leggyakoribb hibák órákon belül javításra kerülnek
+- 💙 **A tiéd** — úgy használd, ahogy *te* szeretnéd
 
-## 🚀 Installation
+## 🚀 Telepítés
 
-Die Installation von Millennium dauert nur wenige Schritte. Ausführliche Anweisungen finden Sie in der offiziellen [Installationsanleitung](https://docs.steambrew.app/users/getting-started/installation).
+A Millennium telepítése csak néhány lépést vesz igénybe. Részletes útmutatásért lásd a hivatalos [telepítési útmutatót](https://docs.steambrew.app/users/getting-started/installation).
 
 <p align="center">
   <a href="https://docs.steambrew.app/users/getting-started/installation">
-    <img src="https://img.shields.io/badge/Installationsanleitung-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Installationsanleitung" />
+    <img src="https://img.shields.io/badge/Telep%C3%ADt%C3%A9si%20%C3%BAtmutat%C3%B3-1a9fff?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Telepítési útmutató" />
   </a>
 </p>
 
-## 📦 Paketierungsstatus
+## 📦 Csomagolási állapot
 
-Millennium wird in den folgenden externen Repositorys gepackt und portiert. SteamClientHomebrew pflegt nur einige Varianten; alle anderen Pakete werden von der Community gepflegt.
+A Millennium az alábbi külső tárolókban van csomagolva és portolva. A SteamClientHomebrew csak néhány változatot tart karban; az összes többi csomagot a közösség tartja karban.
 
-| Plattform | Paket |
+| Platform | Csomag |
 | :--- | :--- |
 | **NixOS** | [GitHub Discussions #832](https://github.com/SteamClientHomebrew/Millennium/discussions/832) |
 | **Arch Linux (AUR)** | [GitHub Discussions #833](https://github.com/SteamClientHomebrew/Millennium/discussions/833) |
 
-Sie können ein externes Paket per Pull Request einreichen.
+Külső csomagot Pull Requesttel is benyújthatsz.
 
-## 🛠️ Aus dem Quellcode bauen
+## 🛠️ Build a forráskódból
 
-Siehe [BUILDING.md](.github/docs/BUILDING.md) für Bauanleitungen auf allen unterstützten Plattformen.
+A támogatott platformok buildelési utasításait lásd a [BUILDING.md](../BUILDING.md) fájlban.
 
-## 🌐 Sprachunterstützung
+## 🌐 Nyelvi támogatás
 
-Millennium unterstützt die oben auf dieser Seite aufgeführten Sprachen. Alle unterstützten Sprachen haben inzwischen eine **100%ige Übersetzungsabdeckung**; fehlende Schlüssel fallen auf Englisch zurück.
+A Millennium az oldal tetején felsorolt nyelveket támogatja. Minden támogatott nyelv **100%-os fordítási lefedettséggel** rendelkezik; a hiányzó kulcsok angolra esnek vissza.
 
-Übersetzungen befinden sich in [src/locales](./src/locales) und basieren auf [english.json](./src/locales/english.json). Fügen Sie dort Übersetzungen hinzu oder verbessern Sie sie und registrieren Sie neue Sprachen in [localization-manager.ts](./src/typescript/frontend/utils/localization-manager.ts).
+A fordítások a [src/locales](../../../src/locales) mappában találhatók, és az [english.json](../../../src/locales/english.json) alapján készültek. Adj hozzá vagy javíts fordításokat ott, majd regisztráld az új nyelveket a [localization-manager.ts](../../../src/typescript/frontend/utils/localization-manager.ts) fájlban.
 
 > [!NOTE]
-> Nur offizielle Steam-Sprachen werden unterstützt. Englisch wird von SteamClientHomebrew gepflegt; alle anderen Sprachen werden von der Community gepflegt.
+> Csak a hivatalos Steam-nyelvek támogatottak. Az angolt a SteamClientHomebrew tartja karban; az összes többi nyelvet a közösség.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/i18n-coverage-dark.svg" />
-    <img alt="Übersetzungsabdeckung für alle unterstützten Sprachen" src=".github/assets/i18n-coverage-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/i18n-coverage-dark.svg" />
+    <img alt="Fordítási lefedettség az összes támogatott nyelvhez" src="../../assets/i18n-coverage-light.svg" />
   </picture>
 </p>
 
-## 💝 Sponsoren
+## 💝 Szponzorok
 
-Kostenlose Codesignierung unter Windows wird von [SignPath.io](https://signpath.io/) bereitgestellt, Zertifikate werden von der [SignPath Foundation](https://signpath.org/) ausgestellt.
+A Windows ingyenes kódaláírását a [SignPath.io](https://signpath.io/) biztosítja, a tanúsítványokat a [SignPath Foundation](https://signpath.org/) állítja ki.
 
-## 📄 Lizenz
+## 📄 Licenc
 
-Lizenziert unter der [MIT-Lizenz](./LICENSE.md).
+A projekt az [MIT licenc](../../../LICENSE.md) alatt érhető el.
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2df6d0,100:1a9fff&height=120&section=footer" alt="Millennium" />
