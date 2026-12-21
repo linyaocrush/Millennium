@@ -1,7 +1,7 @@
 <!-- Language switcher: BEGIN -->
 <p align="center">
   <a href="./readme-en-US.md"><img src="https://img.shields.io/badge/English-6e7681?style=flat-square" alt="English" /></a>
-  <a href="./readme-zh-CN.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="简体中文" /></a>
+  <a href="../../../README.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7681?style=flat-square" alt="简体中文" /></a>
   <a href="./readme-zh-TW.md"><img src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-1a9fff?style=flat-square" alt="繁體中文" /></a>
   <a href="./readme-pt-BR.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs%20%28BR%29-6e7681?style=flat-square" alt="Português (BR)" /></a>
   <a href="./readme-es-ES.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-6e7681?style=flat-square" alt="Español" /></a>
