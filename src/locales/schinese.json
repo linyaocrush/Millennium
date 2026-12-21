@@ -299,5 +299,12 @@
     "dependencyVersionNewerThan": "高于 {0}",
     "dependencyVersionOlderThan": "低于 {0}",
     "dependencyVersionExact": "版本 {0}",
-    "dependencyBrowsePlugins": "在 steambrew.app 上查找插件"
+    "dependencyBrowsePlugins": "在 steambrew.app 上查找插件",
+    "updatePanelUpdateAll": "全部更新",
+    "updatePanelUpdateAllPlugins": "更新所有插件",
+    "updatePanelUpdateAllPluginsDescription": "下载此处列出的所有插件更新，然后重新加载 Steam 一次。",
+    "strSortBy": "排序方式",
+    "sortOrderDefault": "默认",
+    "sortOrderName": "名称",
+    "sortOrderEnabledFirst": "优先启用"
 }
