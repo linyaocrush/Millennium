@@ -7,5 +7,10 @@
 
 pub use class_remapper_rs::*;
 pub use css_parser_rs::*;
+pub use cmdline_parser_rs::*;
 pub use mep_json::*;
+pub use plugin_resolver_rs::*;
 pub use star_codec::*;
+pub use update_release_rs::*;
+pub use url_policy_rs::*;
+pub use zip_path_rs::*;

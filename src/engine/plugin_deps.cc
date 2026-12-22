@@ -29,8 +29,9 @@
  */
 
 #include "millennium/plugin_deps.h"
-
-#include <set>
+#include "rust/plugin_resolver_rs.h"
+#include <nlohmann/json.hpp>
+#include <stdexcept>
 
 std::map<std::string, size_t> plugin_deps::index_by_name(const std::vector<std::pair<std::string, std::vector<std::string>>>& plugins)
 {
@@ -44,59 +45,43 @@ std::map<std::string, size_t> plugin_deps::index_by_name(const std::vector<std::
 
 std::vector<size_t> plugin_deps::resolve_load_order(const std::vector<std::pair<std::string, std::vector<std::string>>>& plugins, std::vector<std::string>& out_cycle)
 {
-    const size_t count = plugins.size();
-    const auto indices = index_by_name(plugins);
-
-    /** Edge dep -> dependent; only between plugins present in the list. */
-    std::vector<std::set<size_t>> dependents(count);
-    std::vector<size_t> in_degree(count, 0);
-
-    for (size_t i = 0; i < count; ++i) {
-        for (const auto& spec : plugins[i].second) {
-            const auto name = spec.substr(0, spec.find('@'));
-
-            const auto it = indices.find(name);
-            if (it == indices.end()) {
-                continue;
-            }
-
-            if (dependents[it->second].insert(i).second) {
-                in_degree[i]++;
-            }
-        }
+    nlohmann::json input = nlohmann::json::array();
+    for (const auto& [name, specs] : plugins) {
+        input.push_back({ { "name", name }, { "specs", specs } });
     }
 
-    /** Stable Kahn: always take the lowest original index that is ready, so
-     *  plugins without ordering constraints keep their scan order. */
-    std::set<size_t> ready;
-    for (size_t i = 0; i < count; ++i) {
-        if (in_degree[i] == 0) {
-            ready.insert(i);
-        }
+    const std::string payload = input.dump();
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    char err_buf[256] = {};
+    const int32_t status = m_plugin_deps_resolve(payload.data(), payload.size(), &out_data, &out_len, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        throw std::runtime_error(err_buf[0] != '\0' ? std::string(err_buf) : std::string("plugin_deps: failed to resolve load order"));
+    }
+
+    std::string result;
+    if (out_data != nullptr && out_len > 0) {
+        result.assign(reinterpret_cast<const char*>(out_data), out_len);
+    }
+    m_plugin_resolver_free(out_data, out_len);
+
+    const auto parsed = nlohmann::json::parse(result, nullptr, false);
+    if (parsed.is_discarded() || !parsed.is_object() || !parsed.contains("order") || !parsed.contains("cycle") || !parsed["order"].is_array() || !parsed["cycle"].is_array()) {
+        throw std::runtime_error("plugin_deps: invalid resolver response");
     }
 
     std::vector<size_t> order;
-    order.reserve(count);
-
-    while (!ready.empty()) {
-        const size_t current = *ready.begin();
-        ready.erase(ready.begin());
-        order.push_back(current);
-
-        for (const size_t dependent : dependents[current]) {
-            if (--in_degree[dependent] == 0) {
-                ready.insert(dependent);
-            }
+    for (const auto& entry : parsed["order"]) {
+        if (!entry.is_number_unsigned()) {
+            throw std::runtime_error("plugin_deps: invalid load order entry");
         }
+        order.push_back(entry.get<size_t>());
     }
-
-    /** Whatever is left sits in a cycle; append it in the original order. */
-    for (size_t i = 0; i < count; ++i) {
-        if (in_degree[i] > 0) {
-            order.push_back(i);
-            out_cycle.push_back(plugins[i].first);
+    for (const auto& entry : parsed["cycle"]) {
+        if (!entry.is_string()) {
+            throw std::runtime_error("plugin_deps: invalid cycle entry");
         }
+        out_cycle.push_back(entry.get<std::string>());
     }
-
     return order;
 }

@@ -38,6 +38,7 @@
 
 #include "millennium/zip.h"
 #include "millennium/logger.h"
+#include "rust/zip_path_rs.h"
 
 #include <algorithm>
 #include <cctype>
@@ -70,22 +71,18 @@ struct ZipReaderGuard
 
 bool normalize_entry_path(std::string_view filename, std::filesystem::path& relative)
 {
-    if (filename.empty() || filename.front() == '/' || filename.front() == '\\') return false;
-    if (filename.size() >= 2 && std::isalpha(static_cast<unsigned char>(filename[0])) && filename[1] == ':') return false;
-
-    std::string normalized(filename);
-    std::replace(normalized.begin(), normalized.end(), '\\', '/');
-
-    size_t start = 0;
-    while (start <= normalized.size()) {
-        const size_t end = normalized.find('/', start);
-        const std::string_view part = std::string_view(normalized).substr(start, end == std::string::npos ? std::string::npos : end - start);
-        if (part == "..") return false;
-        if (end == std::string::npos) break;
-        start = end + 1;
+    uint8_t* normalized = nullptr;
+    size_t normalized_len = 0;
+    uint8_t valid = 0;
+    char err_buf[64] = {};
+    const int32_t status = m_zip_normalize_entry_path(filename.data(), filename.size(), &normalized, &normalized_len, &valid, err_buf, sizeof(err_buf));
+    if (status != 0 || valid == 0 || normalized == nullptr) {
+        m_zip_path_free(normalized, normalized_len);
+        return false;
     }
 
-    relative = std::filesystem::path(normalized).lexically_normal();
+    relative = std::filesystem::path(std::string(reinterpret_cast<const char*>(normalized), normalized_len));
+    m_zip_path_free(normalized, normalized_len);
     if (relative.empty() || relative.is_absolute() || relative.has_root_path()) return false;
     for (const auto& part : relative) {
         if (part == "..") return false;

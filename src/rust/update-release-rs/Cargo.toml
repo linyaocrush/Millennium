@@ -1,0 +1,24 @@
+[package]
+name = "update-release-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "update_release_rs"
+path = "src/lib.rs"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+m-ffi = { path = "../m-ffi" }
+serde_json = "1"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

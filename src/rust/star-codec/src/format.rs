@@ -6,9 +6,12 @@
 //! tables).
 
 use crate::decompress::star_decompress;
+use ed25519_dalek::{Signature, VerifyingKey};
 use m_ffi::MError;
+use serde::Deserialize;
+use serde_json::{json, Value};
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 
 const STAR_MAGIC: [u8; 4] = *b"STAR";
@@ -17,6 +20,12 @@ const STAR_STRIDE: usize = 64;
 const STAR_XOR_KEY: u8 = 0x4D;
 const FLAG_OBFUSCATED: u8 = 0x40;
 const FLAG_COMPRESSED: u8 = 0x80;
+const STAR_FLAG_SIGNED: u8 = 0x01;
+
+const STARLIGHT_PUBLIC_KEY: [u8; 32] = [
+    0x5d, 0x59, 0x4a, 0x76, 0x85, 0x70, 0x4c, 0x2d, 0xea, 0xda, 0x65, 0x95, 0x40, 0xf5, 0x7a, 0x24,
+    0xce, 0x5d, 0x65, 0x13, 0xf9, 0x88, 0x30, 0xaa, 0x37, 0x1f, 0xfb, 0x10, 0x77, 0xf4, 0x69, 0xfb,
+];
 
 const SEC_METADATA: u8 = 0x01;
 const SEC_BACKEND: u8 = 0x02;
@@ -48,6 +57,11 @@ fn read_u64_le(p: &[u8]) -> u64 {
 
 fn fnv1a_step(hash: u32, byte: u8) -> u32 {
     (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+}
+
+fn fnv1a_hash_bytes(data: &[u8]) -> u32 {
+    data.iter()
+        .fold(0x811c_9dc5u32, |hash, &byte| fnv1a_step(hash, byte))
 }
 
 fn fnv1a_u32(state: u32, value: u32) -> u32 {
@@ -377,6 +391,177 @@ pub(crate) fn read_javascript(path: &Path, target_id: u8) -> Result<Vec<u8>, MEr
     }
 
     Ok(Vec::new())
+}
+
+fn verify_ed25519_signature(message: &[u8], signature: &[u8; 64], public_key: &[u8; 32]) -> bool {
+    let Ok(key) = VerifyingKey::from_bytes(public_key) else {
+        return false;
+    };
+    let signature = Signature::from_bytes(signature);
+    key.verify_strict(message, &signature).is_ok()
+}
+
+fn star_is_trusted(star_hdr: &[u8], star_start: usize, sections: &[Section], data: &[u8]) -> bool {
+    if star_hdr.len() < 8 || (star_hdr[7] & STAR_FLAG_SIGNED) == 0 {
+        return false;
+    }
+
+    // Content sections must not be deferred in a signed file: deferred data
+    // falls outside the signed region and could be swapped without detection.
+    for section in sections {
+        if section.id != SEC_ASSETS && (section.meta_flags & META_FLAG_DEFERRED) != 0 {
+            return false;
+        }
+    }
+
+    let mut max_eager_end: u64 = 0;
+    for section in sections {
+        if (section.meta_flags & META_FLAG_DEFERRED) == 0 {
+            let end = section.offset.wrapping_add(section.length);
+            if end > max_eager_end {
+                max_eager_end = end;
+            }
+        }
+    }
+
+    let sig_start = star_start.wrapping_add(max_eager_end as usize);
+    let Some(sig_end) = sig_start.checked_add(64) else {
+        return false;
+    };
+    if data.len() < sig_end {
+        return false;
+    }
+    let signature: &[u8; 64] = match data[sig_start..sig_end].try_into() {
+        Ok(signature) => signature,
+        Err(_) => return false,
+    };
+    verify_ed25519_signature(&data[..sig_start], signature, &STARLIGHT_PUBLIC_KEY)
+}
+
+fn parse_metadata(raw: &[u8]) -> Result<Value, MError> {
+    let mut cursor = Cursor::new(raw);
+    let metadata = {
+        let mut deserializer = rmp_serde::Deserializer::new(&mut cursor);
+        Value::deserialize(&mut deserializer).map_err(|err| {
+            MError::invalid_input(format!("metadata msgpack decode failed: {err}"))
+        })?
+    };
+    if cursor.position() != raw.len() as u64 {
+        return Err(MError::invalid_input(
+            "metadata msgpack decode failed: trailing bytes",
+        ));
+    }
+    Ok(metadata)
+}
+
+fn metadata_string(metadata: &serde_json::Map<String, Value>, key: &str) -> String {
+    metadata
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+pub(crate) fn parse_plugin(path: &Path) -> Result<Value, MError> {
+    let loaded = load_bounded(path).ok_or_else(|| MError::invalid_input("failed bounded load"))?;
+    let star_start = loaded.star_start;
+    if loaded.file_data.len() < star_start + STAR_HEADER_SIZE {
+        return Err(MError::invalid_input("truncated STAR header"));
+    }
+    let star_hdr = &loaded.file_data[star_start..star_start + STAR_HEADER_SIZE];
+
+    let is_trusted = star_is_trusted(star_hdr, star_start, &loaded.sections, &loaded.file_data);
+
+    if star_start > 0 {
+        let stored_hash = read_u32_le(&star_hdr[8..12]);
+        let shim_len = read_u32_le(&loaded.file_data[0..4]);
+        let shim_end = 4usize
+            .checked_add(shim_len as usize)
+            .ok_or_else(|| MError::invalid_input("shim length overflow"))?;
+        if shim_end > loaded.file_data.len() {
+            return Err(MError::invalid_input("shim integrity check failed"));
+        }
+        let computed = fnv1a_hash_bytes(&loaded.file_data[4..shim_end]);
+        if computed != stored_hash {
+            return Err(MError::invalid_input(format!(
+                "shim integrity check failed (stored {stored_hash:08x}, computed {computed:08x})"
+            )));
+        }
+    }
+
+    let find_section = |id: u8| loaded.sections.iter().find(|section| section.id == id);
+    let meta_sec = find_section(SEC_METADATA)
+        .ok_or_else(|| MError::invalid_input("STAR has no metadata section"))?;
+
+    let raw_metadata = decode_section(&loaded.file_data, star_start, meta_sec)?;
+    let metadata = parse_metadata(&raw_metadata)?;
+    let object = metadata
+        .as_object()
+        .ok_or_else(|| MError::invalid_input("metadata is not an object"))?;
+
+    let plugin_id = object
+        .get("id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| MError::invalid_input("metadata is missing string field 'id'"))?
+        .to_string();
+    let plugin_name = object
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| MError::invalid_input("metadata is missing string field 'name'"))?
+        .to_string();
+
+    let has_backend = find_section(SEC_BACKEND).is_some();
+    let has_frontend_js = find_section(SEC_FRONTEND).is_some();
+    let has_webkit_js = find_section(SEC_WEBKIT).is_some();
+    let backend_entry = metadata_string(object, "entry");
+    if has_backend && backend_entry.is_empty() {
+        return Err(MError::invalid_input(
+            "backend section present but metadata is missing 'entry'",
+        ));
+    }
+
+    let mut plugin_json = serde_json::Map::new();
+    plugin_json.insert("name".to_string(), Value::String(plugin_id.clone()));
+    plugin_json.insert(
+        "common_name".to_string(),
+        Value::String(plugin_name.clone()),
+    );
+    plugin_json.insert(
+        "description".to_string(),
+        Value::String(metadata_string(object, "description")),
+    );
+    plugin_json.insert(
+        "author".to_string(),
+        Value::String(metadata_string(object, "author")),
+    );
+    plugin_json.insert(
+        "version".to_string(),
+        Value::String(metadata_string(object, "version")),
+    );
+    plugin_json.insert(
+        "sourceCommit".to_string(),
+        Value::String(metadata_string(object, "sourceCommit")),
+    );
+    plugin_json.insert("backendType".to_string(), Value::String("lua".to_string()));
+    plugin_json.insert("useBackend".to_string(), Value::Bool(has_backend));
+    plugin_json.insert("trusted".to_string(), Value::Bool(is_trusted));
+
+    for field in ["requires", "dependencies"] {
+        if let Some(value) = object.get(field) {
+            if value.is_array() {
+                plugin_json.insert(field.to_string(), value.clone());
+            }
+        }
+    }
+
+    Ok(json!({
+        "plugin_json": Value::Object(plugin_json),
+        "plugin_name": plugin_id,
+        "is_trusted": is_trusted,
+        "has_frontend_js": has_frontend_js,
+        "has_webkit_js": has_webkit_js,
+        "backend_entry": backend_entry,
+    }))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

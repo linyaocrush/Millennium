@@ -13,7 +13,12 @@ crate-type = ["staticlib"]
 star-codec = { path = "../star-codec" }
 css-parser-rs = { path = "../css-parser-rs" }
 class-remapper-rs = { path = "../class-remapper-rs" }
+cmdline-parser-rs = { path = "../cmdline-parser-rs" }
 mep-json = { path = "../mep-json" }
+plugin-resolver-rs = { path = "../plugin-resolver-rs" }
+url-policy-rs = { path = "../url-policy-rs" }
+update-release-rs = { path = "../update-release-rs" }
+zip-path-rs = { path = "../zip-path-rs" }
 
 [profile.dev.package."*"]
 opt-level = 3

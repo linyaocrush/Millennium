@@ -29,6 +29,7 @@ set(TEST_SOURCES
   ${CMAKE_SOURCE_DIR}/src/mep/mep_message.cc
   ${CMAKE_SOURCE_DIR}/src/mep/mep_router.cc
   ${CMAKE_SOURCE_DIR}/src/mep/mep_server.cc
+  ${CMAKE_SOURCE_DIR}/src/util/cmdline_parser.cc
   ${CMAKE_SOURCE_DIR}/src/util/semver.cc
 )
 

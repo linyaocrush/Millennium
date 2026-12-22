@@ -79,12 +79,32 @@ int32_t m_star_read_asset_index(const char *path_utf8,
                                 char *err_buf,
                                 size_t err_cap);
 
+// Parse a STAR file into plugin metadata.
+//
+// On success writes a JSON object to `out_data`/`out_len` (release with
+// [`m_star_free`]) describing `plugin_json`, `plugin_name`, `is_trusted`,
+// `has_frontend_js`, `has_webkit_js` and `backend_entry`. Missing or malformed
+// files return an error status with a detail message in `err_buf`; the C++
+// facade logs it and returns `std::nullopt`.
+//
+// # Safety
+//
+// `path_utf8` must point to `path_len` bytes of UTF-8 (may be null only when
+// `path_len == 0`), and `out_data`/`out_len`/`err_buf` must be valid writable
+// pointers (or `err_buf` may be null when `err_cap == 0`).
+int32_t m_star_parse_plugin(const char *path_utf8,
+                            size_t path_len,
+                            uint8_t **out_data,
+                            size_t *out_len,
+                            char *err_buf,
+                            size_t err_cap);
+
 // Free a buffer previously returned by this crate.
 //
 // `ptr` must be null or a pointer returned via an output pointer from
-// [`m_star_decompress`], [`m_star_read_javascript`] or
-// [`m_star_read_asset_index`], paired with the exact same `len`. Passing
-// null or `len == 0` is a no-op.
+// [`m_star_decompress`], [`m_star_read_javascript`],
+// [`m_star_read_asset_index`] or [`m_star_parse_plugin`], paired with the
+// exact same `len`. Passing null or `len == 0` is a no-op.
 //
 // # Safety
 //

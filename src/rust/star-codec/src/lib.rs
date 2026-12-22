@@ -224,12 +224,48 @@ pub unsafe extern "C" fn m_star_read_asset_index(
     })
 }
 
+/// Parse a STAR file into plugin metadata.
+///
+/// On success writes a JSON object to `out_data`/`out_len` (release with
+/// [`m_star_free`]) describing `plugin_json`, `plugin_name`, `is_trusted`,
+/// `has_frontend_js`, `has_webkit_js` and `backend_entry`. Missing or malformed
+/// files return an error status with a detail message in `err_buf`; the C++
+/// facade logs it and returns `std::nullopt`.
+///
+/// # Safety
+///
+/// `path_utf8` must point to `path_len` bytes of UTF-8 (may be null only when
+/// `path_len == 0`), and `out_data`/`out_len`/`err_buf` must be valid writable
+/// pointers (or `err_buf` may be null when `err_cap == 0`).
+#[no_mangle]
+pub unsafe extern "C" fn m_star_parse_plugin(
+    path_utf8: *const c_char,
+    path_len: usize,
+    out_data: *mut *mut u8,
+    out_len: *mut usize,
+    err_buf: *mut c_char,
+    err_cap: usize,
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        // SAFETY: pointer arguments come from the C caller.
+        unsafe { init_outputs(out_data, out_len)? };
+        // SAFETY: pointer/length contract is documented on the function.
+        let path = unsafe { path_from_raw(path_utf8, path_len)? };
+        let info = format::parse_plugin(&path)?;
+        let encoded = serde_json::to_vec(&info)
+            .map_err(|err| MError::internal(format!("star_parse_plugin: encode result: {err}")))?;
+        // SAFETY: outputs were initialized and validated above.
+        unsafe { m_ffi::write_output(encoded, out_data, out_len) };
+        Ok(())
+    })
+}
+
 /// Free a buffer previously returned by this crate.
 ///
 /// `ptr` must be null or a pointer returned via an output pointer from
-/// [`m_star_decompress`], [`m_star_read_javascript`] or
-/// [`m_star_read_asset_index`], paired with the exact same `len`. Passing
-/// null or `len == 0` is a no-op.
+/// [`m_star_decompress`], [`m_star_read_javascript`],
+/// [`m_star_read_asset_index`] or [`m_star_parse_plugin`], paired with the
+/// exact same `len`. Passing null or `len == 0` is a no-op.
 ///
 /// # Safety
 ///

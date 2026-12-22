@@ -29,74 +29,89 @@
  */
 
 #include "millennium/update_release.h"
+#include "rust/update_release_rs.h"
 
-#include <algorithm>
-#include <cctype>
+namespace
+{
+std::optional<update_release::json> take_optional_json(uint8_t* data, size_t len, uint8_t found)
+{
+    std::optional<update_release::json> result;
+    if (found != 0 && data != nullptr) {
+        auto parsed = update_release::json::parse(data, data + len, nullptr, false);
+        if (!parsed.is_discarded()) {
+            result = std::move(parsed);
+        }
+    }
+    m_update_release_free(data, len);
+    return result;
+}
+} // namespace
 
 namespace update_release
 {
 std::optional<json> select_latest(const json& releases, std::string_view channel)
 {
-    if (!releases.is_array() || (channel != "stable" && channel != "beta")) return std::nullopt;
-
-    for (const auto& release : releases) {
-        if (!release.is_object() || release.value("draft", false)) continue;
-        if (channel == "stable" && release.value("prerelease", true)) continue;
-        if (!release.value("tag_name", std::string{}).empty()) return release;
+    const std::string releases_text = releases.dump();
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    uint8_t found = 0;
+    char err_buf[256] = {};
+    const int32_t status = m_update_release_select_latest(releases_text.data(), releases_text.size(), channel.data(), channel.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        m_update_release_free(out_data, out_len);
+        return std::nullopt;
     }
-
-    return std::nullopt;
+    return take_optional_json(out_data, out_len, found);
 }
 
 std::optional<json> find_platform_asset(const json& release, std::string_view platform_suffix)
 {
-    if (!release.is_object() || !release.contains("assets") || !release["assets"].is_array()) return std::nullopt;
-
-    const std::string target_name = "millennium-" + release.value("tag_name", std::string{}) + "-" + std::string(platform_suffix);
-    for (const auto& asset : release["assets"]) {
-        if (asset.is_object() && asset.value("name", std::string{}) == target_name) return asset;
+    const std::string release_text = release.dump();
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    uint8_t found = 0;
+    char err_buf[256] = {};
+    const int32_t status = m_update_release_find_platform_asset(release_text.data(), release_text.size(), platform_suffix.data(), platform_suffix.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        m_update_release_free(out_data, out_len);
+        return std::nullopt;
     }
-
-    return std::nullopt;
+    return take_optional_json(out_data, out_len, found);
 }
 
 std::optional<json> find_checksum_asset(const json& release, const json& platform_asset)
 {
-    if (!release.is_object() || !release.contains("assets") || !release["assets"].is_array() || !platform_asset.is_object()) return std::nullopt;
-
-    const std::string asset_name = platform_asset.value("name", std::string{});
-    constexpr std::string_view archive_extension = ".zip";
-    if (asset_name.size() < archive_extension.size() || asset_name.substr(asset_name.size() - archive_extension.size()) != archive_extension) return std::nullopt;
-
-    const std::string checksum_name = asset_name.substr(0, asset_name.size() - archive_extension.size()) + ".sha256";
-    for (const auto& asset : release["assets"]) {
-        if (asset.is_object() && asset.value("name", std::string{}) == checksum_name) return asset;
+    const std::string release_text = release.dump();
+    const std::string asset_text = platform_asset.dump();
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    uint8_t found = 0;
+    char err_buf[256] = {};
+    const int32_t status = m_update_release_find_checksum_asset(release_text.data(), release_text.size(), asset_text.data(), asset_text.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        m_update_release_free(out_data, out_len);
+        return std::nullopt;
     }
-
-    return std::nullopt;
+    return take_optional_json(out_data, out_len, found);
 }
 
 std::optional<std::string> parse_sha256(std::string_view contents)
 {
-    const auto begin = contents.find_first_not_of(" \t\r\n");
-    if (begin == std::string_view::npos || contents.size() - begin < 64) return std::nullopt;
-
-    std::string digest(contents.substr(begin, 64));
-    const auto is_hex = [](unsigned char c)
-    {
-        return std::isxdigit(c) != 0;
-    };
-    if (!std::all_of(digest.begin(), digest.end(), is_hex)) return std::nullopt;
-
-    if (contents.size() - begin > 64) {
-        const char next = contents[begin + 64];
-        if (next != ' ' && next != '\t' && next != '\r' && next != '\n') return std::nullopt;
+    uint8_t* out_data = nullptr;
+    size_t out_len = 0;
+    uint8_t found = 0;
+    char err_buf[256] = {};
+    const int32_t status = m_update_release_parse_sha256(contents.data(), contents.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    if (status != 0) {
+        m_update_release_free(out_data, out_len);
+        return std::nullopt;
     }
-
-    std::transform(digest.begin(), digest.end(), digest.begin(), [](unsigned char c)
-    {
-        return static_cast<char>(std::tolower(c));
-    });
+    if (!found || out_data == nullptr || out_len == 0) {
+        m_update_release_free(out_data, out_len);
+        return std::nullopt;
+    }
+    std::string digest(reinterpret_cast<const char*>(out_data), out_len);
+    m_update_release_free(out_data, out_len);
     return digest;
 }
 } // namespace update_release

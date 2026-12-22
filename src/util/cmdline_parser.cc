@@ -28,7 +28,29 @@
  * SOFTWARE.
  */
 #include "millennium/cmdline_parser.h"
+#include "rust/cmdline_parser_rs.h"
 #include <algorithm>
+#include <cstring>
+
+namespace
+{
+uint32_t read_u32_le(const uint8_t*& cursor, const uint8_t* end)
+{
+    if (static_cast<size_t>(end - cursor) < 4) return 0;
+    const uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
+    cursor += 4;
+    return value;
+}
+
+bool read_string(const uint8_t*& cursor, const uint8_t* end, std::string& out)
+{
+    const uint32_t len = read_u32_le(cursor, end);
+    if (static_cast<size_t>(end - cursor) < len) return false;
+    out.assign(reinterpret_cast<const char*>(cursor), len);
+    cursor += len;
+    return true;
+}
+} // namespace
 
 command::command(const char* full_cmd)
 {
@@ -97,41 +119,45 @@ bool command::is_quote_char(char c)
 
 std::string command::quote_token(const std::string& s)
 {
-#ifdef _WIN32
-    if (s.find_first_of(" =") != std::string::npos) return '"' + s + '"';
-    return s;
-#else
-    if (s.find_first_of(" \t\"'") == std::string::npos) return s;
-    std::string out = "\"";
-    for (char c : s) {
-        if (c == '"' || c == '\\') out += '\\';
-        out += c;
+    uint8_t* out = nullptr;
+    size_t out_len = 0;
+    char err_buf[64] = {};
+    const int32_t status = m_cmdline_quote_token(s.data(), s.size(), &out, &out_len, err_buf, sizeof(err_buf));
+    std::string result = s;
+    if (status == 0 && out != nullptr) {
+        result.assign(reinterpret_cast<const char*>(out), out_len);
     }
-    return out + '"';
-#endif
+    m_cmdline_parser_free(out, out_len);
+    return result;
 }
 
 void command::parse(const char* full_cmd)
 {
     if (!full_cmd) return;
-    std::string token;
-    bool in_quotes = false;
-    char quote_char = 0;
-    bool first = true;
 
-    for (const char* p = full_cmd; *p; ++p) {
-        if (is_quote_char(*p) && (!in_quotes || *p == quote_char)) {
-            quote_char = in_quotes ? 0 : *p;
-            in_quotes = !in_quotes;
-            continue;
-        }
-        if (*p == ' ' && !in_quotes) {
-            if (!token.empty()) flush(token, first);
-            continue;
-        }
-        token += *p;
+    uint8_t* out = nullptr;
+    size_t out_len = 0;
+    char err_buf[64] = {};
+    const size_t input_len = std::strlen(full_cmd);
+    const int32_t status = m_cmdline_parse(full_cmd, input_len, &out, &out_len, err_buf, sizeof(err_buf));
+    if (status != 0 || out == nullptr) {
+        m_cmdline_parser_free(out, out_len);
+        return;
     }
-    if (!token.empty()) flush(token, first);
+
+    const uint8_t* cursor = out;
+    const uint8_t* end = out + out_len;
+    if (!read_string(cursor, end, exec)) {
+        m_cmdline_parser_free(out, out_len);
+        return;
+    }
+    const uint32_t count = read_u32_le(cursor, end);
+    for (uint32_t i = 0; i < count; ++i) {
+        std::string param;
+        if (!read_string(cursor, end, param)) break;
+        params.push_back(std::move(param));
+    }
+    m_cmdline_parser_free(out, out_len);
 }
 
 void command::flush(std::string& token, bool& first)
