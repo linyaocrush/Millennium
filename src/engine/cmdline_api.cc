@@ -1,11 +1,11 @@
 /**
- * ==================================================
+ *  ==================================================
  *   _____ _ _ _             _
  *  |     |_| | |___ ___ ___|_|_ _ _____
  *  | | | | | | | -_|   |   | | | |     |
  *  |_|_|_|_|_|_|___|_|_|_|_|_|___|_|_|_|
  *
- * ==================================================
+ *  ==================================================
  *
  * Copyright (c) 2026 Project Millennium
  *
@@ -30,65 +30,17 @@
 
 #include "millennium/logger.h"
 #include "millennium/cmdline_api.h"
+#include "rust/engine_rs.h"
 
-#ifdef _WIN32
-#include <Windows.h>
-#include <shellapi.h>
-#elif __linux__
-#include <dlfcn.h>
-#elif defined(__APPLE__)
-#include <crt_externs.h>
-#endif
+#include <cstdint>
 
 bool CommandLineArguments::has_argument(const std::string& targetArgument)
 {
-#ifdef _WIN32
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (argv) {
-        std::wstring targetW(targetArgument.begin(), targetArgument.end());
-        for (int i = 0; i < argc; ++i) {
-            if (targetW == argv[i]) {
-                LocalFree(argv);
-                return true;
-            }
-        }
-        LocalFree(argv);
-    }
-    return false;
-#elif __linux__
-    using Plat_CommandLineParamExists_t = bool (*)(const char*);
-    void* handle = dlopen("libtier0_s.so", RTLD_NOW);
-    if (!handle) {
+    const int32_t status = m_cmdline_has_argument(reinterpret_cast<const uint8_t*>(targetArgument.data()), targetArgument.size());
+    if (status == -1) {
         LOG_ERROR("Failed to get handle of libtier0_s.so!");
-        return false;
-    }
-
-    auto func = (Plat_CommandLineParamExists_t)dlsym(handle, "Plat_CommandLineParamExists");
-    if (!func) {
+    } else if (status == -2) {
         LOG_ERROR("Failed to get the function handle of Plat_CommandLineParamExists!");
-        dlclose(handle);
-        return false;
     }
-
-    bool result = func(targetArgument.c_str());
-    dlclose(handle);
-    return result;
-#elif defined(__APPLE__)
-    int* argc = _NSGetArgc();
-    char*** argv = _NSGetArgv();
-    if (!argc || !argv || !*argv) {
-        return false;
-    }
-
-    for (int i = 1; i < *argc; ++i) {
-        const char* argument = (*argv)[i];
-        if (argument && targetArgument == argument) {
-            return true;
-        }
-    }
-    return false;
-#else
-    return false;
-#endif
+    return status > 0;
 }

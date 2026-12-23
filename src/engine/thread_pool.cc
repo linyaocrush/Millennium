@@ -1,11 +1,11 @@
 /**
- * ==================================================
+ *  ==================================================
  *   _____ _ _ _             _
  *  |     |_| | |___ ___ ___|_|_ _ _____
  *  | | | | | | | -_|   |   | | | |     |
  *  |_|_|_|_|_|_|___|_|_|_|_|_|___|_|_|_|
  *
- * ==================================================
+ *  ==================================================
  *
  * Copyright (c) 2026 Project Millennium
  *
@@ -30,84 +30,80 @@
 
 #include "millennium/thread_pool.h"
 #include "millennium/logger.h"
+#include "rust/engine_rs.h"
 
-thread_pool::thread_pool(size_t num_threads) : stop(false), shutdown_called(false)
+#include <new>
+#include <stdexcept>
+#include <system_error>
+
+namespace
 {
-    for (size_t i = 0; i < num_threads; ++i) {
-        workers.emplace_back([this]
-        {
-            while (true) {
-                std::function<void()> task;
-                {
-                    std::unique_lock<std::mutex> lock(queueMutex);
-                    condition.wait(lock, [this]
-                    {
-                        return stop || !tasks.empty();
-                    });
+struct task_holder
+{
+    std::function<void()> fn;
+};
 
-                    if (stop && tasks.empty()) {
-                        return;
-                    }
+void task_invoke(void* userdata)
+{
+    auto* holder = static_cast<task_holder*>(userdata);
+    try
+    {
+        if (holder->fn) holder->fn();
+    }
+    catch (const std::exception& ex)
+    {
+        logger.log(std::string("ThreadPool worker exception: ") + ex.what());
+    }
+    catch (...)
+    {
+        logger.log("ThreadPool worker exception: unknown");
+    }
+}
 
-                    if (tasks.empty()) {
-                        continue;
-                    }
+void task_release(void* userdata)
+{
+    delete static_cast<task_holder*>(userdata);
+}
+} // namespace
 
-                    task = std::move(tasks.front());
-                    tasks.pop();
-                }
+struct thread_pool::impl
+{
+    void* handle = nullptr;
+};
 
-                try {
-                    task();
-                } catch (const std::exception& ex) {
-                    logger.log(std::string("ThreadPool worker exception: ") + ex.what());
-                }
-            }
-        });
+thread_pool::thread_pool(size_t numThreads) : m_impl(std::make_unique<impl>())
+{
+    m_impl->handle = m_thread_pool_create(numThreads);
+    if (m_impl->handle == nullptr)
+    {
+        throw std::system_error(std::make_error_code(std::errc::resource_unavailable_try_again), "thread_pool: failed to start worker threads");
     }
 }
 
 thread_pool::~thread_pool()
 {
-    shutdown();
-
-    for (std::thread& worker : workers) {
-        if (worker.joinable()) {
-            worker.detach();
-        }
+    if (m_impl && m_impl->handle != nullptr)
+    {
+        m_thread_pool_destroy(m_impl->handle);
+        m_impl->handle = nullptr;
     }
 }
 
 void thread_pool::shutdown()
 {
-    if (shutdown_called.exchange(true)) {
-        return;
-    }
-
+    if (m_impl && m_impl->handle != nullptr)
     {
-        std::unique_lock<std::mutex> lock(queueMutex);
-        stop = true;
-        while (!tasks.empty())
-            tasks.pop();
-    }
-
-    condition.notify_all();
-
-    for (std::thread& worker : workers) {
-        if (worker.joinable()) {
-            worker.join();
-        }
+        m_thread_pool_shutdown(m_impl->handle);
     }
 }
 
 void thread_pool::enqueue(std::function<void()> f)
 {
+    if (!m_impl || m_impl->handle == nullptr)
     {
-        std::unique_lock<std::mutex> lock(queueMutex);
-        if (stop) {
-            return;
-        }
-        tasks.emplace(std::move(f));
+        return;
     }
-    condition.notify_one();
+    auto* holder = new task_holder();
+    holder->fn = std::move(f);
+    m_thread_pool_enqueue(m_impl->handle, &task_invoke, &task_release, holder);
 }

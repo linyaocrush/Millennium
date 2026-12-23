@@ -11,6 +11,10 @@
 - 默认继续等待所有插件前端和启动窗口的主题。声明 `"startup": { "blocking": false }` 的插件前端可延后至窗口显示后再加载。核心插件及被其他插件声明为依赖的插件保留原有启动顺序。不同窗口独立等待各自的主题资源。
 - 控制台记录插件就绪时间、主题资源耗时和启动门控耗时；本地仅保存最近 10 次门控耗时，用于对比上次、均值与 P95。这段时间从 SDK 启动门控开启算起，不包含 Steam 进程启动前后的全部工作。
 - 本体更新检查移入后台，按版本与通道缓存无更新结果；更新任务恢复、进度订阅和验证方法见 [更新模块](UPDATE_ARCHITECTURE.md)。
+- `src/rust/` 新增 `engine-rs` 与 `mep-rs` crate，继续按 C ABI + C++ 薄封装的方式收拢引擎与 MEP 逻辑：
+  - `engine-rs`：认证 token 生成与常量时间比较、平台命令行参数查询、线程池、WebKit 脚本存储（`auth.cc`、`cmdline_api.cc`、`thread_pool.cc`、`plugin_webkit_store.cc` 改为 FFI 调用）。
+  - `mep-rs`：MEP socket 服务器（AF_UNIX 监听、连接线程、帧校验与 MessagePack 请求/响应编解码）、`ffi_recorder`、`patch_stream_recorder`、`crash_event_bus`、`sdk_ready_bus`、`log_normalize` 与 `mep_message` 请求/响应转换（`mep_server.cc` 等改为 FFI 调用），并附带 Rust 单元测试覆盖环形缓冲区、监听器过滤与重放行为。
+  - 独立测试目标（`cdp_shutdown`、`child_shutdown`、`posix_lifecycle`）改为链接聚合的 `m_native` 静态库。
 - 原生 Rust crate 共用 `src/rust/Cargo.toml` 和 `Cargo.lock`。CI 检查格式、Clippy、单元测试与生成的 ABI 头文件。
 
 ## 已提交的改动

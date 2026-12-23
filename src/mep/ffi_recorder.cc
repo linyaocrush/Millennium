@@ -1,38 +1,136 @@
-/**
- * ==================================================
- *   _____ _ _ _             _
- *  |     |_| | |___ ___ ___|_|_ _ _____
- *  | | | | | | | -_|   |   | | | |     |
- *  |_|_|_|_|_|_|___|_|_|_|_|_|___|_|_|_|
- *
- * ==================================================
- *
- * Copyright (c) 2026 Project Millennium
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-
 #include "mep/ffi_recorder.h"
+#include "rust/mep_rs.h"
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstring>
 
 namespace mep
 {
+namespace
+{
+struct listener_holder
+{
+    std::atomic<size_t> refs{ 1 };
+    ffi_recorder::listener_fn fn;
+};
+
+void holder_retain(void* userdata)
+{
+    static_cast<listener_holder*>(userdata)->refs.fetch_add(1, std::memory_order_relaxed);
+}
+
+void holder_release(void* userdata)
+{
+    auto* holder = static_cast<listener_holder*>(userdata);
+    if (holder->refs.fetch_sub(1, std::memory_order_acq_rel) == 1) delete holder;
+}
+
+std::string make_string(const uint8_t* data, size_t len)
+{
+    if (data == nullptr || len == 0) return {};
+    return std::string(reinterpret_cast<const char*>(data), len);
+}
+
+const uint8_t* bytes_of(const std::string& value)
+{
+    return reinterpret_cast<const uint8_t*>(value.data());
+}
+
+void invoke_listener(void* userdata, const MepFfiCallEntry* entry)
+{
+    auto* holder = static_cast<listener_holder*>(userdata);
+    try
+    {
+        ffi_call_entry out;
+        out.plugin = make_string(entry->plugin, entry->plugin_len);
+        out.method = make_string(entry->method, entry->method_len);
+        out.direction = make_string(entry->direction, entry->direction_len);
+        out.args = make_string(entry->args, entry->args_len);
+        out.result = make_string(entry->result, entry->result_len);
+        out.duration_ms = entry->duration_ms;
+        out.timestamp = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(static_cast<int64_t>(entry->timestamp_ns))));
+        out.caller = make_string(entry->caller, entry->caller_len);
+        holder->fn(out);
+    }
+    catch (...)
+    {
+    }
+}
+
+struct blob_reader
+{
+    const uint8_t* cursor = nullptr;
+    const uint8_t* end = nullptr;
+    bool ok = true;
+
+    void need(size_t n)
+    {
+        if (!ok || static_cast<size_t>(end - cursor) < n) ok = false;
+    }
+
+    uint32_t u32()
+    {
+        need(4);
+        if (!ok) return 0;
+        uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) |
+                         (static_cast<uint32_t>(cursor[3]) << 24);
+        cursor += 4;
+        return value;
+    }
+
+    uint64_t u64()
+    {
+        need(8);
+        if (!ok) return 0;
+        uint64_t value = 0;
+        for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
+        cursor += 8;
+        return value;
+    }
+
+    double f64()
+    {
+        const uint64_t raw = u64();
+        double value = 0.0;
+        std::memcpy(&value, &raw, sizeof(value));
+        return value;
+    }
+
+    std::string str()
+    {
+        const uint32_t len = u32();
+        need(len);
+        if (!ok) return {};
+        std::string value(reinterpret_cast<const char*>(cursor), len);
+        cursor += len;
+        return value;
+    }
+};
+
+std::vector<ffi_call_entry> decode_entries(const uint8_t* data, size_t len)
+{
+    std::vector<ffi_call_entry> entries;
+    if (data == nullptr || len < 4) return entries;
+    blob_reader reader{ data, data + len, true };
+    const uint32_t count = reader.u32();
+    for (uint32_t i = 0; i < count && reader.ok; ++i)
+    {
+        ffi_call_entry entry;
+        entry.plugin = reader.str();
+        entry.method = reader.str();
+        entry.direction = reader.str();
+        entry.args = reader.str();
+        entry.result = reader.str();
+        entry.duration_ms = reader.f64();
+        entry.timestamp = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(static_cast<int64_t>(reader.u64()))));
+        entry.caller = reader.str();
+        if (reader.ok) entries.push_back(std::move(entry));
+    }
+    return entries;
+}
+} // namespace
+
 ffi_recorder& ffi_recorder::instance()
 {
     // Shutdown still removes listeners after static destruction starts.
@@ -43,76 +141,55 @@ ffi_recorder& ffi_recorder::instance()
 
 void ffi_recorder::record(ffi_call_entry entry)
 {
-    std::vector<listener_fn> targets;
-    {
-        std::lock_guard<std::mutex> lock(m_listener_mutex);
-        for (const auto& [id, pair] : m_listeners) {
-            if (pair.first == entry.plugin) {
-                targets.push_back(pair.second);
-            }
-        }
-    }
-
-    for (const auto& fn : targets) {
-        try {
-            fn(entry);
-        } catch (...) {
-        }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(m_ring_mutex);
-        if (m_ring.size() < RING_SIZE) {
-            m_ring.push_back(std::move(entry));
-        } else {
-            m_ring[m_write_pos % RING_SIZE] = std::move(entry);
-        }
-        ++m_write_pos;
-    }
+    MepFfiCallEntry view{};
+    view.plugin = bytes_of(entry.plugin);
+    view.plugin_len = entry.plugin.size();
+    view.method = bytes_of(entry.method);
+    view.method_len = entry.method.size();
+    view.direction = bytes_of(entry.direction);
+    view.direction_len = entry.direction.size();
+    view.args = bytes_of(entry.args);
+    view.args_len = entry.args.size();
+    view.result = bytes_of(entry.result);
+    view.result_len = entry.result.size();
+    view.duration_ms = entry.duration_ms;
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(entry.timestamp.time_since_epoch()).count();
+    view.timestamp_ns = static_cast<uint64_t>(ns);
+    view.caller = bytes_of(entry.caller);
+    view.caller_len = entry.caller.size();
+    m_mep_ffi_recorder_record(&view);
 }
 
 bool ffi_recorder::has_listener_for(const std::string& plugin) const
 {
-    std::lock_guard<std::mutex> lock(m_listener_mutex);
-    for (const auto& [id, pair] : m_listeners) {
-        if (pair.first == plugin) return true;
-    }
-    return false;
+    return m_mep_ffi_recorder_has_listener_for(bytes_of(plugin), plugin.size()) != 0;
 }
 
 std::vector<ffi_call_entry> ffi_recorder::get_recent(const std::string& plugin, std::size_t max) const
 {
-    std::lock_guard<std::mutex> lock(m_ring_mutex);
-
-    std::vector<ffi_call_entry> out;
-    out.reserve(std::min(max, m_ring.size()));
-
-    const std::size_t total = m_ring.size();
-    const std::size_t start = (m_write_pos > 0) ? m_write_pos - 1 : 0;
-
-    for (std::size_t i = 0; i < total && out.size() < max; ++i) {
-        std::size_t idx = (total < RING_SIZE) ? (total - 1 - i) : ((start - i + RING_SIZE) % RING_SIZE);
-        const auto& e = m_ring[idx];
-        if (e.plugin == plugin) {
-            out.push_back(e);
-        }
+    uint8_t* data = nullptr;
+    size_t len = 0;
+    if (m_mep_ffi_recorder_get_recent(bytes_of(plugin), plugin.size(), max, &data, &len) != 0)
+    {
+        if (data != nullptr) m_mep_rs_free(data, len);
+        return {};
     }
-
-    std::reverse(out.begin(), out.end());
-    return out;
+    auto entries = decode_entries(data, len);
+    if (data != nullptr) m_mep_rs_free(data, len);
+    return entries;
 }
 
 int ffi_recorder::add_listener(const std::string& plugin, listener_fn fn)
 {
-    int id = ++m_id_counter;
-    std::lock_guard<std::mutex> lock(m_listener_mutex);
-    m_listeners[id] = { plugin, std::move(fn) };
+    auto* holder = new listener_holder();
+    holder->fn = std::move(fn);
+    const int id = m_mep_ffi_recorder_add_listener(bytes_of(plugin), plugin.size(), &invoke_listener, &holder_retain, &holder_release, holder);
+    if (id < 0) delete holder;
     return id;
 }
 
 void ffi_recorder::remove_listener(int id)
 {
-    std::lock_guard<std::mutex> lock(m_listener_mutex);
-    m_listeners.erase(id);
+    m_mep_ffi_recorder_remove_listener(id);
 }
 } // namespace mep

@@ -29,6 +29,14 @@ target_include_directories(millennium_posix_lifecycle_test BEFORE PRIVATE
   "${_millennium_root}/src/include"
 )
 target_link_libraries(millennium_posix_lifecycle_test PRIVATE Threads::Threads nlohmann_json::nlohmann_json)
+if(TARGET m_native)
+  target_link_libraries(millennium_posix_lifecycle_test PRIVATE m_native)
+  if(WIN32)
+    target_link_libraries(millennium_posix_lifecycle_test PRIVATE bcrypt ws2_32 advapi32)
+  else()
+    target_link_libraries(millennium_posix_lifecycle_test PRIVATE ${CMAKE_DL_LIBS})
+  endif()
+endif()
 
 foreach(_mode return exit explicit-stop)
   add_test(NAME posix_lifecycle_${_mode} COMMAND millennium_posix_lifecycle_test ${_mode})

@@ -149,6 +149,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine-rs"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "m-ffi",
+]
+
+[[package]]
 name = "fiat-crypto"
 version = "0.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -214,7 +222,9 @@ dependencies = [
  "class-remapper-rs",
  "cmdline-parser-rs",
  "css-parser-rs",
+ "engine-rs",
  "mep-json",
+ "mep-rs",
  "plugin-resolver-rs",
  "star-codec",
  "update-release-rs",
@@ -241,6 +251,16 @@ version = "0.1.0"
 dependencies = [
  "m-ffi",
  "m-json",
+ "serde_json",
+]
+
+[[package]]
+name = "mep-rs"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "m-ffi",
+ "mep-json",
  "serde_json",
 ]
 

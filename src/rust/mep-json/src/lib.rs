@@ -69,6 +69,8 @@ mod frame;
 mod message;
 mod msgpack;
 
+pub use msgpack::{decode_request_msgpack, encode_response_msgpack};
+
 use core::ffi::{c_char, c_void};
 use core::ptr;
 use m_ffi::{free_bytes, guard_ffi, write_output, MError};

@@ -1,0 +1,16 @@
+[package]
+name = "engine-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "engine_rs"
+path = "src/lib.rs"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+m-ffi.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

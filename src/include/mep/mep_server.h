@@ -31,16 +31,13 @@
 #pragma once
 
 #include "mep_router.h"
-#include <atomic>
-#include <condition_variable>
+#include "rust/mep_rs.h"
+
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <deque>
-#include <mutex>
+#include <memory>
 #include <string>
-#include <thread>
-#include <unordered_set>
-#include <vector>
 
 namespace mep
 {
@@ -59,6 +56,13 @@ static constexpr const char* DEFAULT_SOCKET_PATH = "/tmp/millennium-mep.sock";
 
 static constexpr std::size_t MAX_MESSAGE_SIZE = 4u * 1024u * 1024u;
 
+/**
+ * MEP socket server.
+ *
+ * The listener, connection workers, frame codec and MessagePack request
+ * decoding/response encoding live in the Rust `mep-rs` crate; this class is a
+ * thin C++ facade that owns the router and per-connection subscriptions.
+ */
 class server
 {
   public:
@@ -73,27 +77,14 @@ class server
     using socket_t = int;
 
   private:
-    void accept_loop();
-    void handle_client(socket_t client_fd);
-    void dispatch_client(socket_t client_fd);
-    void worker_loop();
+    struct impl;
+    std::unique_ptr<impl> m_impl;
 
-    bool read_frame(socket_t fd, std::vector<uint8_t>& out) const;
-    bool write_frame(socket_t fd, const std::vector<uint8_t>& data) const;
-
-    router& m_router;
-    std::string m_socket_path;
-    socket_t m_server_fd = -1;
-    std::atomic<bool> m_running{ false };
-    std::thread m_accept_thread;
-
-    std::mutex m_workers_mutex;
-    std::condition_variable m_workers_cv;
-    std::deque<socket_t> m_client_queue;
-    std::unordered_set<socket_t> m_client_fds;
-    std::vector<std::thread> m_workers;
-    std::size_t m_idle_workers = 0;
-    bool m_workers_stop = false;
+    static bool restrict_endpoint(const uint8_t* path, size_t path_len) noexcept;
+    static bool peer_is_same_user(size_t fd) noexcept;
+    static int32_t dispatch_request(void* userdata, const void* conn, const uint8_t* id, size_t id_len, const uint8_t* method, size_t method_len,
+                                    const uint8_t* params_mp, size_t params_len, MepEmitFn emit, void* emit_ctx) noexcept;
+    static void connection_closed(void* userdata, const void* conn) noexcept;
 };
 
 } // namespace mep
