@@ -82,7 +82,7 @@ head::millennium_backend::~millennium_backend()
 
 void head::millennium_backend::init()
 {
-    m_updater = std::make_shared<library_updater>(shared_from_this(), m_ipc_main);
+    m_updater = std::make_shared<library_updater>(m_ipc_main);
     m_updater->init(m_plugin_manager);
 
     m_theme_webkit_mgr = std::make_shared<theme_webkit_mgr>(m_plugin_manager, m_network_hook_ctl);

@@ -61,14 +61,6 @@ function formatDownloadSize(bytes: number): string {
 	return `${bytes} B`;
 }
 
-export interface UpdateItemType {
-	message: string;
-	date: string;
-	commit: string;
-	native: string;
-	name: string;
-}
-
 interface UpdateCardState {
 	showingMore: boolean;
 	initialized: boolean;

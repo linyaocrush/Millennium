@@ -6,7 +6,7 @@
 use m_ffi::MError;
 use serde_json::Value;
 
-fn parse_json(input: &str) -> Result<Value, MError> {
+pub(crate) fn parse_json(input: &str) -> Result<Value, MError> {
     serde_json::from_str(input)
         .map_err(|err| MError::invalid_input(format!("update_release: invalid JSON: {err}")))
 }

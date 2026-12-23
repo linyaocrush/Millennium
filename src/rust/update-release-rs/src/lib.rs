@@ -1,4 +1,4 @@
-//! Rust implementation of Millennium's release selection and checksum parsing.
+//! Release selection, theme update matching and installer progress policy.
 //!
 //! This crate is compiled as a `staticlib` (`update_release_rs`) and exposes a
 //! C ABI consumed by `src/engine/update_release.cc`. The C header lives at
@@ -7,6 +7,9 @@
 //!
 //! # Exported functions
 //!
+//! - [`m_update_release_page`]: decide whether to fetch another page or publish a snapshot.
+//! - [`m_theme_updates`]: prepare requests and match local themes to remote entries.
+//! - [`progress`]: initialize and throttle caller-owned installer progress state.
 //! - [`m_update_release_select_latest`]: pick the newest release for a channel.
 //! - [`m_update_release_find_platform_asset`]: find a platform archive asset.
 //! - [`m_update_release_find_checksum_asset`]: find the `.sha256` sidecar.
@@ -21,9 +24,12 @@
 //!
 //! # Thread safety
 //!
-//! All functions are pure and reentrant; there is no global mutable state.
+//! There is no global mutable state. Each thread owns its progress state.
 
 mod logic;
+mod progress;
+mod themes;
+mod view_model;
 
 use core::ffi::{c_char, c_void};
 use core::ptr;
@@ -114,6 +120,78 @@ pub unsafe extern "C" fn m_update_release_select_latest(
         let channel_text = unsafe { raw_str(channel, channel_len, "channel")? };
         let result = logic::select_latest_json(input, channel_text)?.map(String::into_bytes);
         unsafe { write_optional(result, out_data, out_len, out_found) }
+    })
+}
+
+/// Build the theme request, or match candidates if a remote response is supplied.
+/// Release the returned JSON with m_update_release_free.
+///
+/// # Safety
+/// Inputs must be readable for their lengths. Outputs and error buffer must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn m_theme_updates(
+    query: *const c_char,
+    query_len: usize,
+    remote: *const c_char,
+    remote_len: usize,
+    out_data: *mut *mut u8,
+    out_len: *mut usize,
+    err_buf: *mut c_char,
+    err_cap: usize,
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        if out_data.is_null() || out_len.is_null() {
+            return Err(MError::invalid_input("theme updates: missing output"));
+        }
+        unsafe {
+            *out_data = ptr::null_mut();
+            *out_len = 0;
+        }
+        let query = logic::parse_json(unsafe { raw_str(query, query_len, "query")? })?;
+        let items = query.as_array().map_or(&[][..], Vec::as_slice);
+        let result = if remote_len == 0 {
+            themes::request(items)?
+        } else {
+            let remote = logic::parse_json(unsafe { raw_str(remote, remote_len, "remote")? })?;
+            themes::candidates(items, remote.as_array().map_or(&[][..], Vec::as_slice))?
+        };
+        unsafe { write_output(result.to_string().into_bytes(), out_data, out_len) };
+        Ok(())
+    })
+}
+
+/// Evaluate one GitHub page. Release the returned JSON with m_update_release_free.
+///
+/// # Safety
+/// Inputs must be readable for their lengths. Outputs and error buffer must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn m_update_release_page(
+    page: *const c_char,
+    page_len: usize,
+    per_page: usize,
+    channel: *const c_char,
+    channel_len: usize,
+    current: *const c_char,
+    current_len: usize,
+    out_data: *mut *mut u8,
+    out_len: *mut usize,
+    err_buf: *mut c_char,
+    err_cap: usize,
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        if out_data.is_null() || out_len.is_null() {
+            return Err(MError::invalid_input("update page: missing output"));
+        }
+        unsafe {
+            *out_data = ptr::null_mut();
+            *out_len = 0;
+        }
+        let page = unsafe { raw_str(page, page_len, "page")? };
+        let channel = unsafe { raw_str(channel, channel_len, "channel")? };
+        let current = unsafe { raw_str(current, current_len, "current")? };
+        let result = view_model::evaluate(page, per_page, channel, current)?;
+        unsafe { write_output(result.to_string().into_bytes(), out_data, out_len) };
+        Ok(())
     })
 }
 

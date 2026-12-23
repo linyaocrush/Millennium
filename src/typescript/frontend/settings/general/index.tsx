@@ -37,7 +37,7 @@ import { useMillenniumState, useUpdateConfig } from '../../utils/config-provider
 import { DesktopTooltip, SettingsDialogSubHeader } from '../../components/SteamComponents';
 import { AppConfig } from '../../utils/AppConfig';
 import { deferredSettingLabelClasses, settingsClasses } from '../../utils/classes';
-import { refetchMillenniumUpdates } from '../updates/useUpdateContext';
+import { refetchMillenniumUpdates } from '../updates/updateStore';
 
 export const GeneralViewModal: React.FC = () => {
 	const configOrNull = useMillenniumState();

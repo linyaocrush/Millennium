@@ -29,6 +29,7 @@
  */
 
 #pragma once
+#include "head/installer_progress.h"
 #include "millennium/fwd_decl.h"
 #include "head/theme_cfg.h"
 #include <filesystem>
@@ -41,7 +42,7 @@ namespace head
 class theme_installer
 {
   public:
-    theme_installer(std::shared_ptr<plugin_manager> plugin_manager, std::shared_ptr<library_updater> updater);
+    explicit theme_installer(installer_progress report);
     std::filesystem::path get_themes_folder();
 
     nlohmann::json create_error_response(const std::string& message);
@@ -58,17 +59,9 @@ class theme_installer
     nlohmann::json process_update(const nlohmann::json& updateQuery, const nlohmann::json& remote);
 
     nlohmann::json get_request_body(void);
-    nlohmann::json make_post_body(const std::vector<nlohmann::json>& update_query);
 
   private:
-    std::shared_ptr<plugin_manager> m_plugin_manager;
-    std::shared_ptr<library_updater> m_updater;
-
-    bool has_github_data(const nlohmann::json& theme);
-    std::string get_repository_name(const nlohmann::json& theme);
-    const nlohmann::json* find_remote_theme(const nlohmann::json& remote, const std::string& repoName);
-    bool has_updates(const std::filesystem::path& path, const nlohmann::json& remoteTheme);
-    nlohmann::json create_update_info(const nlohmann::json& theme, const nlohmann::json& remoteTheme);
+    installer_progress m_report;
 
     bool write_metadata(const std::filesystem::path& themePath, const std::string& owner, const std::string& repo, const std::string& commit);
     std::optional<nlohmann::json> read_metadata(const std::filesystem::path& themePath);

@@ -1,0 +1,11 @@
+[package]
+name = "m-semver"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+m-ffi = { path = "../m-ffi" }
+
+[profile.release]
+panic = "unwind"

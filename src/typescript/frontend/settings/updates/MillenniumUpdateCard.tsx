@@ -33,97 +33,39 @@ import { Utils } from '../../utils';
 import { formatString, locale } from '../../utils/localization-manager';
 import { UpdateCard } from './UpdateCard';
 import { SettingsDialogSubHeader } from '../../components/SteamComponents';
-import { updateMillennium } from '../../utils/updateMillennium';
-import { useEffect } from 'react';
-import { MillenniumUpdates, OSType } from '../../types';
+import type { MillenniumUpdates } from '../../types';
 import Markdown from 'markdown-to-jsx';
-import { useUpdateContext } from './useUpdateContext';
-import { backend } from '../../utils/ffi';
-import { registerInstallerProgressListener, unregisterInstallerProgressListener } from '../general/Installer';
+import { useMillenniumUpdateViewModel } from './useMillenniumUpdateViewModel';
 
 export const MillenniumUpdateCard = ({ millenniumUpdates }: { millenniumUpdates: MillenniumUpdates }) => {
-	const ctx = useUpdateContext();
+	const vm = useMillenniumUpdateViewModel(millenniumUpdates);
+	if (!vm.available) return null;
 
-	if (!millenniumUpdates || !millenniumUpdates?.hasUpdate) {
-		return null; /** No update for Millennium available */
-	}
-
-	useEffect(() => {
-		if (pluginSelf.platformType !== OSType.Windows) {
-			return; /** no-op outside Windows */
-		}
-
-		registerInstallerProgressListener(0, ({ progress, status, isComplete }) => {
-			ctx.setMillenniumUpdateProgress({ statusText: status, progress, isComplete });
-		});
-
-		let interval = setInterval(() => {
-			backend.updater.hasPendingMillenniumUpdateRestart().then((result) => {
-				if (result) {
-					pluginSelf.millenniumUpdates.updateInProgress = true;
-					ctx.setMillenniumUpdating(false);
-					clearInterval(interval);
-				}
-			});
-		}, 100);
-
-		return () => {
-			unregisterInstallerProgressListener(0);
-			clearInterval(interval);
-		};
-	}, []);
-
-	function StartUpdateWindows() {
-		updateMillennium(true);
-		ctx.setMillenniumUpdating(true);
-	}
-
-	const GetManualUpdateDescription = () => {
-		const tagName = millenniumUpdates?.newVersion?.tag_name ?? '';
-		if (pluginSelf.platformType === OSType.Darwin) {
-			return formatString(locale.millenniumUpdateMacOS, tagName);
-		}
-
-		return formatString(locale.millenniumUpdateLinux, tagName, pluginSelf.millenniumLinuxUpdateScript);
-	};
-
-	const StartManualUpdate = () => {
+	const showInstructions = (instructions: string) => {
 		showModal(
-			<ConfirmModal strTitle={locale.strUpdateMillennium} strDescription={<Markdown>{GetManualUpdateDescription()}</Markdown>} bAlertDialog={true} />,
+			<ConfirmModal strTitle={locale.strUpdateMillennium} strDescription={<Markdown>{instructions}</Markdown>} bAlertDialog={true} />,
 			pluginSelf.mainWindow,
 			{ bNeverPopOut: false },
 		);
 	};
-
-	function VersionInformation() {
-        return "Millennium@" + millenniumUpdates?.newVersion?.tag_name;
-	}
-
-	function StartUpdate() {
-		if (pluginSelf.platformType === OSType.Windows) {
-			StartUpdateWindows();
-		} else if (pluginSelf.platformType === OSType.Linux || pluginSelf.platformType === OSType.Darwin) {
-			StartManualUpdate();
-		}
-	}
 
 	return (
 		<>
 			<SettingsDialogSubHeader>{locale.strMillennium}</SettingsDialogSubHeader>
 			<UpdateCard
 				update={{
-					name: VersionInformation(),
+					name: `Millennium@${millenniumUpdates?.newVersion?.tag_name}`,
 					message: millenniumUpdates?.newVersion?.body ?? '',
 					date: Utils.toTimeAgo(millenniumUpdates?.newVersion?.published_at ?? ''),
 					commit: millenniumUpdates?.newVersion?.html_url ?? '',
 				}}
 				index={0}
-				isUpdating={ctx.isUpdatingMillennium}
-				progress={ctx.millenniumUpdateProgress.progress}
-				statusText={ctx.millenniumUpdateProgress.statusText}
-				onUpdateClick={StartUpdate}
+				isUpdating={vm.isUpdating}
+				progress={vm.progress.progress}
+				statusText={vm.progress.statusText}
+				onUpdateClick={() => vm.startUpdate(showInstructions)}
 				toolTipText={formatString(locale.updatePanelUpdateMillenniumTo, millenniumUpdates?.newVersion?.tag_name ?? '')}
-				disabled={pluginSelf?.millenniumUpdates?.updateInProgress}
+				disabled={vm.disabled}
 				downloadSize={millenniumUpdates?.platformRelease?.size}
 			/>
 		</>

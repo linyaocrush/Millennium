@@ -30,7 +30,6 @@
 
 #include "millennium/millennium_updater.h"
 #include "millennium/core_ipc.h"
-#include "millennium/semver.h"
 #include "millennium/http.h"
 #include "millennium/filesystem.h"
 #include "millennium/logger.h"
@@ -83,12 +82,6 @@ millennium_updater::~millennium_updater()
     logger.log("millennium_updater destructor, m_ipc_main use_count: {}", m_ipc_main ? m_ipc_main.use_count() : 0);
 }
 
-std::string millennium_updater::parse_version(const std::string& version)
-{
-    if (!version.empty() && version[0] == 'v') return version.substr(1);
-    return version;
-}
-
 void millennium_updater::check_for_updates(const std::string& channel_override)
 {
 #ifdef DISTRO_NIX
@@ -113,7 +106,6 @@ void millennium_updater::check_for_updates(const std::string& channel_override)
     std::string response;
 
     try {
-        nlohmann::json latest_release;
         constexpr size_t per_page = 100;
 
         for (size_t page = 1; ; ++page) {
@@ -124,95 +116,40 @@ void millennium_updater::check_for_updates(const std::string& channel_override)
                 return;
             }
 
-            auto response_data = nlohmann::json::parse(response);
-            if (!response_data.is_array()) {
+            auto decision = update_release::evaluate_page(response, per_page, channel, MILLENNIUM_VERSION);
+            const auto action = decision.at("action").get<std::string>();
+            if (action == "next") continue;
+            if (action == "invalid") {
                 LOG_ERROR("Invalid response from GitHub API: expected an array.");
                 return;
             }
-            if (response_data.empty()) break;
-
-            auto selected = update_release::select_latest(response_data, channel);
-            if (selected.has_value()) {
-                latest_release = std::move(*selected);
-                break;
+            if (action == "empty") {
+                logger.warn("No eligible Millennium releases found for channel '{}'.", channel);
+                std::lock_guard<std::mutex> lock(m_state_mutex);
+                m_snapshot = nullptr;
+                return;
             }
-            if (response_data.size() < per_page) break;
-        }
-
-        if (latest_release.is_null() || latest_release.empty()) {
-            logger.warn("No eligible Millennium releases found for channel '{}'.", channel);
-            std::lock_guard<std::mutex> lock(m_state_mutex);
-            m_has_updates = false;
-            m_latest_version = nlohmann::json{};
-            return;
-        }
-
-        logger.log("Latest Millennium release: {}", latest_release.value("tag_name", "unknown"));
-
-        if (!latest_release.contains("tag_name")) {
-            LOG_ERROR("Latest release missing required 'tag_name' field.");
-            return;
-        }
-
-        std::string current_version;
-        try {
-            current_version = parse_version(MILLENNIUM_VERSION);
-        } catch (...) {
-            LOG_ERROR("Failed to parse current Millennium version.");
-            return;
-        }
-
-        std::string latest_version;
-        try {
-            latest_version = parse_version(latest_release["tag_name"].get<std::string>());
-        } catch (...) {
-            LOG_ERROR("Failed to parse latest release version.");
-            return;
-        }
-
-        int compare = semver::cmp(current_version, latest_version);
-        {
-            std::lock_guard<std::mutex> lock(m_state_mutex);
-            m_latest_version = std::move(latest_release);
-
-            if (compare == -1) {
-                m_has_updates = true;
-                logger.log("New version available: " + m_latest_version["tag_name"].get<std::string>());
-            } else if (compare == 1) {
-                logger.warn("Current version {} is newer than latest release {}.", current_version, latest_version);
-                m_has_updates = false;
+            auto& snapshot = decision.at("snapshot");
+            const auto tag = snapshot.at("newVersion").at("tag_name").get<std::string>();
+            logger.log("Latest Millennium release: {}", tag);
+            if (snapshot.at("hasUpdate").get<bool>()) {
+                logger.log("New version available: {}", tag);
+            } else if (decision.at("ahead").get<bool>()) {
+                logger.warn("Current version {} is newer than latest release {}.", decision.at("current").get<std::string>(), decision.at("latest").get<std::string>());
             } else {
                 logger.log("Millennium is up to date.");
-                m_has_updates = false;
             }
+            std::lock_guard<std::mutex> lock(m_state_mutex);
+            m_snapshot = std::move(snapshot);
+            return;
         }
     } catch (const std::exception& e) {
         LOG_ERROR("Unexpected error while checking for updates: {}. Received stream: {}", e.what(), response);
 
         // Reset state on error
         std::lock_guard<std::mutex> lock(m_state_mutex);
-        m_has_updates = false;
-        m_latest_version = nlohmann::json{};
+        m_snapshot = nullptr;
     }
-}
-
-std::optional<nlohmann::json> millennium_updater::find_asset(const nlohmann::json& release_info)
-{
-    if (!release_info.contains("assets")) return std::nullopt;
-
-    std::string platform_suffix;
-#ifdef _WIN32
-    platform_suffix = "windows-x86_64.zip";
-#elif __linux__
-    platform_suffix = "linux-x86_64.tar.gz";
-#elif defined(__APPLE__)
-    return std::nullopt;
-#else
-    LOG_ERROR("Invalid platform, cannot find platform-specific assets.");
-    return std::nullopt;
-#endif
-
-    return update_release::find_platform_asset(release_info, platform_suffix);
 }
 
 void millennium_updater::dispatch_progress_to_frontend(std::string status, double progress, bool is_complete)
@@ -229,13 +166,8 @@ json millennium_updater::has_any_updates()
 {
     std::lock_guard<std::mutex> lock(m_state_mutex);
 
-    json result;
+    json result = m_snapshot.is_null() ? json{ { "hasUpdate", false }, { "newVersion", nullptr }, { "platformRelease", nullptr } } : m_snapshot;
     result["updateInProgress"] = m_has_updated_millennium;
-    result["hasUpdate"] = m_has_updates;
-    result["newVersion"] = m_latest_version;
-
-    auto asset = m_latest_version.is_null() ? std::nullopt : find_asset(m_latest_version);
-    result["platformRelease"] = asset.has_value() ? asset.value() : nullptr;
 
     return result;
 }
@@ -504,12 +436,12 @@ void millennium_updater::update(const std::string& downloadUrl, const size_t dow
             return;
         }
 
-        auto asset = find_asset(m_latest_version);
-        if (!asset.has_value() || asset->value("browser_download_url", std::string{}) != downloadUrl) {
+        const auto asset = m_snapshot.find("platformRelease");
+        if (asset == m_snapshot.end() || asset->is_null() || asset->value("browser_download_url", std::string{}) != downloadUrl) {
             throw std::runtime_error("Refusing update: download URL does not match the latest verified platform asset");
         }
 
-        auto checksum_asset = update_release::find_checksum_asset(m_latest_version, *asset);
+        auto checksum_asset = update_release::find_checksum_asset(m_snapshot.at("newVersion"), *asset);
         if (!checksum_asset.has_value()) {
             throw std::runtime_error("Refusing update: release does not provide a SHA-256 checksum asset");
         }

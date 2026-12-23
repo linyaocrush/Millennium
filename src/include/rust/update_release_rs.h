@@ -9,6 +9,12 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+typedef struct MInstallerProgress {
+  int32_t op_id;
+  int64_t last_ns;
+  double last_percent;
+} MInstallerProgress;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -33,6 +39,36 @@ int32_t m_update_release_select_latest(const char *releases_json,
                                        uint8_t *out_found,
                                        char *err_buf,
                                        size_t err_cap);
+
+// Build the theme request, or match candidates if a remote response is supplied.
+// Release the returned JSON with m_update_release_free.
+//
+// # Safety
+// Inputs must be readable for their lengths. Outputs and error buffer must be writable.
+int32_t m_theme_updates(const char *query,
+                        size_t query_len,
+                        const char *remote,
+                        size_t remote_len,
+                        uint8_t **out_data,
+                        size_t *out_len,
+                        char *err_buf,
+                        size_t err_cap);
+
+// Evaluate one GitHub page. Release the returned JSON with m_update_release_free.
+//
+// # Safety
+// Inputs must be readable for their lengths. Outputs and error buffer must be writable.
+int32_t m_update_release_page(const char *page,
+                              size_t page_len,
+                              size_t per_page,
+                              const char *channel,
+                              size_t channel_len,
+                              const char *current,
+                              size_t current_len,
+                              uint8_t **out_data,
+                              size_t *out_len,
+                              char *err_buf,
+                              size_t err_cap);
 
 // Find the asset named `millennium-<tag>-<platform_suffix>` in `release_json`.
 //
@@ -97,6 +133,15 @@ int32_t m_update_release_parse_sha256(const char *contents,
 // `ptr` must be null or a pointer returned by one of the functions above with
 // the exact same length. Passing null or `len == 0` is a no-op.
 void m_update_release_free(void *ptr, size_t len);
+
+struct MInstallerProgress m_installer_progress_init(int32_t op_id);
+
+// # Safety
+// `state` must be null or point to an exclusively accessible initialized state.
+bool m_installer_progress_accept(struct MInstallerProgress *state,
+                                 int64_t now_ns,
+                                 double percent,
+                                 bool complete);
 
 #ifdef __cplusplus
 }  // extern "C"

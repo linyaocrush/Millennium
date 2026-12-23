@@ -10,6 +10,7 @@ path = "src/lib.rs"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+m-semver = { path = "../m-semver" }
 m-ffi = { path = "../m-ffi" }
 serde_json = "1"
 

@@ -29,6 +29,7 @@
  */
 
 #pragma once
+#include "head/installer_progress.h"
 #include "millennium/fwd_decl.h"
 #include "millennium/plugin_manager.h"
 #include <filesystem>
@@ -41,7 +42,7 @@ namespace head
 class plugin_installer
 {
   public:
-    plugin_installer(std::weak_ptr<millennium_backend> millennium_backend, std::shared_ptr<plugin_manager> plugin_mgr, std::shared_ptr<library_updater> updater);
+    plugin_installer(std::shared_ptr<plugin_manager> plugin_mgr, installer_progress report);
 
     bool is_plugin_installed(const std::string& pluginName);
     bool uninstall_plugin(const std::string& pluginName);
@@ -51,9 +52,8 @@ class plugin_installer
     nlohmann::json get_star_updater_request_body();
 
   private:
-    std::weak_ptr<millennium_backend> m_millennium_backend;
     std::shared_ptr<plugin_manager> m_plugin_manager;
-    std::shared_ptr<library_updater> m_updater;
+    installer_progress m_report;
 
     std::filesystem::path get_plugins_path();
 

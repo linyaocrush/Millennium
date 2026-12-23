@@ -28,7 +28,6 @@
  * SOFTWARE.
  */
 
-#include "head/library_updater.h"
 #include "head/theme_mgr.h"
 #include "head/scan.h"
 
@@ -37,11 +36,11 @@
 #include "millennium/http.h"
 #include "millennium/encoding.h"
 #include "millennium/zip.h"
+#include "millennium/update_release.h"
 
 #include <fstream>
 
-head::theme_installer::theme_installer(std::shared_ptr<::plugin_manager> plugin_manager, std::shared_ptr<library_updater> updater)
-    : m_plugin_manager(std::move(plugin_manager)), m_updater(std::move(updater))
+head::theme_installer::theme_installer(installer_progress report) : m_report(std::move(report))
 {
     migrate_legacy_themes();
 }
@@ -298,7 +297,7 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
             }
         }
 
-        m_updater->dispatch_progress("##strStartingThemeInstaller", 5, false);
+        m_report("##strStartingThemeInstaller", 5, false);
 
         nlohmann::json postBody = {
             { "owner", owner },
@@ -315,7 +314,7 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
         }
 
         logger.log("Downloading theme from: {}", downloadUrl);
-        m_updater->dispatch_progress("##strDownloadingTheme", 10, false);
+        m_report("##strDownloadingTheme", 10, false);
 
         tempDir = get_themes_folder() / ("__tmp_" + GenerateUUID());
         std::filesystem::create_directories(tempDir);
@@ -325,17 +324,17 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
         {
             if (total > 0) {
                 double percent = (double(downloaded) / total) * 100.0;
-                m_updater->dispatch_progress("##strDownloadingTheme", 10.0 + (40.0 * (percent / 100.0)), false);
+                m_report("##strDownloadingTheme", 10.0 + (40.0 * (percent / 100.0)), false);
             }
         });
 
-        m_updater->dispatch_progress("##strSettingUpTheme", 55, false);
+        m_report("##strSettingUpTheme", 55, false);
         logger.log("Extracting theme to: {}", tempDir.string());
 
         const bool extracted = Util::ExtractZipArchive(zipPath.string(), tempDir.string(), [&](int current, int total, const char*)
         {
             double percent = (double(current) / total) * 100.0;
-            m_updater->dispatch_progress("##strSettingUpTheme", 55.0 + (30.0 * (percent / 100.0)), false);
+            m_report("##strSettingUpTheme", 55.0 + (30.0 * (percent / 100.0)), false);
         });
 
         if (!extracted) {
@@ -357,7 +356,7 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
             return create_error_response("No directory found in extracted theme archive");
         }
 
-        m_updater->dispatch_progress("##strInstallingTheme", 88, false);
+        m_report("##strInstallingTheme", 88, false);
 
         std::error_code ec;
         std::filesystem::rename(extractedFolder, finalPath, ec);
@@ -384,14 +383,14 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
             return create_error_response("Failed to write metadata after theme install");
         }
 
-        m_updater->dispatch_progress("##strCleaningUp", 96, false);
+        m_report("##strCleaningUp", 96, false);
         std::filesystem::remove_all(tempDir);
         tempDir.clear();
 
         /** trigger config update to regenerate config */
         themeConfig->on_config_change_hdlr();
 
-        m_updater->dispatch_progress("##strDone", 100, true);
+        m_report("##strDone", 100, true);
         return create_successful_response();
     } catch (const std::exception& e) {
         LOG_ERROR("Failed to install theme: {}", e.what());
@@ -444,7 +443,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
         }
 
         logger.log("Downloading theme update from: {}", downloadUrl);
-        m_updater->dispatch_progress("##strDownloadingThemeUpdate", 5, false);
+        m_report("##strDownloadingThemeUpdate", 5, false);
 
         tempDir = get_themes_folder() / ("__tmp_" + GenerateUUID());
         std::filesystem::create_directories(tempDir);
@@ -454,7 +453,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
         {
             if (total > 0) {
                 double percent = (double(downloaded) / total) * 100.0;
-                m_updater->dispatch_progress("##strDownloadingThemeUpdate", 5.0 + (45.0 * (percent / 100.0)), false);
+                m_report("##strDownloadingThemeUpdate", 5.0 + (45.0 * (percent / 100.0)), false);
             }
         });
         logger.log("Download complete. Extracting...");
@@ -462,7 +461,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
         const bool extracted = Util::ExtractZipArchive(zipPath.string(), tempDir.string(), [&](int current, int total, const char*)
         {
             double percent = (double(current) / total) * 100.0;
-            m_updater->dispatch_progress("##strExtractingThemeArchive", 50.0 + (40.0 * (percent / 100.0)), false);
+            m_report("##strExtractingThemeArchive", 50.0 + (40.0 * (percent / 100.0)), false);
         });
 
         if (!extracted) {
@@ -485,7 +484,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
             return false;
         }
 
-        m_updater->dispatch_progress("##strCopyingThemeFiles", 92, false);
+        m_report("##strCopyingThemeFiles", 92, false);
         logger.log("Copying updated theme files to: {}", themePath.string());
         for (const auto& p : std::filesystem::recursive_directory_iterator(extractedFolder)) {
             auto rel = std::filesystem::relative(p.path(), extractedFolder);
@@ -512,7 +511,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
             }
         }
 
-        m_updater->dispatch_progress("##strCleaningUp", 96, false);
+        m_report("##strCleaningUp", 96, false);
         logger.log("Cleaning up temporary files...");
         std::filesystem::remove_all(tempDir);
         tempDir.clear();
@@ -520,7 +519,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
         /** trigger config update to regenerate config */
         themeConfig->on_config_change_hdlr();
 
-        m_updater->dispatch_progress("##strDone", 100, true);
+        m_report("##strDone", 100, true);
         logger.log("Theme '{}' updated successfully.", native);
         return true;
     } catch (const std::exception& e) {
@@ -554,43 +553,12 @@ std::vector<std::pair<nlohmann::json, std::filesystem::path>> head::theme_instal
     return updateQuery;
 }
 
-nlohmann::json head::theme_installer::make_post_body(const std::vector<nlohmann::json>& update_query)
-{
-    nlohmann::json post_body = nlohmann::json::array();
-
-    for (const auto& theme : update_query) {
-        if (!theme.contains("data") || !theme["data"].contains("github")) continue;
-
-        const auto& github_data = theme["data"]["github"];
-        std::string owner = github_data.value("owner", "");
-        std::string repo_name = github_data.value("repo_name", "");
-
-        if (!owner.empty() && !repo_name.empty()) {
-            post_body.push_back({
-                { "owner", owner     },
-                { "repo",  repo_name }
-            });
-        }
-    }
-
-    return post_body;
-}
-
 nlohmann::json head::theme_installer::get_request_body(void)
 {
     nlohmann::json result;
 
     try {
-        auto update_query = query_themes_for_updates();
-        auto post_body = make_post_body([&update_query]
-        {
-            std::vector<nlohmann::json> themes;
-            for (const auto& pair : update_query) {
-                themes.push_back(pair.first);
-            }
-            return themes;
-        }());
-
+        nlohmann::json update_query = query_themes_for_updates();
         if (update_query.empty()) {
             logger.log("No themes to update!");
             return {
@@ -599,8 +567,8 @@ nlohmann::json head::theme_installer::get_request_body(void)
             };
         }
 
-        result["update_query"] = update_query;
-        result["post_body"] = post_body;
+        result["post_body"] = update_release::theme_request(update_query);
+        result["update_query"] = std::move(update_query);
     } catch (const std::exception& e) {
         logger.log(std::string("Exception in GetRequestBody: ") + e.what());
         result["update_query"] = nullptr;
@@ -614,73 +582,20 @@ nlohmann::json head::theme_installer::process_update(const nlohmann::json& updat
 {
     nlohmann::json updatedThemes = nlohmann::json::array();
 
-    for (const auto& updateItem : updateQuery) {
-        const std::filesystem::path path = updateItem[1];
-        const nlohmann::json theme = updateItem[0];
-
-        if (!has_github_data(theme)) {
+    for (auto& candidate : update_release::theme_candidates(updateQuery, remote)) {
+        const auto index = candidate.at("index").get<size_t>();
+        const std::filesystem::path path = updateQuery.at(index).at(1);
+        if (!candidate.contains("commit")) {
+            logger.log("[update-check] theme='{}' (repo='{}'): no matching entry in API response, skipping", path.filename().string(), candidate.at("repo").get<std::string>());
             continue;
         }
 
-        const std::string repoName = get_repository_name(theme);
-        const auto remoteTheme = find_remote_theme(remote, repoName);
-
-        if (remoteTheme == nullptr) {
-            logger.log("[update-check] theme='{}' (repo='{}'): no matching entry in API response, skipping", path.filename().string(), repoName);
-            continue;
-        }
-
-        if (has_updates(path, *remoteTheme)) {
-            updatedThemes.push_back(create_update_info(theme, *remoteTheme));
-        }
+        const auto local = get_commit_hash(path);
+        const auto commit = candidate.at("commit").get<std::string>();
+        logger.log("[update-check] theme='{}' local='{}' remote='{}' has_update={}", path.filename().string(), local, commit, local != commit);
+        if (local == commit) continue;
+        if (candidate.contains("error")) throw std::runtime_error(candidate.at("error").get<std::string>());
+        updatedThemes.push_back(std::move(candidate.at("update")));
     }
-
     return updatedThemes;
-}
-
-bool head::theme_installer::has_github_data(const nlohmann::json& theme)
-{
-    return theme["data"].contains("github");
-}
-
-std::string head::theme_installer::get_repository_name(const nlohmann::json& theme)
-{
-    const nlohmann::json& githubData = theme["data"]["github"];
-    return githubData.value("repo_name", "");
-}
-
-const nlohmann::json* head::theme_installer::find_remote_theme(const nlohmann::json& remote, const std::string& repoName)
-{
-    if (!remote.is_array()) {
-        return nullptr;
-    }
-
-    auto it = std::find_if(remote.begin(), remote.end(), [&repoName](const nlohmann::json& item)
-    {
-        return item.value("name", "") == repoName;
-    });
-
-    return (it != remote.end()) ? &(*it) : nullptr;
-}
-
-bool head::theme_installer::has_updates(const std::filesystem::path& path, const nlohmann::json& remoteTheme)
-{
-    const std::string remoteCommit = remoteTheme.value("commit", "");
-    const std::string localCommit = get_commit_hash(path);
-    const bool differs = localCommit != remoteCommit;
-
-    logger.log("[update-check] theme='{}' local='{}' remote='{}' has_update={}", path.filename().string(), localCommit, remoteCommit, differs);
-
-    return differs;
-}
-
-nlohmann::json head::theme_installer::create_update_info(const nlohmann::json& theme, const nlohmann::json& remoteTheme)
-{
-    return nlohmann::json{
-        { "message", remoteTheme.value("message", "No commit message.") },
-        { "date", remoteTheme.value("date", "unknown") },
-        { "commit", remoteTheme.value("url", "") },
-        { "native", theme["native"] },
-        { "name", theme["data"].value("name", theme["native"]) }
-    };
 }

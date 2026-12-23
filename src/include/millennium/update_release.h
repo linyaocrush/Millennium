@@ -39,6 +39,13 @@ namespace update_release
 {
 using json = nlohmann::json;
 
+/** Evaluate a raw GitHub page before publishing a new update snapshot. */
+json evaluate_page(std::string_view page, size_t per_page, std::string_view channel, std::string_view current);
+
+/** Query entries are [theme, local path] pairs. Only owner/repo pairs are posted. */
+json theme_request(const json& query);
+json theme_candidates(const json& query, const json& remote);
+
 /** Select the newest non-draft release for the stable or beta channel. */
 std::optional<json> select_latest(const json& releases, std::string_view channel);
 

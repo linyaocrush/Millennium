@@ -29,25 +29,29 @@
  */
 
 #include "head/library_updater.h"
-#include "head/entry_point.h"
+#include "millennium/config.h"
 #include "head/plugin_mgr.h"
 #include "head/theme_mgr.h"
 
 #include "millennium/core_ipc.h"
 #include "millennium/http.h"
 #include "millennium/logger.h"
-#include <cmath>
+#include "rust/update_release_rs.h"
+#include <chrono>
 #include <memory>
 
-head::library_updater::library_updater(std::weak_ptr<millennium_backend> millennium_backend, std::shared_ptr<ipc_main> ipc_main)
-    : m_millennium_backend(std::move(millennium_backend)), m_ipc_main(std::move(ipc_main)), m_has_checked_for_updates(false)
+head::library_updater::library_updater(std::shared_ptr<ipc_main> ipc_main) : m_ipc_main(std::move(ipc_main)), m_has_checked_for_updates(false)
 {
 }
 
 void head::library_updater::init(std::shared_ptr<plugin_manager> plugin_manager)
 {
-    theme_updater = std::make_shared<theme_installer>(plugin_manager, shared_from_this());
-    plugin_updater = std::make_shared<plugin_installer>(m_millennium_backend, plugin_manager, shared_from_this());
+    const auto report = [owner = weak_from_this()](const std::string& status, double progress, bool complete)
+    {
+        if (auto updater = owner.lock()) updater->dispatch_progress(status, progress, complete);
+    };
+    theme_updater = std::make_shared<theme_installer>(report);
+    plugin_updater = std::make_shared<plugin_installer>(plugin_manager, report);
 
     bool updates_enabled = CONFIG.get({ "general", "checkForPluginAndThemeUpdates" }).get<bool>();
 
@@ -208,9 +212,7 @@ void head::library_updater::set_ipc_main(std::shared_ptr<ipc_main> ipc_main)
 
 // Thread-local state for per-operation progress dispatching.
 // Each background thread gets its own op_id and throttle state.
-static thread_local int t_current_op_id = 0;
-static thread_local std::chrono::steady_clock::time_point t_last_dispatch_time{};
-static thread_local double t_last_dispatched_progress = -1.0;
+static thread_local MInstallerProgress t_progress = m_installer_progress_init(0);
 
 void head::library_updater::dispatch_progress(const std::string& status, double progress, bool is_complete, bool success)
 {
@@ -219,23 +221,11 @@ void head::library_updater::dispatch_progress(const std::string& status, double 
         return;
     }
 
-    // Completion events always go through immediately.
-    if (!is_complete) {
-        auto now = std::chrono::steady_clock::now();
-        auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - t_last_dispatch_time).count();
-        double delta = std::abs(progress - t_last_dispatched_progress);
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    const auto now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
+    if (!m_installer_progress_accept(&t_progress, now_ns, progress, is_complete)) return;
 
-        // Throttle: skip if progress hasn't moved ≥2% and it's been less than 250ms.
-        // This prevents flooding the CDP channel during rapid download/extraction callbacks.
-        if (delta < 2.0 && elapsed_ms < 250) {
-            return;
-        }
-
-        t_last_dispatched_progress = progress;
-        t_last_dispatch_time = now;
-    }
-
-    int op_id = t_current_op_id;
+    int op_id = t_progress.op_id;
     std::vector<ipc_main::javascript_parameter> params = { status, progress, is_complete, success, static_cast<int64_t>(op_id) };
     m_ipc_main->evaluate_javascript_expression(m_ipc_main->compile_javascript_expression("core", "InstallerMessageEmitter", params));
 }
@@ -247,8 +237,5 @@ int head::library_updater::start_operation()
 
 void head::library_updater::set_thread_op_id(int op_id)
 {
-    t_current_op_id = op_id;
-    // Reset per-thread throttle state for the new operation.
-    t_last_dispatch_time = {};
-    t_last_dispatched_progress = -1.0;
+    t_progress = m_installer_progress_init(op_id);
 }

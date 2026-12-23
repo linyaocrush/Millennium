@@ -58,16 +58,13 @@ class millennium_updater
   private:
     static constexpr const char* GITHUB_API_URL = "https://api.github.com/repos/linyaocrush/Millennium/releases";
 
-    std::string parse_version(const std::string& version);
     void update_impl(const std::string& downloadUrl, const size_t downloadSize, const std::string& checksumUrl);
-    std::optional<json> find_asset(const json& release_info);
     void dispatch_progress_to_frontend(std::string status, double progress, bool is_complete);
 
     mutable std::mutex m_state_mutex;
-    bool m_has_updates{ false };
     bool m_has_updated_millennium{ false };
     bool m_update_in_progress{ false };
-    json m_latest_version;
+    json m_snapshot;
 
     std::shared_ptr<ipc_main> m_ipc_main;
     std::shared_ptr<thread_pool> m_thread_pool;

@@ -28,8 +28,6 @@
  * SOFTWARE.
  */
 
-#include "head/entry_point.h"
-#include "head/library_updater.h"
 #include "head/plugin_mgr.h"
 #include "head/scan.h"
 
@@ -55,9 +53,8 @@ bool looks_like_zip(const std::filesystem::path& path)
 }
 } // namespace
 
-head::plugin_installer::plugin_installer(std::weak_ptr<millennium_backend> millennium_backend, std::shared_ptr<::plugin_manager> plugin_mgr,
-                                         std::shared_ptr<library_updater> updater)
-    : m_millennium_backend(std::move(millennium_backend)), m_plugin_manager(std::move(plugin_mgr)), m_updater(std::move(updater))
+head::plugin_installer::plugin_installer(std::shared_ptr<::plugin_manager> plugin_mgr, installer_progress report)
+    : m_plugin_manager(std::move(plugin_mgr)), m_report(std::move(report))
 {
 }
 
@@ -102,7 +99,7 @@ nlohmann::json head::plugin_installer::install_plugin(const std::string& downloa
 {
     try {
         logger.log("Requesting to install plugin -> " + downloadUrl);
-        m_updater->dispatch_progress("##strStartingPluginInstaller", 0, false);
+        m_report("##strStartingPluginInstaller", 0, false);
 
         const auto downloadPath = get_plugins_path();
         std::filesystem::create_directories(downloadPath);
@@ -112,11 +109,11 @@ nlohmann::json head::plugin_installer::install_plugin(const std::string& downloa
         auto progressCallback = [&](size_t downloaded, size_t)
         {
             double percent = totalSize ? (double(downloaded) / totalSize) * 100.0 : 0.0;
-            m_updater->dispatch_progress("##strDownloadingPluginArchive", 50.0 * (percent / 100.0), false);
+            m_report("##strDownloadingPluginArchive", 50.0 * (percent / 100.0), false);
         };
 
         Http::DownloadWithProgress({ downloadUrl, totalSize }, downloadedFile, progressCallback);
-        m_updater->dispatch_progress("##strSettingUpPlugin", 50, false);
+        m_report("##strSettingUpPlugin", 50, false);
 
         if (!looks_like_zip(downloadedFile)) {
             auto plugin = parse_star_file(downloadedFile);
@@ -128,7 +125,7 @@ nlohmann::json head::plugin_installer::install_plugin(const std::string& downloa
             std::filesystem::path starPath = downloadPath / (plugin->plugin_json.value("name", std::string{}) + ".star");
             std::filesystem::rename(downloadedFile, starPath);
 
-            m_updater->dispatch_progress("##strDone", 100, true);
+            m_report("##strDone", 100, true);
             return {
                 { "success", true }
             };
@@ -137,7 +134,7 @@ nlohmann::json head::plugin_installer::install_plugin(const std::string& downloa
         const bool extracted = Util::ExtractZipArchive(downloadedFile.string(), downloadPath.string(), [&](int current, int total, const char*)
         {
             double percent = (double(current) / total) * 100.0;
-            m_updater->dispatch_progress("##strExtractingPluginArchive", 50.0 + (45.0 * (percent / 100.0)), false);
+            m_report("##strExtractingPluginArchive", 50.0 + (45.0 * (percent / 100.0)), false);
         });
 
         if (!extracted) {
@@ -145,9 +142,9 @@ nlohmann::json head::plugin_installer::install_plugin(const std::string& downloa
             throw std::runtime_error("Failed to extract plugin archive");
         }
 
-        m_updater->dispatch_progress("##strCleaningUp", 95, false);
+        m_report("##strCleaningUp", 95, false);
         std::filesystem::remove(downloadedFile);
-        m_updater->dispatch_progress("##strDone", 100, true);
+        m_report("##strDone", 100, true);
 
         return {
             { "success", true }
@@ -237,13 +234,13 @@ bool head::plugin_installer::update_star_plugin(const std::string& id, const std
 
         std::filesystem::path tempFile = get_plugins_path() / ("__tmp_" + GenerateUUID() + ".star");
 
-        m_updater->dispatch_progress("##strDownloadingPluginUpdate", 5, false);
+        m_report("##strDownloadingPluginUpdate", 5, false);
         logger.log("Downloading plugin archive...");
         Http::DownloadWithProgress({ url, 0 }, tempFile, [&](size_t downloaded, size_t total)
         {
             if (total > 0) {
                 double percent = (double(downloaded) / total) * 100.0;
-                m_updater->dispatch_progress("##strDownloadingPluginUpdate", 5.0 + (85.0 * (percent / 100.0)), false);
+                m_report("##strDownloadingPluginUpdate", 5.0 + (85.0 * (percent / 100.0)), false);
             }
         });
         logger.log("Download complete for '{}'.", name);
@@ -254,11 +251,11 @@ bool head::plugin_installer::update_star_plugin(const std::string& id, const std
             return false;
         }
 
-        m_updater->dispatch_progress("##strCleaningUp", 95, false);
+        m_report("##strCleaningUp", 95, false);
         std::filesystem::rename(tempFile, starPath);
 
         logger.log("Plugin '{}' updated successfully at '{}'", name, starPath.string());
-        m_updater->dispatch_progress("##strDone", 100, true);
+        m_report("##strDone", 100, true);
         return true;
     } catch (const std::exception& e) {
         LOG_ERROR("Failed to update star plugin '{}': {}", name, e.what());
@@ -285,13 +282,13 @@ bool head::plugin_installer::update_plugin(const std::string& id, const std::str
         std::filesystem::path tempZipPath = tempDir / (name + ".zip");
         logger.log("Temporary zip path: {}", tempZipPath.string());
 
-        m_updater->dispatch_progress("##strDownloadingPluginUpdate", 5, false);
+        m_report("##strDownloadingPluginUpdate", 5, false);
         logger.log("Downloading plugin archive...");
         Http::DownloadWithProgress({ url, 0 }, tempZipPath, [&](size_t downloaded, size_t total)
         {
             if (total > 0) {
                 double percent = (double(downloaded) / total) * 100.0;
-                m_updater->dispatch_progress("##strDownloadingPluginUpdate", 5.0 + (45.0 * (percent / 100.0)), false);
+                m_report("##strDownloadingPluginUpdate", 5.0 + (45.0 * (percent / 100.0)), false);
             }
         });
         logger.log("Download complete. Extracting plugin '{}' into '{}'", name, tempDir.string());
@@ -299,7 +296,7 @@ bool head::plugin_installer::update_plugin(const std::string& id, const std::str
         Util::ExtractZipArchive(tempZipPath.string(), tempDir.string(), [&](int current, int total, const char*)
         {
             double percent = (double(current) / total) * 100.0;
-            m_updater->dispatch_progress("##strExtractingPluginArchive", 50.0 + (40.0 * (percent / 100.0)), false);
+            m_report("##strExtractingPluginArchive", 50.0 + (40.0 * (percent / 100.0)), false);
         });
 
         logger.log("Extraction complete.");
@@ -325,7 +322,7 @@ bool head::plugin_installer::update_plugin(const std::string& id, const std::str
         logger.log("Preparing target plugin directory: {}", targetFolder.string());
         std::filesystem::create_directories(targetFolder);
 
-        m_updater->dispatch_progress("##strCopyingPluginFiles", 92, false);
+        m_report("##strCopyingPluginFiles", 92, false);
         logger.log("Copying plugin files to target directory...");
         for (auto& p : std::filesystem::recursive_directory_iterator(extractedFolder)) {
             auto rel = std::filesystem::relative(p.path(), extractedFolder);
@@ -354,10 +351,10 @@ bool head::plugin_installer::update_plugin(const std::string& id, const std::str
         }
 
         logger.log("Plugin '{}' installed successfully to '{}'", name, targetFolder.string());
-        m_updater->dispatch_progress("##strCleaningUp", 96, false);
+        m_report("##strCleaningUp", 96, false);
         logger.log("Cleaning up temporary files...");
         std::filesystem::remove_all(tempDir);
-        m_updater->dispatch_progress("##strDone", 100, true);
+        m_report("##strDone", 100, true);
         logger.log("Update process for plugin '{}' completed successfully.", name);
         return true;
     } catch (const std::exception& e) {

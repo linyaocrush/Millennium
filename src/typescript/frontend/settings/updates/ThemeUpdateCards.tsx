@@ -28,47 +28,12 @@
  * SOFTWARE.
  */
 
-import { pluginSelf } from '@steambrew/sdk';
 import { SettingsDialogSubHeader } from '../../components/SteamComponents';
-import { formatString, locale, SteamLocale, tryResolveLocale } from '../../utils/localization-manager';
-import { UpdateCard, UpdateItemType } from './UpdateCard';
-import { UpdateContextProviderState, useUpdateContext } from './useUpdateContext';
-import { backend } from '../../utils/ffi';
-import { ThemeItem } from '../../types';
-import { Utils } from '../../utils';
-import { waitForInstallerComplete } from '../general/Installer';
-
-async function StartThemeUpdate(ctx: UpdateContextProviderState, updateObject: UpdateItemType) {
-	const key = updateObject.native;
-	const { setUpdatingTheme, setThemeProgress, fetchAvailableUpdates } = ctx;
-	if (ctx.updatingThemes[key]) return;
-
-	setUpdatingTheme(key, true);
-	setThemeProgress(key, { statusText: locale.strPreparing, progress: 0 });
-
-	const result = await backend.themes.update(updateObject.native);
-	const opId: number = result?.opId ?? 0;
-
-	const updateSuccess = await waitForInstallerComplete(opId, ({ progress, status }) => {
-		setThemeProgress(key, { statusText: tryResolveLocale(status), progress });
-	});
-
-	if (updateSuccess) {
-		setThemeProgress(key, { statusText: locale.strFinishedUpdating, progress: 100 });
-		await fetchAvailableUpdates(true);
-		const activeTheme: ThemeItem = pluginSelf.activeTheme;
-
-		if (activeTheme?.native === updateObject?.native) {
-			const reload = await Utils.ShowMessageBox(formatString(locale.updateSuccessfulRestart, updateObject?.name), SteamLocale('#Settings_RestartRequired_Title'));
-			reload && SteamClient.Browser.RestartJSContext();
-		}
-	} else {
-		Utils.ShowMessageBox(formatString(locale.updateFailed, updateObject?.name), SteamLocale('#Generic_Error'));
-	}
-
-	setUpdatingTheme(key, false);
-	setThemeProgress(key, null);
-}
+import { UpdateCard } from './UpdateCard';
+import type { UpdateItemType } from './model';
+import { locale } from '../../utils/localization-manager';
+import { useUpdateContext } from './useUpdateContext';
+import { StartThemeUpdate } from './themeUpdateViewModel';
 
 export function ThemeUpdateCard({ themeUpdates }: { themeUpdates: UpdateItemType[] }) {
 	if (!themeUpdates || !themeUpdates.length) return null;

@@ -47,7 +47,7 @@ namespace head
 class library_updater : public std::enable_shared_from_this<library_updater>
 {
   public:
-    library_updater(std::weak_ptr<millennium_backend> millennium_backend, std::shared_ptr<ipc_main> ipc_main);
+    explicit library_updater(std::shared_ptr<ipc_main> ipc_main);
     void init(std::shared_ptr<plugin_manager> plugin_manager);
 
     bool download_plugin_update(const std::string& id, const std::string& name, const std::string& commit);
@@ -74,7 +74,6 @@ class library_updater : public std::enable_shared_from_this<library_updater>
   private:
     std::string api_url = "https://steambrew.app/api/checkupdates";
 
-    std::weak_ptr<millennium_backend> m_millennium_backend;
     std::shared_ptr<ipc_main> m_ipc_main;
     std::shared_ptr<theme_installer> theme_updater;
     std::shared_ptr<plugin_installer> plugin_updater;

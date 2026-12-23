@@ -103,6 +103,34 @@ std::string read_file(const std::filesystem::path& path)
 }
 } // namespace
 
+TEST_CASE("update_release: theme requests omit paths and preserve local identity", "[updater]")
+{
+    const auto query = json::parse(R"([[{"native":"local","data":{"github":{"owner":"o","repo_name":"r"}}},"private"]])");
+    CHECK(update_release::theme_request(query) == json::parse(R"([{"owner":"o","repo":"r"}])"));
+    const auto matches = update_release::theme_candidates(query, json::parse(R"([{"name":"r","commit":"abc","url":"link"}])"));
+    CHECK(matches.at(0).at("commit") == "abc");
+    CHECK(matches.at(0).at("update").at("commit") == "link");
+    CHECK(matches.at(0).at("update").at("name") == "local");
+}
+
+TEST_CASE("update_release: page decisions cross the Rust boundary", "[updater]")
+{
+    const auto page = R"([{"tag_name":"v2.0.0","prerelease":true,"assets":[{"name":"millennium-v2.0.0-windows-x86_64.zip"},{"name":"millennium-v2.0.0-linux-x86_64.tar.gz"}]}])";
+    CHECK(update_release::evaluate_page(page, 1, "stable", "1.0.0").at("action") == "next");
+    CHECK(update_release::evaluate_page(page, 2, "stable", "1.0.0").at("action") == "empty");
+    CHECK_THROWS(update_release::evaluate_page(page, 1, "beta", "invalid"));
+    const auto snapshot = update_release::evaluate_page(page, 1, "beta", "v1.0.0").at("snapshot");
+    CHECK(snapshot.at("hasUpdate") == true);
+    CHECK(snapshot.at("newVersion") == json::parse(page).at(0));
+#ifdef _WIN32
+    CHECK(snapshot.at("platformRelease") == json::parse(page).at(0).at("assets").at(0));
+#elif defined(__linux__)
+    CHECK(snapshot.at("platformRelease") == json::parse(page).at(0).at("assets").at(1));
+#else
+    CHECK(snapshot.at("platformRelease").is_null());
+#endif
+}
+
 TEST_CASE("update_release: selects stable and beta channels", "[updater]")
 {
     const json releases = json::array({

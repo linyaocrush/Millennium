@@ -29,141 +29,21 @@
  */
 
 import React, { createContext, useContext } from 'react';
-import { backend } from '../../utils/ffi';
-import { pluginSelf, sleep } from '@steambrew/sdk';
-import { UpdateItemType } from './UpdateCard';
-import { MillenniumUpdateChannel, PluginUpdateInfo } from '../../types';
+import type { MillenniumUpdateProgress, UpdateContextProviderState } from './model';
+import * as store from './updateStore';
 import { locale } from '../../utils/localization-manager';
-import { notificationService } from '../../utils/update-notification-service';
-import { settingsManager } from '../../utils/settings-manager';
 
 type UpdateContextProviderProps = {
 	children: React.ReactNode;
 };
 
-export type MillenniumUpdateProgress = {
-	statusText: string;
-	progress: number;
-	isComplete: boolean;
-};
-
-export type InstallerProgress = {
-	statusText: string;
-	progress: number;
-};
-
-export type UpdateContextProviderState = {
-	isUpdatingMillennium: boolean;
-	setMillenniumUpdating: (newState: boolean) => void;
-	millenniumUpdateProgress: MillenniumUpdateProgress;
-	setMillenniumUpdateProgress: (progress: MillenniumUpdateProgress) => void;
-	updatingThemes: Record<string, boolean>;
-	setUpdatingTheme: (key: string, updating: boolean) => void;
-	updatingPlugins: Record<string, boolean>;
-	setUpdatingPlugin: (key: string, updating: boolean) => void;
-	themeProgress: Record<string, InstallerProgress | null>;
-	setThemeProgress: (key: string, progress: InstallerProgress | null) => void;
-	pluginProgress: Record<string, InstallerProgress | null>;
-	setPluginProgress: (key: string, progress: InstallerProgress | null) => void;
-	isAnyUpdating: () => boolean;
-	hasAnyUpdates: () => boolean;
-	themeUpdates: Array<UpdateItemType> | null;
-	pluginUpdates: PluginUpdateInfo[] | null;
-	hasReceivedUpdates: boolean;
-	hasUpdateError: boolean;
-	fetchAvailableUpdates: (force?: boolean) => Promise<boolean>;
-};
-
 const UpdateContext = createContext<UpdateContextProviderState | null>(null);
-
-/**
- * Module-level operation state that survives component unmount/remount.
- * When the user navigates away from settings and comes back, ongoing update
- * state is preserved here and re-read by the newly mounted provider.
- */
-const _opState = {
-	updatingThemes: {} as Record<string, boolean>,
-	updatingPlugins: {} as Record<string, boolean>,
-	themeProgress: {} as Record<string, InstallerProgress | null>,
-	pluginProgress: {} as Record<string, InstallerProgress | null>,
-};
-
-let _syncToComponent: (() => void) | null = null;
-
-function _notifyOpChange() {
-	_syncToComponent?.();
-}
-
-/** Stable setter functions provided via context — safe to capture in async closures. */
-const opSetUpdatingTheme = (key: string, updating: boolean) => {
-	_opState.updatingThemes = { ..._opState.updatingThemes, [key]: updating };
-	_notifyOpChange();
-};
-
-const opSetUpdatingPlugin = (key: string, updating: boolean) => {
-	_opState.updatingPlugins = { ..._opState.updatingPlugins, [key]: updating };
-	_notifyOpChange();
-};
-
-const opSetThemeProgress = (key: string, progress: InstallerProgress | null) => {
-	_opState.themeProgress = { ..._opState.themeProgress, [key]: progress };
-	_notifyOpChange();
-};
-
-const opSetPluginProgress = (key: string, progress: InstallerProgress | null) => {
-	_opState.pluginProgress = { ..._opState.pluginProgress, [key]: progress };
-	_notifyOpChange();
-};
-
-export const refetchMillenniumUpdates = async (channel: MillenniumUpdateChannel): Promise<void> => {
-	try {
-		const updates = await backend.updater.checkMillenniumUpdate(channel);
-		pluginSelf.millenniumUpdates = updates;
-		_syncToComponent?.();
-	} catch {
-		/* swallow — channel change shouldn't surface an update-check failure */
-	}
-};
-
-/**
- * Module-level fetchAvailableUpdates — survives unmount so background update
- * completions can refresh the list without calling setState on a dead component.
- */
-const mergePluginUpdateLists = (...lists: Array<PluginUpdateInfo[] | { error: string } | undefined>): PluginUpdateInfo[] | { error: string } => {
-	const error = lists.find((list) => list && !Array.isArray(list)) as { error: string } | undefined;
-	if (error) return error;
-	return lists.filter(Array.isArray).flat() as PluginUpdateInfo[];
-};
-
-export const fetchAvailableUpdates = async (force: boolean = false): Promise<boolean> => {
-	try {
-		if (force || !pluginSelf.hasCheckedForUpdates) {
-			const isFirstCheck = !pluginSelf.hasCheckedForUpdates;
-			const updates = await backend.updater.getUpdates(force);
-			pluginSelf.updates = { themes: updates.themes, plugins: mergePluginUpdateLists(updates.plugins, updates.starPlugins) };
-			pluginSelf.hasCheckedForUpdates = true;
-			if (isFirstCheck && (await settingsManager.whenReady()).general.shouldShowThemePluginUpdateNotifications) {
-				sleep(5000).then(notificationService.notifyLibraryUpdates);
-			}
-		}
-		pluginSelf.connectionFailed = false;
-		_syncToComponent?.();
-		return true;
-	} catch {
-		pluginSelf.connectionFailed = true;
-		_syncToComponent?.();
-		return false;
-	}
-};
 
 export class UpdateContextProvider extends React.Component<UpdateContextProviderProps, Partial<UpdateContextProviderState>> {
 	constructor(props: UpdateContextProviderProps) {
 		super(props);
 		this.state = {
-			updatingThemes: _opState.updatingThemes,
-			updatingPlugins: _opState.updatingPlugins,
-			themeProgress: _opState.themeProgress,
-			pluginProgress: _opState.pluginProgress,
+			...store.readOperations(),
 			isUpdatingMillennium: false,
 			millenniumUpdateProgress: { statusText: locale.strStartingUpdater, progress: 0, isComplete: false },
 			themeUpdates: null,
@@ -173,18 +53,8 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 		};
 	}
 
-	private syncFromOpState = () => {
-		this.setState({
-			updatingThemes: _opState.updatingThemes,
-			updatingPlugins: _opState.updatingPlugins,
-			themeProgress: _opState.themeProgress,
-			pluginProgress: _opState.pluginProgress,
-			themeUpdates: pluginSelf.updates?.themes ?? null,
-			pluginUpdates: pluginSelf.updates?.plugins ?? null,
-			hasUpdateError: Boolean(pluginSelf?.connectionFailed || pluginSelf?.updates?.themes?.error || pluginSelf?.updates?.plugins?.error),
-			hasReceivedUpdates: Boolean(pluginSelf.hasCheckedForUpdates || pluginSelf.connectionFailed),
-		});
-	};
+	private unsubscribe?: () => void;
+	private syncFromOpState = () => this.setState(store.readUpdates());
 
 	setMillenniumUpdating = (newState: boolean) => {
 		return this.setState({ isUpdatingMillennium: newState });
@@ -195,28 +65,21 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 	};
 
 	componentDidMount() {
-		_syncToComponent = this.syncFromOpState;
-
-		/* re-sync in case operations completed while unmounted. */
+		this.unsubscribe = store.subscribe(this.syncFromOpState);
 		this.syncFromOpState();
-
-		fetchAvailableUpdates();
+		store.fetchAvailableUpdates();
 	}
 
 	componentWillUnmount() {
-		_syncToComponent = null;
+		this.unsubscribe?.();
 	}
-
-	isAnyUpdating = () => {
-		return Object.values(_opState.updatingThemes).some((u) => u) || Object.values(_opState.updatingPlugins).some((u) => u);
-	};
 
 	hasAnyUpdates = () => {
 		const { themeUpdates, pluginUpdates } = this.state;
 
 		const hasThemeUpdates = (themeUpdates?.length ?? 0) > 0;
 		const hasPluginUpdates = pluginUpdates?.some((update) => update?.hasUpdate) ?? false;
-		const hasMillenniumUpdate = pluginSelf?.millenniumUpdates?.hasUpdate;
+		const hasMillenniumUpdate = Boolean(this.state.millenniumUpdates?.hasUpdate);
 
 		const hasAnyUpdate = hasThemeUpdates || hasPluginUpdates || hasMillenniumUpdate;
 		return hasAnyUpdate;
@@ -228,6 +91,8 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 		return (
 			<UpdateContext.Provider
 				value={{
+					millenniumUpdates: this.state.millenniumUpdates,
+					updateErrorMessage: this.state.updateErrorMessage ?? '',
 					updatingThemes: updatingThemes ?? {},
 					updatingPlugins: updatingPlugins ?? {},
 					themeUpdates: this.state.themeUpdates ?? null,
@@ -238,15 +103,15 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 					pluginProgress: this.state.pluginProgress ?? {},
 					hasReceivedUpdates: this.state.hasReceivedUpdates ?? false,
 					hasUpdateError: this.state.hasUpdateError ?? false,
-					setUpdatingTheme: opSetUpdatingTheme,
-					setUpdatingPlugin: opSetUpdatingPlugin,
+					setUpdatingTheme: store.setUpdatingTheme,
+					setUpdatingPlugin: store.setUpdatingPlugin,
 					setMillenniumUpdating: this.setMillenniumUpdating,
 					setMillenniumUpdateProgress: this.setMillenniumUpdateProgress,
-					setThemeProgress: opSetThemeProgress,
-					setPluginProgress: opSetPluginProgress,
-					isAnyUpdating: this.isAnyUpdating,
+					setThemeProgress: store.setThemeProgress,
+					setPluginProgress: store.setPluginProgress,
+					isAnyUpdating: store.isAnyUpdating,
 					hasAnyUpdates: this.hasAnyUpdates,
-					fetchAvailableUpdates: fetchAvailableUpdates,
+					fetchAvailableUpdates: store.fetchAvailableUpdates,
 				}}
 			>
 				{this.props.children}

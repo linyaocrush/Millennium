@@ -30,9 +30,24 @@
 
 #include "millennium/update_release.h"
 #include "rust/update_release_rs.h"
+#include <memory>
+#include <stdexcept>
 
 namespace
 {
+template <typename Function, typename... Args>
+update_release::json call_json(Function function, Args... args)
+{
+    uint8_t* data = nullptr;
+    size_t len = 0;
+    char error[256] = {};
+    const auto status = function(args..., &data, &len, error, sizeof(error));
+    const auto release = [len](uint8_t* ptr) { m_update_release_free(ptr, len); };
+    const std::unique_ptr<uint8_t, decltype(release)> buffer(data, release);
+    if (status != 0 || !data) throw std::runtime_error(error[0] ? error : "Missing update result");
+    return update_release::json::parse(data, data + len);
+}
+
 std::optional<update_release::json> take_optional_json(uint8_t* data, size_t len, uint8_t found)
 {
     std::optional<update_release::json> result;
@@ -49,6 +64,24 @@ std::optional<update_release::json> take_optional_json(uint8_t* data, size_t len
 
 namespace update_release
 {
+json evaluate_page(std::string_view page, size_t per_page, std::string_view channel, std::string_view current)
+{
+    return call_json(m_update_release_page, page.data(), page.size(), per_page, channel.data(), channel.size(), current.data(), current.size());
+}
+
+json theme_request(const json& query)
+{
+    const auto input = query.dump();
+    return call_json(m_theme_updates, input.data(), input.size(), nullptr, size_t{ 0 });
+}
+
+json theme_candidates(const json& query, const json& remote)
+{
+    const auto input = query.dump();
+    const auto response = remote.dump();
+    return call_json(m_theme_updates, input.data(), input.size(), response.data(), response.size());
+}
+
 std::optional<json> select_latest(const json& releases, std::string_view channel)
 {
     const std::string releases_text = releases.dump();

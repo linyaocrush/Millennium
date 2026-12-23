@@ -45,12 +45,15 @@ import { backend } from './utils/ffi';
 import { Logger } from './utils/Logger';
 import { useQuickCssState } from './utils/quick-css-state';
 import { notificationService } from './utils/update-notification-service';
-import { fetchAvailableUpdates } from './settings/updates/useUpdateContext';
+import { fetchAvailableUpdates } from './settings/updates/updateStore';
+import { InstallerMessageEmitter } from './utils/installer-progress';
 import { OnRunSteamURL } from './utils/url-scheme-handler';
 import { useQuickAccessStore } from './quick-access/quickAccessStore';
 import { showPluginCrashModal } from './components/PluginCrashModal';
 import { showLegacyPluginModal } from './components/LegacyPluginModal';
 import { showSupersededPluginModal, SUPERSEDED_PLUGIN_NAMES } from './components/SupersededPluginModal';
+
+Millennium.exposeObj({ InstallerMessageEmitter });
 
 async function initializeMillennium(settings: SettingsProps) {
 	Logger.Log(`Initialized Millennium Frontend Settings Store:`, settings);

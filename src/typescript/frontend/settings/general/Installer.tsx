@@ -28,7 +28,7 @@
  * SOFTWARE.
  */
 
-import { ConfirmModal, ConfirmModalProps, Millennium, pluginSelf, showModal, ShowModalResult } from '@steambrew/sdk';
+import { ConfirmModal, ConfirmModalProps, pluginSelf, showModal, ShowModalResult } from '@steambrew/sdk';
 import React, { useEffect, useState } from 'react';
 import { StartThemeInstaller } from '../../components/ThemeInstaller';
 import { IProgressProps } from '../../types';
@@ -38,64 +38,12 @@ import { API_URL } from '../../utils/globals';
 import { locale } from '../../utils/localization-manager';
 import { Logger } from '../../utils/Logger';
 import { IncrementPluginDownloadFromId, IncrementThemeDownloadFromId } from '../../utils/update-bump';
+import { registerInstallerProgressListener, unregisterInstallerProgressListener } from '../../utils/installer-progress';
 
 export enum InstallType {
 	Plugin,
 	Theme,
 }
-
-/**
- * Per-operation progress listeners for installer events dispatched from C++.
- * Each concurrent install/update operation is identified by a unique opId.
- * opId=0 is reserved for Millennium's own self-updater.
- */
-const _progressListeners = new Map<number, (event: IProgressProps) => void>();
-const _pendingEvents = new Map<number, IProgressProps>();
-
-export function registerInstallerProgressListener(opId: number, listener: (event: IProgressProps) => void) {
-	_progressListeners.set(opId, listener);
-	// Drain any event that arrived before the listener was registered.
-	const pending = _pendingEvents.get(opId);
-	if (pending) {
-		listener(pending);
-		_pendingEvents.delete(opId);
-	}
-}
-
-export function unregisterInstallerProgressListener(opId: number) {
-	_progressListeners.delete(opId);
-	_pendingEvents.delete(opId);
-}
-
-export function waitForInstallerComplete(opId: number, onProgress: (event: IProgressProps) => void): Promise<boolean> {
-	return new Promise((resolve) => {
-		registerInstallerProgressListener(opId, (event) => {
-			onProgress(event);
-			if (event.isComplete) {
-				unregisterInstallerProgressListener(opId);
-				resolve(event.success ?? true);
-			}
-		});
-	});
-}
-
-function InstallerMessageEmitter(status: string, progress: number, isComplete: boolean, success: boolean = true, opId: number = 0) {
-	try {
-		const event: IProgressProps = { progress, status, isComplete, success, opId };
-		const listener = _progressListeners.get(opId);
-		if (listener) {
-			listener(event);
-		} else {
-			// Buffer the latest event so it can be replayed once a listener registers.
-			_pendingEvents.set(opId, event);
-		}
-	} catch (error) {
-		console.error('Failed to emit installer progress:', error);
-	}
-}
-
-Millennium.exposeObj({ InstallerMessageEmitter });
-
 
 export class Installer {
 	async FetchPluginInfo(id: string) {

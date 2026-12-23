@@ -1,4 +1,4 @@
-//! Semantic version parsing/comparison and plugin dependency load ordering.
+//! Shared version parsing, ordering and range checks for releases and plugins.
 //!
 //! This module is a behavior-preserving port of `src/util/semver.cc`. It keeps
 //! the exact validation rules, prerelease precedence, and lenient `satisfies`
