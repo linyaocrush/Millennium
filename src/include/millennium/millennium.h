@@ -33,6 +33,7 @@
 #include "millennium/millennium_updater.h"
 #include "mep/mep_router.h"
 #include "mep/mep_server.h"
+#include <thread>
 
 class millennium
 {
@@ -52,6 +53,7 @@ class millennium
 
     mep::router m_mep_router;
     mep::server m_mep_server;
+    std::jthread m_startup_check;
 };
 
 extern std::unique_ptr<millennium> g_millennium;

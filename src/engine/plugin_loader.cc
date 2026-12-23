@@ -341,14 +341,14 @@ void plugin_loader::setup_webkit_shims()
     }
 }
 
-std::string plugin_loader::cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names)
+std::string plugin_loader::cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names, const std::set<std::string>& deferred)
 {
     const std::string preload_path = platform::get_millennium_preload_path();
     const std::string ftp_path = m_network_hook_ctl->get_ftp_url() + preload_path;
     const std::string module_list = nlohmann::json(modules).dump();
     const std::string plugin_list = nlohmann::json(plugin_names).dump();
 
-    return std::format("import('{}').then(m => (new m.default).startClient('{}', {}, {}))", ftp_path, MILLENNIUM_VERSION, module_list, plugin_list);
+    return std::format("import('{}').then(m => (new m.default).startClient('{}', {}, {}, {}))", ftp_path, MILLENNIUM_VERSION, module_list, plugin_list, nlohmann::json(deferred).dump());
 }
 
 std::string plugin_loader::cdp_generate_shim_module()
@@ -383,7 +383,7 @@ std::string plugin_loader::cdp_generate_shim_module()
         script_list.push_back(utils::url::get_url_from_path(m_network_hook_ctl->get_ftp_url(), frontEndAbs));
         plugin_names.push_back(plugin.plugin_name);
     }
-    return this->cdp_generate_bootstrap_module(script_list, plugin_names);
+    return this->cdp_generate_bootstrap_module(script_list, plugin_names, plugin_manager::deferred_frontends(plugins));
 }
 
 void plugin_loader::inject_frontend_shims(bool reload_frontend)
@@ -580,70 +580,78 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
 
 void plugin_loader::start_plugin_frontends()
 {
-    if (millennium_lifecycle::get().terminate.flag.load()) {
-        logger.log("Terminating frontend thread pool...");
-        return;
-    }
+    int failures = 0;
+    for (;;) {
+        if (millennium_lifecycle::get().terminate.flag.load()) {
+            logger.log("Terminating frontend thread pool...");
+            return;
+        }
 
 #ifdef __linux__
-    /** snapshot generation before connecting so we can detect a new pipe on reconnect. */
-    int generation_before_connect;
-    {
-        std::lock_guard<std::mutex> lock(g_cdp_pipe_mutex);
-        generation_before_connect = g_cdp_pipe_generation;
-    }
+        /** snapshot generation before connecting so we can detect a new pipe on reconnect. */
+        int generation_before_connect;
+        {
+            std::lock_guard<std::mutex> lock(g_cdp_pipe_mutex);
+            generation_before_connect = g_cdp_pipe_generation;
+        }
 #endif
 
-    std::shared_ptr<socket_utils> helper = std::make_shared<socket_utils>();
-    logger.log("Starting frontend socket...");
-    std::shared_ptr<std::thread> socket_thread = this->connect_steam_socket(helper);
+        std::shared_ptr<socket_utils> helper = std::make_shared<socket_utils>();
+        logger.log("Starting frontend socket...");
+        std::shared_ptr<std::thread> socket_thread = this->connect_steam_socket(helper);
 
-    if (socket_thread->joinable()) {
-        socket_thread->join();
-    }
-
-    if (millennium_lifecycle::get().terminate.flag.load()) {
-        logger.log("Steam is shutting down, terminating frontend thread pool...");
-        return;
-    }
-
-    logger.warn("Unexpectedly Disconnected from Steam, attempting to reconnect...");
-
-#ifdef _WIN32
-    {
-        auto& lifecycle = millennium_lifecycle::get();
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        std::unique_lock<std::mutex> lock(lifecycle.disconnect_frontend_mtx);
-        while (!lifecycle.disconnect_frontend.load() && !lifecycle.terminate.flag.load()) {
-            const auto now = std::chrono::steady_clock::now();
-            if (now >= deadline) break;
-            lifecycle.disconnect_frontend_cv.wait_for(lock, std::min<std::chrono::steady_clock::duration>(deadline - now, std::chrono::milliseconds(100)));
+        const auto connected_at = std::chrono::steady_clock::now();
+        if (socket_thread->joinable()) {
+            socket_thread->join();
         }
-        if (lifecycle.disconnect_frontend.load()) {
+
+        if (millennium_lifecycle::get().terminate.flag.load()) {
             logger.log("Steam is shutting down, terminating frontend thread pool...");
             return;
         }
-    }
-#elif __linux__
-    {
-        std::unique_lock<std::mutex> lock(g_cdp_pipe_mutex);
-        g_cdp_pipe_cv.wait(lock, [&generation_before_connect]
-        {
-            return g_cdp_pipe_generation > generation_before_connect || millennium_lifecycle::get().terminate.flag.load();
-        });
-    }
 
-    if (millennium_lifecycle::get().terminate.flag.load()) {
-        logger.log("Steam is shutting down, terminating frontend thread pool...");
-        return;
-    }
+        logger.warn("Unexpectedly Disconnected from Steam, attempting to reconnect...");
+
+#ifdef _WIN32
+        {
+            auto& lifecycle = millennium_lifecycle::get();
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+            std::unique_lock<std::mutex> lock(lifecycle.disconnect_frontend_mtx);
+            while (!lifecycle.disconnect_frontend.load() && !lifecycle.terminate.flag.load()) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= deadline) break;
+                lifecycle.disconnect_frontend_cv.wait_for(lock, std::min<std::chrono::steady_clock::duration>(deadline - now, std::chrono::milliseconds(100)));
+            }
+            if (lifecycle.disconnect_frontend.load()) {
+                logger.log("Steam is shutting down, terminating frontend thread pool...");
+                return;
+            }
+        }
+#elif __linux__
+        {
+            std::unique_lock<std::mutex> lock(g_cdp_pipe_mutex);
+            g_cdp_pipe_cv.wait(lock, [&generation_before_connect]
+            {
+                return g_cdp_pipe_generation > generation_before_connect || millennium_lifecycle::get().terminate.flag.load();
+            });
+        }
+
+        if (millennium_lifecycle::get().terminate.flag.load()) {
+            logger.log("Steam is shutting down, terminating frontend thread pool...");
+            return;
+        }
 #elif __APPLE__
-    // The macOS connector consumes each new Helper's endpoints itself.
-    return;
+        // The macOS connector consumes each new Helper's endpoints itself.
+        return;
 #endif
 
-    logger.warn("Reconnecting to Steam...");
-    this->start_plugin_frontends();
+        if (std::chrono::steady_clock::now() - connected_at > std::chrono::minutes(1)) failures = 0;
+        failures = std::min(failures + 1, 6);
+        logger.warn("Reconnecting to Steam (attempt {})...", failures);
+        for (int tick = 0; tick < (1 << failures) && !millennium_lifecycle::get().terminate.flag.load(); ++tick) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    }
 }
 
 /* debug function, just for developers */

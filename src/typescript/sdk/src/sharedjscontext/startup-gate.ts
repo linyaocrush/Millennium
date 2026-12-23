@@ -41,6 +41,9 @@ const PLUGIN_LOAD_TIMEOUT_MS = 8000;
 const OVERALL_TIMEOUT_MS = 20000;
 
 interface StartupGateState {
+	started: number;
+	injectionStarted: number;
+	pluginTimes: Map<string, number>;
 	expectedPlugins: Set<string>;
 	loadedPlugins: Set<string>;
 	pluginsReady: boolean;
@@ -55,6 +58,12 @@ interface StartupGateState {
 }
 
 let state: StartupGateState | null = null;
+
+export function afterStartup(callback: () => void) {
+	const schedule = () => setTimeout(callback, 0);
+	if (!state || state.revealed) schedule();
+	else window.addEventListener('millennium-startup-ready', schedule, { once: true });
+}
 
 function getPopupManager(): any {
 	try {
@@ -173,6 +182,24 @@ function finishGate(reason: string) {
 	resolveStartupWindows().forEach((windowRef) => windows.add(windowRef));
 	windows.forEach((windowRef) => removeGateFromWindow(windowRef));
 	current.hiddenWindows.clear();
+	current.themedWindows.clear();
+	const elapsed = Math.round(performance.now() - current.started);
+	console.debug('[Millennium] Startup', { reason, elapsed, pluginReadyMs: Object.fromEntries(current.pluginTimes) });
+	try {
+		const key = 'millennium.startup.times';
+		const history: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+		const times = (Array.isArray(history) ? history.filter(Number.isFinite) : []).slice(-9);
+		times.push(elapsed);
+		localStorage.setItem(key, JSON.stringify(times));
+		const sorted = [...times].sort((a, b) => a - b);
+		console.debug('[Millennium] Startup ms', {
+			previous: times.at(-2),
+			mean: times.reduce((sum, value) => sum + value, 0) / times.length,
+			p95: sorted[Math.ceil(times.length * 0.95) - 1],
+		});
+	} catch {
+		/* Storage may be unavailable during login. */
+	}
 
 	if (reason.endsWith('timeout')) {
 		console.warn(`[Millennium] Startup gate finished via ${reason}; revealing Steam UI.`);
@@ -266,6 +293,9 @@ export function armStartupGate(expectedPluginNames: string[] = []) {
 
 	const expectedPlugins = new Set(expectedPluginNames.filter(Boolean));
 	state = {
+		started: performance.now(),
+		injectionStarted: performance.now(),
+		pluginTimes: new Map(),
 		expectedPlugins,
 		loadedPlugins: new Set(),
 		pluginsReady: expectedPlugins.size === 0,
@@ -307,6 +337,7 @@ export function notifyPluginsInjectionStarted() {
 		return;
 	}
 
+	state.injectionStarted = performance.now();
 	if (state.pluginTimer) clearTimeout(state.pluginTimer);
 	state.pluginTimer = setTimeout(() => {
 		if (!state || state.revealed || state.pluginsReady) return;
@@ -321,6 +352,7 @@ export function notifyPluginFrontendLoaded(pluginName: string) {
 	if (!state || state.revealed || !pluginName) return;
 	if (!state.expectedPlugins.has(pluginName)) return;
 
+	if (!state.loadedPlugins.has(pluginName)) state.pluginTimes.set(pluginName, Math.round(performance.now() - state.injectionStarted));
 	state.loadedPlugins.add(pluginName);
 	checkAllPluginsLoaded();
 }

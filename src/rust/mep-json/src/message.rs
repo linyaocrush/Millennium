@@ -14,7 +14,7 @@ fn invalid_request(reason: &str) -> MError {
 
 /// Convert a request JSON document into raw `id`, raw `method` and canonical
 /// `params` JSON text. Missing `params` defaults to JSON `null`.
-pub fn request_from_json_text(input: &[u8]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), MError> {
+pub fn request_from_json_text(input: &[u8]) -> Result<RequestParts, MError> {
     let value = m_json::parse_bytes(input)?;
     let map = match value {
         Value::Object(map) => map,
@@ -34,6 +34,8 @@ pub fn request_from_json_text(input: &[u8]) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>
     let params_json = m_json::to_vec(&params)?;
     Ok((id, method, params_json))
 }
+
+pub type RequestParts = (Vec<u8>, Vec<u8>, Vec<u8>);
 
 /// Build a request JSON document `{id, method, params}` from raw fields.
 pub fn request_to_json_text(

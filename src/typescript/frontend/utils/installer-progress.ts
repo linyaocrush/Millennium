@@ -53,14 +53,32 @@ export function unregisterInstallerProgressListener(opId: number) {
 	_pendingEvents.delete(opId);
 }
 
-export function waitForInstallerComplete(opId: number, onProgress: (event: IProgressProps) => void): Promise<boolean> {
-	return new Promise((resolve) => {
+export function waitForInstallerComplete(opId: number, onProgress: (event: IProgressProps) => void, timeout = 120_000): Promise<boolean> {
+	return new Promise((resolve, reject) => {
+		if (!Number.isSafeInteger(opId) || opId < 0 || _progressListeners.has(opId)) return reject(new Error('UPDATE_INVALID_OPERATION'));
+		let timer: ReturnType<typeof setTimeout>;
+		const cleanup = () => {
+			clearTimeout(timer);
+			unregisterInstallerProgressListener(opId);
+		};
+		const reset = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				cleanup();
+				reject(new Error('UPDATE_PROGRESS_TIMEOUT'));
+			}, timeout);
+		};
+		reset();
 		registerInstallerProgressListener(opId, (event) => {
-			onProgress(event);
-			if (event.isComplete) {
-				unregisterInstallerProgressListener(opId);
-				resolve(event.success ?? true);
+			try {
+				onProgress(event);
+			} catch (error) {
+				console.error(error);
 			}
+			if (event.isComplete) {
+				cleanup();
+				resolve(event.success ?? true);
+			} else reset();
 		});
 	});
 }
@@ -74,6 +92,7 @@ export function InstallerMessageEmitter(status: string, progress: number, isComp
 		} else {
 			// Buffer the latest event so it can be replayed once a listener registers.
 			_pendingEvents.set(opId, event);
+			if (_pendingEvents.size > 256) _pendingEvents.delete(_pendingEvents.keys().next().value!);
 		}
 	} catch (error) {
 		console.error('Failed to emit installer progress:', error);

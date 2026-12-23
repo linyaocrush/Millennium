@@ -3,9 +3,11 @@ import { CommonPatchTypes, ConditionalControlFlow, ConditionalPatch, Conditional
 import { settingsManager } from '../utils/settings-manager';
 
 const RESOURCE_LOAD_TIMEOUT_MS = 5000;
-const pendingInjections = new Set<Promise<void>>();
+const pendingByDocument = new WeakMap<Document, Set<Promise<void>>>();
 
-function registerInjection(task: Promise<void>): Promise<void> {
+function registerInjection(document: Document, task: Promise<void>): Promise<void> {
+	const pendingInjections = pendingByDocument.get(document) ?? new Set<Promise<void>>();
+	pendingByDocument.set(document, pendingInjections);
 	pendingInjections.add(task);
 	task.then(
 		() => pendingInjections.delete(task),
@@ -17,12 +19,20 @@ function registerInjection(task: Promise<void>): Promise<void> {
 function appendResourceAndWait(document: Document, element: HTMLLinkElement | HTMLScriptElement): Promise<void> {
 	return new Promise((resolve) => {
 		let settled = false;
-		const finish = () => {
+		const started = performance.now();
+		const finish = (event?: Event) => {
 			if (settled) return;
 			settled = true;
 			element.removeEventListener('load', finish);
 			element.removeEventListener('error', finish);
 			clearTimeout(timer);
+			console.debug(
+				'[Millennium] Theme resource',
+				'href' in element ? element.href : element.src,
+				event?.type ?? 'timeout',
+				Math.round(performance.now() - started),
+				'ms',
+			);
 			resolve();
 		};
 		const timer = setTimeout(finish, RESOURCE_LOAD_TIMEOUT_MS);
@@ -67,7 +77,7 @@ export const DOMModifier = {
 			});
 			await appendResourceAndWait(document, link);
 		})();
-		return registerInjection(task);
+		return registerInjection(document, task);
 	},
 	/**
 	 * Append a JavaScript module to DOM from loopbackhost or absolute URI
@@ -86,13 +96,15 @@ export const DOMModifier = {
 			});
 			await appendResourceAndWait(document, script);
 		})();
-		return registerInjection(task);
+		return registerInjection(document, task);
 	},
 	/**
 	 * Resolves once every theme stylesheet/script injection started so far
 	 * has loaded (or hit its safety timeout).
 	 */
-	waitForInjections: async (): Promise<void> => {
+	waitForInjections: async (document: Document): Promise<void> => {
+		const pendingInjections = pendingByDocument.get(document);
+		if (!pendingInjections) return;
 		while (pendingInjections.size) {
 			await Promise.allSettled(Array.from(pendingInjections));
 		}

@@ -31,7 +31,7 @@
 import { DialogButton, Field, joinClassNames } from '@steambrew/sdk';
 import { SettingsDialogSubHeader } from '../../components/SteamComponents';
 import { Utils } from '../../utils';
-import { UpdateCard } from './UpdateCard';
+import { ProgressCard } from './UpdateCard';
 import { PluginUpdateInfo } from '../../types';
 import { IconButtonWithText } from '../../components/IconButton';
 import { MillenniumIcons } from '../../components/Icons';
@@ -41,9 +41,9 @@ import { useUpdateContext } from './useUpdateContext';
 import { PluginUpdateKey, StartPluginUpdate, StartAllPluginUpdates } from './pluginUpdateViewModel';
 
 export function PluginUpdateCard({ pluginUpdates }: { pluginUpdates: PluginUpdateInfo[] }) {
+	const ctx = useUpdateContext();
 	if (!pluginUpdates || !pluginUpdates.length) return null;
 
-	const ctx = useUpdateContext();
 	const isAnyUpdating = pluginUpdates.some((update) => ctx.updatingPlugins[PluginUpdateKey(update)]);
 
 	return (
@@ -62,7 +62,9 @@ export function PluginUpdateCard({ pluginUpdates }: { pluginUpdates: PluginUpdat
 				</Field>
 			)}
 			{pluginUpdates?.map((update, index) => (
-				<UpdateCard
+				<ProgressCard
+					key={PluginUpdateKey(update)}
+					progressKey={'plugin:' + PluginUpdateKey(update)}
 					update={{
 						name: update?.pluginInfo?.pluginJson?.common_name,
 						message: update?.commitMessage,
@@ -71,8 +73,6 @@ export function PluginUpdateCard({ pluginUpdates }: { pluginUpdates: PluginUpdat
 					}}
 					index={index}
 					isUpdating={ctx.updatingPlugins[PluginUpdateKey(update)]}
-					progress={ctx.pluginProgress[PluginUpdateKey(update)]?.progress ?? 0}
-					statusText={ctx.pluginProgress[PluginUpdateKey(update)]?.statusText ?? ''}
 					onUpdateClick={() => StartPluginUpdate(ctx, update)}
 				/>
 			))}

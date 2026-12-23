@@ -79,6 +79,8 @@ class library_updater : public std::enable_shared_from_this<library_updater>
     std::shared_ptr<plugin_installer> plugin_updater;
 
     mutable std::mutex m_updates_mutex;
+    std::mutex m_fetch_mutex;
+    std::uint64_t m_library_revision{ 0 };
     std::optional<json> cached_updates;
     bool m_has_checked_for_updates;
     std::shared_future<void> m_update_future;

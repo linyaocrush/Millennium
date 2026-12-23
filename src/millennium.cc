@@ -50,7 +50,6 @@ millennium::millennium() : m_mep_server(m_mep_router)
     mep::register_mep_handlers(m_mep_router, m_plugin_loader);
 
     m_millennium_updater->win32_update_legacy_shims();
-    this->check_for_updates();
     m_millennium_updater->cleanup();
 }
 
@@ -62,9 +61,8 @@ std::shared_ptr<plugin_loader> millennium::get_plugin_loader()
 void millennium::check_for_updates()
 {
     try {
-        m_millennium_updater->check_for_updates();
-
-        const auto update = m_millennium_updater->has_any_updates();
+        const auto update = m_millennium_updater->check_for_updates();
+        if (update.contains("error") || update.contains("superseded")) return;
         const bool should_auto_install = CONFIG.get({ "general", "onMillenniumUpdate" }, head::on_millennium_update::AUTO_INSTALL) == head::on_millennium_update::AUTO_INSTALL;
 
         if (!update["hasUpdate"]) {
@@ -88,7 +86,7 @@ void millennium::check_for_updates()
         const size_t download_size = update["platformRelease"]["size"].get<size_t>();
 
         logger.log("Auto-updating Millennium to version {}...", new_version);
-        m_millennium_updater->update(download_url, download_size, false); // TODO: Removed should forward flag, check if it works.
+        m_millennium_updater->update(download_url, download_size, true);
 
     } catch (const std::exception& e) {
         LOG_ERROR("Failed to check for Millennium updates: {}", e.what());
@@ -118,10 +116,15 @@ void millennium::entry()
         LOG_ERROR("MEP server failed to start, continuing without it: {}", e.what());
     }
 
+    m_startup_check = std::jthread([this] { check_for_updates(); });
+    const auto started = std::chrono::steady_clock::now();
     m_plugin_loader->start_plugin_backends();
+    logger.log("Plugin backend startup dispatch: {} ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
     m_plugin_loader->start_plugin_frontends();
 
     /** shutdown Millennium */
+    m_millennium_updater->shutdown();
+    m_startup_check.join();
     m_plugin_loader->shutdown();
     m_mep_server.stop();
 }

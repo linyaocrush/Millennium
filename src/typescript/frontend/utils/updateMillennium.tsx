@@ -16,8 +16,9 @@ export async function updateMillennium(background: boolean) {
 			critical: true,
 			sound: 3,
 		});
-		return;
+		return false;
 	}
 
-	backend.updater.updateMillennium(downloadUrl, downloadSize, background);
+	await backend.updater.updateMillennium(downloadUrl, downloadSize, background);
+	return true;
 }

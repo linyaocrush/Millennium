@@ -38,12 +38,6 @@ export interface UpdateItemType {
 	name: string;
 }
 
-export type MillenniumUpdateProgress = {
-	statusText: string;
-	progress: number;
-	isComplete: boolean;
-};
-
 export type InstallerProgress = {
 	statusText: string;
 	progress: number;
@@ -52,17 +46,11 @@ export type InstallerProgress = {
 export type UpdateContextProviderState = {
 	millenniumUpdates?: MillenniumUpdates;
 	updateErrorMessage: string;
-	isUpdatingMillennium: boolean;
-	setMillenniumUpdating: (newState: boolean) => void;
-	millenniumUpdateProgress: MillenniumUpdateProgress;
-	setMillenniumUpdateProgress: (progress: MillenniumUpdateProgress) => void;
 	updatingThemes: Record<string, boolean>;
 	setUpdatingTheme: (key: string, updating: boolean) => void;
 	updatingPlugins: Record<string, boolean>;
-	setUpdatingPlugin: (key: string, updating: boolean) => void;
-	themeProgress: Record<string, InstallerProgress | null>;
+	setUpdatingPlugins: (keys: Iterable<string>, updating: boolean) => void;
 	setThemeProgress: (key: string, progress: InstallerProgress | null) => void;
-	pluginProgress: Record<string, InstallerProgress | null>;
 	setPluginProgress: (key: string, progress: InstallerProgress | null) => void;
 	isAnyUpdating: () => boolean;
 	hasAnyUpdates: () => boolean;

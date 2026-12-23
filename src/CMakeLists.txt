@@ -128,19 +128,12 @@ endif()
 # Module crates live under src/rust/<crate> and remain independently buildable
 # (staticlib + rlib). CMake links the aggregate staticlibs so Rust std is only
 # present once per final binary under LTO.
-set(MILLENNIUM_RUST_CRATES
-    m-native
-    m-luavm
+corrosion_import_crate(
+    MANIFEST_PATH "${MILLENNIUM_BASE}/src/rust/Cargo.toml"
+    CRATES m-native m-luavm
+    CRATE_TYPES staticlib
+    LOCKED
 )
-foreach(rust_crate IN LISTS MILLENNIUM_RUST_CRATES)
-    set(rust_manifest "${MILLENNIUM_BASE}/src/rust/${rust_crate}/Cargo.toml")
-    if(EXISTS "${rust_manifest}")
-        corrosion_import_crate(
-            MANIFEST_PATH "${rust_manifest}"
-            CRATE_TYPES   staticlib
-        )
-    endif()
-endforeach()
 
 if(WIN32)
     add_subdirectory(bootstrap/win32)

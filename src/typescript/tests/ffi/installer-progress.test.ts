@@ -18,3 +18,12 @@ test('legacy self-updater events default to operation zero and success', async (
 	InstallerMessageEmitter('done', 100, true);
 	expect(await result).toBe(true);
 });
+
+test('an idle installer releases its listener and a duplicate cannot replace it', async () => {
+	const result = waitForInstallerComplete(21, () => {}, 10);
+	await expect(waitForInstallerComplete(21, () => {})).rejects.toThrow('UPDATE_INVALID_OPERATION');
+	await expect(result).rejects.toThrow('UPDATE_PROGRESS_TIMEOUT');
+	const next = waitForInstallerComplete(21, () => {});
+	InstallerMessageEmitter('done', 100, true, true, 21);
+	expect(await next).toBe(true);
+});

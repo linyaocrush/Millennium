@@ -314,7 +314,9 @@ pub fn decode_properties(data: &[u8]) -> Result<BTreeMap<Vec<u8>, Vec<u8>>, Stri
     Ok(map)
 }
 
-pub fn decode_property_map(data: &[u8]) -> Result<BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>, String> {
+pub type PropertyMap = BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>;
+
+pub fn decode_property_map(data: &[u8]) -> Result<PropertyMap, String> {
     let mut pos = 0usize;
     let count_u64 = read_u64(data, &mut pos)?;
     let count =

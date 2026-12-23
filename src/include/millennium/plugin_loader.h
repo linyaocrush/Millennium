@@ -45,6 +45,7 @@
 
 #include <atomic>
 #include <memory>
+#include <set>
 #include <nlohmann/json.hpp>
 
 class plugin_loader : public std::enable_shared_from_this<plugin_loader>
@@ -83,7 +84,7 @@ class plugin_loader : public std::enable_shared_from_this<plugin_loader>
     void register_packed_plugin_resources(const std::vector<plugin_manager::plugin_t>& plugins);
     std::shared_ptr<std::thread> connect_steam_socket(std::shared_ptr<socket_utils> socketHelpers);
 
-    std::string cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names);
+    std::string cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names, const std::set<std::string>& deferred);
     std::string cdp_generate_shim_module();
 
     std::unique_ptr<thread_pool> m_thread_pool;

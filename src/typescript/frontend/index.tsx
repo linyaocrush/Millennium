@@ -44,8 +44,7 @@ import { PluginComponent, PluginCrashInfo, SettingsProps, SystemAccentColor, The
 import { backend } from './utils/ffi';
 import { Logger } from './utils/Logger';
 import { useQuickCssState } from './utils/quick-css-state';
-import { notificationService } from './utils/update-notification-service';
-import { fetchAvailableUpdates } from './settings/updates/updateStore';
+import { fetchAvailableUpdates, finishStartupCheck } from './settings/updates/updateStore';
 import { InstallerMessageEmitter } from './utils/installer-progress';
 import { OnRunSteamURL } from './utils/url-scheme-handler';
 import { useQuickAccessStore } from './quick-access/quickAccessStore';
@@ -98,8 +97,12 @@ async function initializeMillennium(settings: SettingsProps) {
 
 	patchMissedDocuments().catch((error) => Logger.Error('Failed to patch existing windows', error));
 
-	notificationService.showNotifications();
-	fetchAvailableUpdates();
+	const deferred = () => {
+		void finishStartupCheck();
+		void fetchAvailableUpdates();
+	};
+	if (window.requestIdleCallback) window.requestIdleCallback(deferred, { timeout: 1500 });
+	else setTimeout(deferred, 0);
 
 	const crashQueue: PluginCrashInfo[] = [];
 	let mainWindowReady = false;

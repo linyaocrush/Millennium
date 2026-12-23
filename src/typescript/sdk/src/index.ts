@@ -11,7 +11,7 @@ declare global {
 }
 
 import { Logger } from './sharedjscontext/logger';
-import { armStartupGate, notifyPluginsInjectionStarted, notifyPluginScriptFailed } from './sharedjscontext/startup-gate';
+import { afterStartup, armStartupGate, notifyPluginsInjectionStarted, notifyPluginScriptFailed } from './sharedjscontext/startup-gate';
 
 class Bootstrap {
 	logger!: Logger;
@@ -154,14 +154,27 @@ class Bootstrap {
 		await this.importShimsInContext(ctxShimList ?? []);
 	}
 
-	async startClient(version: string, plugins?: string[], pluginNames?: string[]) {
+	async startClient(version: string, plugins: string[] = [], pluginNames: string[] = [], deferred: string[] = []) {
 		this.init(version);
-		armStartupGate(pluginNames ?? []);
+		const late = new Set(deferred);
+		const blocking = pluginNames.filter((name) => !late.has(name));
+		armStartupGate(blocking);
 
 		await this.waitForClientReady();
 		await this.loadMillennium();
 
-		if (plugins?.length) this.appendShimsToDOM(plugins, pluginNames);
+		if (plugins.length)
+			await this.appendShimsToDOM(
+				plugins.filter((_, index) => !late.has(pluginNames[index])),
+				blocking,
+			);
+		if (late.size)
+			afterStartup(() => {
+				void this.appendShimsToDOM(
+					plugins.filter((_, index) => late.has(pluginNames[index])),
+					pluginNames.filter((name) => late.has(name)),
+				);
+			});
 	}
 }
 

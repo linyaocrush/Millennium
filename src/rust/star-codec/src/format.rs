@@ -617,7 +617,7 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError> 
 
     if star_start
         .checked_add(STAR_HEADER_SIZE)
-        .map_or(true, |v| v > file_size)
+        .is_none_or(|v| v > file_size)
     {
         return Ok(result);
     }
@@ -638,7 +638,7 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError> 
     if star_start
         .checked_add(STAR_HEADER_SIZE)
         .and_then(|v| v.checked_add(table_bytes))
-        .map_or(true, |v| v > file_size)
+        .is_none_or(|v| v > file_size)
     {
         return Ok(result);
     }
@@ -682,7 +682,7 @@ pub(crate) fn read_asset_index(path: &Path) -> Result<Vec<AssetRecord>, MError> 
     }
     if assets_abs_start
         .checked_add(4)
-        .map_or(true, |v| v > file_size)
+        .is_none_or(|v| v > file_size)
     {
         return Ok(result);
     }

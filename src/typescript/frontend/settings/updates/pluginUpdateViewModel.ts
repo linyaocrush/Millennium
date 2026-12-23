@@ -35,120 +35,70 @@ import { waitForInstallerComplete } from '../../utils/installer-progress';
 import { PluginUpdateInfo } from '../../types';
 import type { UpdateContextProviderState } from './model';
 
-const FindPluginByName = async (pluginName: string) => {
-	const allPlugins = await backend.plugins.getPlugins();
-	return allPlugins.find((plugin) => plugin.data.name === pluginName);
-};
+import { runPluginTasks, UpdateFailure } from './tasks';
+import { readOperations } from './updateStore';
 
-type PluginUpdateResult = {
-	pluginName: string;
-	displayName: string;
-	wasEnabled: boolean;
-	success: boolean;
-};
+export const PluginUpdateKey = (item: PluginUpdateInfo) => item.id || item.pluginDirectory;
 
-export const PluginUpdateKey = (updateObject: PluginUpdateInfo): string => updateObject?.id ?? updateObject?.pluginDirectory;
+export const StartPluginUpdate = (ctx: UpdateContextProviderState, item: PluginUpdateInfo) => StartAllPluginUpdates(ctx, [item]);
 
-const CanUpdatePlugin = (updateObject: PluginUpdateInfo): boolean => Boolean(updateObject?.pluginInfo?.pluginJson?.name && updateObject?.pluginInfo?.commitId);
-
-/** Stops the plugin if it is running and downloads its update. The caller decides when to turn it back on. */
-const DownloadPluginUpdate = async (ctx: UpdateContextProviderState, updateObject: PluginUpdateInfo): Promise<PluginUpdateResult> => {
-	const pluginName: string = updateObject?.pluginInfo?.pluginJson?.name ?? '';
-	const key = PluginUpdateKey(updateObject);
-	const { setPluginProgress } = ctx;
-
-	setPluginProgress(key, { statusText: locale.strPreparing, progress: 0 });
-
-	const wasEnabled = Boolean((await FindPluginByName(pluginName))?.enabled);
-
-	if (wasEnabled) {
-		await backend.plugins.stop(pluginName);
+export async function StartAllPluginUpdates(ctx: UpdateContextProviderState, updates: PluginUpdateInfo[]) {
+	const pending = new Map<string, { item: PluginUpdateInfo; name: string; label: string; commit: string }>();
+	for (const update of updates) {
+		const key = PluginUpdateKey(update);
+		const name = update.pluginInfo?.pluginJson?.name;
+		const commit = update.pluginInfo?.commitId;
+		if (key && name && commit && !readOperations().updatingPlugins[key])
+			pending.set(key, { item: update, name, commit, label: update.pluginInfo?.pluginJson?.common_name ?? name });
 	}
-
-	const result = await backend.plugins.update(updateObject.id, updateObject.pluginDirectory, updateObject?.pluginInfo?.commitId ?? '');
-	const opId: number = result?.opId ?? 0;
-
-	const success = await waitForInstallerComplete(opId, ({ progress, status }) => {
-		setPluginProgress(key, { statusText: tryResolveLocale(status), progress });
+	if (!pending.size) return;
+	const tasks = Array.from(pending, ([key, { item, name, label, commit }]) => {
+		ctx.setPluginProgress(key, { statusText: locale.strPreparing, progress: 0 });
+		return {
+			name,
+			label,
+			async install() {
+				const result = await backend.plugins.update(item.id, item.pluginDirectory, commit);
+				if (!(result?.opId > 0)) throw new UpdateFailure('UPDATE_INVALID_OPERATION', 'plugin');
+				return waitForInstallerComplete(result.opId, ({ progress, status }) => ctx.setPluginProgress(key, { statusText: tryResolveLocale(status), progress }));
+			},
+			finish(success: boolean) {
+				ctx.setPluginProgress(key, success ? { statusText: locale.strComplete, progress: 100 } : { statusText: formatString(locale.updateFailed, name), progress: 0 });
+			},
+		};
 	});
-
-	return { pluginName, displayName: updateObject?.pluginInfo?.pluginJson?.common_name ?? pluginName, wasEnabled, success };
-};
-
-export const StartPluginUpdate = async (ctx: UpdateContextProviderState, updateObject: PluginUpdateInfo) => {
-	if (!CanUpdatePlugin(updateObject)) return;
-
-	const key = PluginUpdateKey(updateObject);
-	const { setUpdatingPlugin, setPluginProgress, fetchAvailableUpdates } = ctx;
-	if (ctx.updatingPlugins[key]) return;
-
-	setUpdatingPlugin(key, true);
-
-	const { pluginName, displayName, wasEnabled, success } = await DownloadPluginUpdate(ctx, updateObject);
-
-	if (wasEnabled) {
-		if (!success) {
-			await Utils.ShowMessageBox(formatString(locale.updateFailed, displayName), SteamLocale('#Generic_Error'), { bAlertDialog: true });
-		}
-		setPluginProgress(key, { statusText: locale.strComplete, progress: 100 });
-		sessionStorage.setItem('millennium-settings-tab', '/millennium/settings/updates');
-		await backend.plugins.togglePlugin(JSON.stringify([{ plugin_name: pluginName, enabled: true }]));
-		return;
+	let failed = tasks.map((task) => task.label);
+	const shown = new Set<string>();
+	const showFailures = async (labels: string[]) => {
+		if (!labels.length) return;
+		await Utils.ShowMessageBox(formatString(locale.updateFailed, labels.join(', ')), SteamLocale('#Generic_Error'), { bAlertDialog: true });
+		labels.forEach((label) => shown.add(label));
+	};
+	ctx.setUpdatingPlugins(pending.keys(), true);
+	try {
+		const plugins = await backend.plugins.getPlugins();
+		const enabled = new Set(plugins.filter((plugin) => plugin.enabled).map((plugin) => plugin.data.name));
+		failed = await runPluginTasks(
+			tasks,
+			enabled,
+			(name) => backend.plugins.stop(name),
+			async (names, failures) => {
+				// Restoring the backends can reload this JS context before the FFI reply arrives.
+				await showFailures(failures).catch(console.error);
+				try {
+					sessionStorage.setItem('millennium-settings-tab', '/millennium/settings/updates');
+				} catch {
+					/* Storage is optional. */
+				}
+				await backend.plugins.togglePlugin(JSON.stringify(names.map((plugin_name) => ({ plugin_name, enabled: true }))));
+			},
+		);
+	} catch (error) {
+		console.error(new UpdateFailure('UPDATE_BATCH_FAILED', 'plugin', error));
+	} finally {
+		ctx.setUpdatingPlugins(pending.keys(), false);
+		for (const key of pending.keys()) ctx.setPluginProgress(key, null);
+		void ctx.fetchAvailableUpdates(true);
 	}
-
-	if (success) {
-		setPluginProgress(key, { statusText: locale.strComplete, progress: 100 });
-		await fetchAvailableUpdates(true);
-	} else {
-		Utils.ShowMessageBox(formatString(locale.updateFailed, displayName), SteamLocale('#Generic_Error'), {
-			bAlertDialog: true,
-		});
-	}
-
-	setUpdatingPlugin(key, false);
-	setPluginProgress(key, null);
-};
-
-/**
- * Updates every plugin one after another and turns the ones that were running back on in a single call,
- * so Steam reloads once instead of once per plugin.
- */
-export const StartAllPluginUpdates = async (ctx: UpdateContextProviderState, pluginUpdates: PluginUpdateInfo[]) => {
-	const { setUpdatingPlugin, setPluginProgress, fetchAvailableUpdates } = ctx;
-	const pending = pluginUpdates.filter((update) => CanUpdatePlugin(update) && !ctx.updatingPlugins[PluginUpdateKey(update)]);
-	if (!pending.length) return;
-
-	/** mark all of them first, so none can be started on its own while it waits for its turn */
-	for (const update of pending) {
-		setUpdatingPlugin(PluginUpdateKey(update), true);
-		setPluginProgress(PluginUpdateKey(update), { statusText: locale.strPreparing, progress: 0 });
-	}
-
-	const toEnable: string[] = [];
-	const failed: string[] = [];
-
-	for (const update of pending) {
-		const { pluginName, displayName, wasEnabled, success } = await DownloadPluginUpdate(ctx, update);
-
-		if (wasEnabled) toEnable.push(pluginName);
-		if (!success) failed.push(displayName);
-		setPluginProgress(PluginUpdateKey(update), { statusText: locale.strComplete, progress: 100 });
-	}
-
-	if (failed.length) {
-		await Utils.ShowMessageBox(formatString(locale.updateFailed, failed.join(', ')), SteamLocale('#Generic_Error'), { bAlertDialog: true });
-	}
-
-	if (toEnable.length) {
-		sessionStorage.setItem('millennium-settings-tab', '/millennium/settings/updates');
-		await backend.plugins.togglePlugin(JSON.stringify(toEnable.map((pluginName) => ({ plugin_name: pluginName, enabled: true }))));
-		return;
-	}
-
-	await fetchAvailableUpdates(true);
-
-	for (const update of pending) {
-		setUpdatingPlugin(PluginUpdateKey(update), false);
-		setPluginProgress(PluginUpdateKey(update), null);
-	}
-};
+	await showFailures(failed.filter((label) => !shown.has(label)));
+}

@@ -29,27 +29,26 @@
  */
 
 import { SettingsDialogSubHeader } from '../../components/SteamComponents';
-import { UpdateCard } from './UpdateCard';
+import { ProgressCard } from './UpdateCard';
 import type { UpdateItemType } from './model';
 import { locale } from '../../utils/localization-manager';
 import { useUpdateContext } from './useUpdateContext';
 import { StartThemeUpdate } from './themeUpdateViewModel';
 
 export function ThemeUpdateCard({ themeUpdates }: { themeUpdates: UpdateItemType[] }) {
-	if (!themeUpdates || !themeUpdates.length) return null;
-
 	const ctx = useUpdateContext();
+	if (!themeUpdates || !themeUpdates.length) return null;
 
 	return (
 		<>
 			<SettingsDialogSubHeader>{locale.settingsPanelThemes}</SettingsDialogSubHeader>
 			{themeUpdates?.map((update: UpdateItemType, index: number) => (
-				<UpdateCard
+				<ProgressCard
+					key={update.native}
+					progressKey={'theme:' + update.native}
 					update={update}
 					index={index}
 					isUpdating={ctx.updatingThemes[update.native]}
-					progress={ctx.themeProgress[update.native]?.progress ?? 0}
-					statusText={ctx.themeProgress[update.native]?.statusText ?? ''}
 					onUpdateClick={() => StartThemeUpdate(ctx, update)}
 				/>
 			))}

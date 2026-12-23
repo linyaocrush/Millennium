@@ -333,7 +333,7 @@ fn decode_value(cursor: &mut Cursor, depth: usize) -> Result<Value, MError> {
                 Some(subtype),
             ))
         }
-        0xD9 | 0xDA | 0xDB => decode_string(cursor, marker),
+        0xD9..=0xDB => decode_string(cursor, marker),
         0xDC => {
             let len = cursor.read_u16_be()? as usize;
             decode_array(cursor, len, depth)
@@ -723,7 +723,9 @@ fn writer_string_bytes(writer: &mut Writer, bytes: &[u8]) {
 /// with raw `id`/`method` bytes and the raw MessagePack slice of `params`
 /// (or `0xC0` when `params` is absent). Returns `Err` when the payload is not
 /// valid MessagePack.
-pub fn decode_request_msgpack(input: &[u8]) -> Result<Option<(Vec<u8>, Vec<u8>, Vec<u8>)>, MError> {
+pub fn decode_request_msgpack(
+    input: &[u8],
+) -> Result<Option<crate::message::RequestParts>, MError> {
     validate_msgpack(input)?;
 
     let mut cursor = Cursor::new(input);

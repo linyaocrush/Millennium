@@ -34,10 +34,16 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <ctime>
 
 namespace update_release
 {
 using json = nlohmann::json;
+
+inline bool fresh_negative_check(std::string_view cached, std::string_view current, std::time_t checked, std::time_t now)
+{
+    return cached == current && checked > 0 && checked <= now && (now - checked) < 6 * 3600;
+}
 
 /** Evaluate a raw GitHub page before publishing a new update snapshot. */
 json evaluate_page(std::string_view page, size_t per_page, std::string_view channel, std::string_view current);

@@ -330,6 +330,9 @@ export const fixtures: BackendFixtures<typeof backend> = {
             route: "Core_CheckMillenniumUpdate",
             args: [MillenniumUpdateChannel.STABLE],
             response: {
+                channel: MillenniumUpdateChannel.STABLE,
+                checking: false,
+                installing: false,
                 hasUpdate: false,
                 updateInProgress: false,
                 newVersion: null,

@@ -47,6 +47,24 @@
 #include <cstdlib>
 #endif
 
+TEST_CASE("Only opt-in leaf frontends may skip the startup gate", "[plugins][startup]")
+{
+    plugin_manager::plugin_t leaf{};
+    leaf.plugin_name = "leaf";
+    leaf.format = plugin_manager::plugin_format::star;
+    leaf.plugin_json = { { "startup", { { "blocking", false } } }, { "requires", { "base@1.0.0" } }, { "dependencies", { "optional" } } };
+    auto base = leaf;
+    base.plugin_name = "base";
+    auto optional = leaf;
+    optional.plugin_name = "optional";
+    auto core = leaf;
+    core.plugin_name = "core";
+    plugin_manager::plugin_t legacy{};
+    legacy.plugin_name = "legacy";
+    const auto deferred = plugin_manager::deferred_frontends({ base, optional, core, leaf, legacy });
+    REQUIRE(deferred == std::set<std::string>{ "leaf" });
+}
+
 namespace
 {
 namespace fs = std::filesystem;

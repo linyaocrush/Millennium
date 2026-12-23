@@ -30,6 +30,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "class-remapper-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+ "m-json",
+ "serde_json",
+]
+
+[[package]]
+name = "cmdline-parser-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -52,6 +68,13 @@ checksum = "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a"
 dependencies = [
  "generic-array",
  "typenum",
+]
+
+[[package]]
+name = "css-parser-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
 ]
 
 [[package]]
@@ -169,10 +192,57 @@ name = "m-ffi"
 version = "0.1.0"
 
 [[package]]
+name = "m-json"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "m-luavm"
+version = "0.1.0"
+dependencies = [
+ "star-codec",
+]
+
+[[package]]
+name = "m-native"
+version = "0.1.0"
+dependencies = [
+ "class-remapper-rs",
+ "cmdline-parser-rs",
+ "css-parser-rs",
+ "mep-json",
+ "plugin-resolver-rs",
+ "star-codec",
+ "update-release-rs",
+ "url-policy-rs",
+ "zip-path-rs",
+]
+
+[[package]]
+name = "m-semver"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+
+[[package]]
+name = "mep-json"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+ "m-json",
+ "serde_json",
+]
 
 [[package]]
 name = "num-traits"
@@ -191,6 +261,16 @@ checksum = "f950b2377845cebe5cf8b5165cb3cc1a5e0fa5cfa3e1f7f55707d8fd82e0a7b7"
 dependencies = [
  "der",
  "spki",
+]
+
+[[package]]
+name = "plugin-resolver-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+ "m-semver",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -379,6 +459,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
+name = "update-release-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+ "m-semver",
+ "serde_json",
+]
+
+[[package]]
+name = "url-policy-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -395,6 +491,13 @@ name = "zeroize"
 version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
+
+[[package]]
+name = "zip-path-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
+]
 
 [[package]]
 name = "zmij"

@@ -718,8 +718,8 @@ builtin_payload head::millennium_backend::Core_HasPendingMillenniumUpdateRestart
 builtin_payload head::millennium_backend::Core_CheckMillenniumUpdate(const builtin_payload& args)
 {
     const std::string channel = args.value("channel", std::string{});
-    m_millennium_updater->check_for_updates(channel);
-    return m_millennium_updater->has_any_updates();
+    if (channel == "status") return m_millennium_updater->has_any_updates();
+    return m_millennium_updater->check_for_updates(channel);
 }
 
 builtin_payload head::millennium_backend::Core_GetPendingCrashes(const builtin_payload&)

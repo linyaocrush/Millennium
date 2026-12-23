@@ -111,6 +111,17 @@ long get_http_status(CURL* curl)
 /** Number of times a retryable HTTP request is attempted before giving up. */
 constexpr int kMaxHttpAttempts = 3;
 
+void enable_cancellation(CURL* curl, const std::atomic<bool>* cancel)
+{
+    if (!cancel) return;
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancel);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, +[](void* data, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int
+    {
+        return static_cast<const std::atomic<bool>*>(data)->load() ? 1 : 0;
+    });
+}
+
 bool is_retryable_http_failure(CURLcode res, long http_status)
 {
     if (res != CURLE_OK) return true;
@@ -121,7 +132,7 @@ bool is_retryable_http_failure(CURLcode res, long http_status)
 namespace Http
 {
 
-std::string Get(const char* url, bool retry, const long timeout)
+std::string Get(const char* url, bool retry, const long timeout, const std::atomic<bool>* cancel)
 {
     CurlHandle curl(curl_easy_init());
     if (!curl) throw HttpError("Failed to initialize curl for GET request");
@@ -138,6 +149,7 @@ std::string Get(const char* url, bool retry, const long timeout)
     curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, timeout);
+    enable_cancellation(curl.get(), cancel);
     apply_proxy(curl.get());
 
     for (int attempt = 1;; ++attempt) {
@@ -156,7 +168,10 @@ std::string Get(const char* url, bool retry, const long timeout)
             }
             throw HttpError(std::string("curl GET failed: ") + curl_easy_strerror(res));
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+        for (int tick = 0; tick < (5 << (attempt - 1)); ++tick) {
+            if (cancel && cancel->load()) throw HttpError("GET cancelled");
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
     }
     return response;
 }
@@ -204,7 +219,8 @@ std::string Post(const char* url, const std::string& postData, bool retry)
     return response;
 }
 
-void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, const std::filesystem::path& destPath, std::function<void(size_t, size_t)> progressCallback)
+void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, const std::filesystem::path& destPath, std::function<void(size_t, size_t)> progressCallback,
+                          const std::atomic<bool>* cancel)
 {
     const auto& [url, expectedSize] = download_info;
 
@@ -222,6 +238,7 @@ void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, 
     curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_LIMIT, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME, 30L);
+    enable_cancellation(curl.get(), cancel);
     apply_proxy(curl.get());
 
     if (!expectedSize) {

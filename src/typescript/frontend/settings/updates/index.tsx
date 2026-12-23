@@ -28,6 +28,7 @@
  * SOFTWARE.
  */
 
+import { recheckAll } from './updateStore';
 import React, { useState } from 'react';
 import { DialogButton, DialogControlsSection, IconsModule, joinClassNames, SteamSpinner } from '@steambrew/sdk';
 import { MillenniumUpdateCard } from './MillenniumUpdateCard';
@@ -58,27 +59,30 @@ const RenderAvailableUpdates: React.FC<UpdateProps> = ({ millenniumUpdates, them
 };
 
 const UpdatesViewModal: React.FC = () => {
-	const { millenniumUpdates, themeUpdates, pluginUpdates, updateErrorMessage, hasUpdateError, hasReceivedUpdates, hasAnyUpdates, fetchAvailableUpdates } = useUpdateContext();
+	const { millenniumUpdates, themeUpdates, pluginUpdates, updateErrorMessage, hasUpdateError, hasReceivedUpdates, hasAnyUpdates } = useUpdateContext();
 	const [isRechecking, setIsRechecking] = useState(false);
 
 	const handleRecheck = async () => {
 		setIsRechecking(true);
-		await fetchAvailableUpdates(true);
-		setIsRechecking(false);
+		try {
+			await recheckAll();
+		} finally {
+			setIsRechecking(false);
+		}
 	};
 
-	if (hasUpdateError) {
-		return (
-			<Placeholder icon={<IconsModule.ExclamationPoint />} header={locale.updatePanelErrorHeader} body={locale.updatePanelErrorBody + updateErrorMessage}>
-				<DialogButton
-					className={joinClassNames(settingsClasses.SettingsDialogButton, 'MillenniumUpdates_CheckForUpdates')}
-					onClick={() => fetchAvailableUpdates(true)}
-				>
-					{locale.updatePanelErrorButton}
-				</DialogButton>
-			</Placeholder>
-		);
-	}
+	const errorNotice = hasUpdateError && (
+		<Placeholder icon={<IconsModule.ExclamationPoint />} header={locale.updatePanelErrorHeader} body={locale.updatePanelErrorBody + updateErrorMessage}>
+			<DialogButton
+				className={joinClassNames(settingsClasses.SettingsDialogButton, 'MillenniumUpdates_CheckForUpdates')}
+				onClick={handleRecheck}
+				disabled={isRechecking}
+			>
+				{locale.updatePanelErrorButton}
+			</DialogButton>
+		</Placeholder>
+	);
+	if (hasUpdateError && !hasAnyUpdates()) return errorNotice;
 
 	if (!hasReceivedUpdates) return <SteamSpinner background="transparent" />;
 	if (!hasAnyUpdates()) {
@@ -97,11 +101,14 @@ const UpdatesViewModal: React.FC = () => {
 	}
 
 	return (
-		<RenderAvailableUpdates
-			millenniumUpdates={millenniumUpdates}
-			themeUpdates={themeUpdates ?? []}
-			pluginUpdates={pluginUpdates?.filter((update) => update?.hasUpdate) ?? []}
-		/>
+		<>
+			{errorNotice}
+			<RenderAvailableUpdates
+				millenniumUpdates={millenniumUpdates}
+				themeUpdates={themeUpdates ?? []}
+				pluginUpdates={pluginUpdates?.filter((update) => update?.hasUpdate) ?? []}
+			/>
+		</>
 	);
 };
 

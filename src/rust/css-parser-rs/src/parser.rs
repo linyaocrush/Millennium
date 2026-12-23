@@ -88,12 +88,7 @@ pub fn extract_root_block(file_content: &[u8]) -> Vec<u8> {
 }
 
 /// `head::css_parser::parse_properties`.
-pub fn parse_properties(
-    block: &[u8],
-) -> (
-    BTreeMap<Vec<u8>, Vec<u8>>,
-    BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
-) {
+pub fn parse_properties(block: &[u8]) -> (BTreeMap<Vec<u8>, Vec<u8>>, crate::util::PropertyMap) {
     let mut properties: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
     let mut property_map: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)> = BTreeMap::new();
     let mut last_comment: Vec<u8> = Vec::new();

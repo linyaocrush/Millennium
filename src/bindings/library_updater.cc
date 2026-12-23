@@ -77,6 +77,7 @@ bool head::library_updater::download_plugin_update(const std::string& id, const 
     bool ok = plugin_updater->update_plugin(id, name, commit);
     if (ok) {
         std::lock_guard<std::mutex> lock(m_updates_mutex);
+        ++m_library_revision;
         cached_updates.reset();
     }
     return ok;
@@ -87,6 +88,7 @@ bool head::library_updater::download_theme_update(std::shared_ptr<theme_config_s
     bool ok = theme_updater->update_theme(themeConfig, native);
     if (ok) {
         std::lock_guard<std::mutex> lock(m_updates_mutex);
+        ++m_library_revision;
         cached_updates.reset();
     }
     return ok;
@@ -107,6 +109,12 @@ bool head::library_updater::has_checked_for_updates() const
 std::optional<json> head::library_updater::fetch_updates_from_network()
 {
     try {
+        std::lock_guard fetch_lock(m_fetch_mutex);
+        std::uint64_t revision;
+        {
+            std::lock_guard lock(m_updates_mutex);
+            revision = m_library_revision;
+        }
         auto plugins = plugin_updater->get_updater_request_body();
         auto starPlugins = plugin_updater->get_star_updater_request_body();
         auto themes = theme_updater->get_request_body();
@@ -126,6 +134,7 @@ std::optional<json> head::library_updater::fetch_updates_from_network()
                 { "starPlugins", {} }
             };
             std::lock_guard<std::mutex> lock(m_updates_mutex);
+            if (revision != m_library_revision) return result;
             cached_updates = result;
             m_has_checked_for_updates = true;
             return result;
@@ -150,6 +159,10 @@ std::optional<json> head::library_updater::fetch_updates_from_network()
 
         {
             std::lock_guard<std::mutex> lock(m_updates_mutex);
+            if (revision != m_library_revision) return resp;
+            for (const auto* key : { "plugins", "themes", "starPlugins" }) {
+                if (resp.contains(key) && resp[key].contains("error")) return resp;
+            }
             cached_updates = resp;
             m_has_checked_for_updates = true;
         }
@@ -207,6 +220,7 @@ std::weak_ptr<head::plugin_installer> head::library_updater::get_plugin_updater(
 
 void head::library_updater::set_ipc_main(std::shared_ptr<ipc_main> ipc_main)
 {
+    std::lock_guard lock(m_updates_mutex);
     m_ipc_main = std::move(ipc_main);
 }
 
@@ -216,7 +230,12 @@ static thread_local MInstallerProgress t_progress = m_installer_progress_init(0)
 
 void head::library_updater::dispatch_progress(const std::string& status, double progress, bool is_complete, bool success)
 {
-    if (!m_ipc_main) {
+    std::shared_ptr<ipc_main> ipc;
+    {
+        std::lock_guard lock(m_updates_mutex);
+        ipc = m_ipc_main;
+    }
+    if (!ipc) {
         logger.warn("Skipping installer progress dispatch because IPC bridge is not ready. status='{}', progress={}", status, progress);
         return;
     }
@@ -227,7 +246,11 @@ void head::library_updater::dispatch_progress(const std::string& status, double 
 
     int op_id = t_progress.op_id;
     std::vector<ipc_main::javascript_parameter> params = { status, progress, is_complete, success, static_cast<int64_t>(op_id) };
-    m_ipc_main->evaluate_javascript_expression(m_ipc_main->compile_javascript_expression("core", "InstallerMessageEmitter", params));
+    try {
+        ipc->evaluate_javascript_expression(ipc->compile_javascript_expression("core", "InstallerMessageEmitter", params));
+    } catch (const std::exception& e) {
+        logger.warn("Could not deliver installer progress: {}", e.what());
+    }
 }
 
 int head::library_updater::start_operation()

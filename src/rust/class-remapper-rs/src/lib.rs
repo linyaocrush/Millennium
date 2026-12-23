@@ -756,10 +756,7 @@ mod tests {
 
         let (out, stats) =
             call_rewrite_script(handle, format!("q('.{STABLE_A} .Solo');").as_bytes(), false);
-        assert_eq!(
-            String::from_utf8(out).unwrap(),
-            format!("q('.cGtmpwuGgRg- .Solo');")
-        );
+        assert_eq!(String::from_utf8(out).unwrap(), "q('.cGtmpwuGgRg- .Solo');");
         assert_eq!(
             stats,
             MRemapperStats {

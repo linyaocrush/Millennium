@@ -259,6 +259,14 @@ mod tests {
     }
 
     #[test]
+    fn component_boundaries_and_build_metadata() {
+        assert_eq!(parse("2147483647.0.0").unwrap().major, i32::MAX);
+        assert!(parse("2147483648.0.0").is_err());
+        assert_eq!(cmp("1.1.0+win", "1.1.0+linux").unwrap(), 0);
+        assert_eq!(cmp("1.1.0-beta.10", "1.1.0-beta.9").unwrap(), 1);
+    }
+
+    #[test]
     fn parse_rejects_invalid_inputs() {
         for bad in [
             "",

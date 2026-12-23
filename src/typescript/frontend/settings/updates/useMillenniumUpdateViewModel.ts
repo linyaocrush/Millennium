@@ -31,43 +31,45 @@
 import { pluginSelf } from '@steambrew/sdk';
 import { formatString, locale } from '../../utils/localization-manager';
 import { updateMillennium } from '../../utils/updateMillennium';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { MillenniumUpdates, OSType } from '../../types';
-import { useUpdateContext } from './useUpdateContext';
-import { backend } from '../../utils/ffi';
+import { Utils } from '../../utils';
+import { UpdateFailure } from './tasks';
 import { registerInstallerProgressListener, unregisterInstallerProgressListener } from '../../utils/installer-progress';
 
 export function useMillenniumUpdateViewModel(millenniumUpdates: MillenniumUpdates) {
-	const ctx = useUpdateContext();
+	const [isUpdating, setUpdating] = useState(Boolean(millenniumUpdates.installing));
+	const [progress, setProgress] = useState({ statusText: locale.strStartingUpdater, progress: 0 });
 	const available = Boolean(millenniumUpdates?.hasUpdate);
 	useEffect(() => {
 		if (!available || pluginSelf.platformType !== OSType.Windows) {
 			return; /** no-op outside Windows */
 		}
 
-		registerInstallerProgressListener(0, ({ progress, status, isComplete }) => {
-			ctx.setMillenniumUpdateProgress({ statusText: status, progress, isComplete });
+		setUpdating(Boolean(millenniumUpdates.installing));
+		registerInstallerProgressListener(0, ({ progress, status, isComplete, success }) => {
+			pluginSelf.millenniumUpdates.installing = !isComplete;
+			pluginSelf.millenniumUpdates.updateInProgress = isComplete && success !== false;
+			setUpdating(!isComplete);
+			setProgress({ statusText: status, progress });
+			if (isComplete && success === false) void Utils.ShowMessageBox(status, locale.toastMillenniumUpdateErrorTitle);
 		});
-
-		const interval = setInterval(() => {
-			backend.updater.hasPendingMillenniumUpdateRestart().then((result) => {
-				if (result) {
-					pluginSelf.millenniumUpdates.updateInProgress = true;
-					ctx.setMillenniumUpdating(false);
-					clearInterval(interval);
-				}
-			});
-		}, 100);
 
 		return () => {
 			unregisterInstallerProgressListener(0);
-			clearInterval(interval);
 		};
-	}, [available, ctx.setMillenniumUpdateProgress, ctx.setMillenniumUpdating]);
+	}, [available, millenniumUpdates]);
 
-	function StartUpdateWindows() {
-		updateMillennium(true);
-		ctx.setMillenniumUpdating(true);
+	async function StartUpdateWindows() {
+		setProgress({ statusText: locale.strStartingUpdater, progress: 0 });
+		setUpdating(true);
+		try {
+			if (!(await updateMillennium(true))) setUpdating(false);
+		} catch (error) {
+			setUpdating(false);
+			console.error(new UpdateFailure('UPDATE_INSTALL_FAILED', 'core', error));
+			void Utils.ShowMessageBox(formatString(locale.updateFailed, 'Millennium'), locale.toastMillenniumUpdateErrorTitle);
+		}
 	}
 
 	const GetManualUpdateDescription = () => {
@@ -87,8 +89,8 @@ export function useMillenniumUpdateViewModel(millenniumUpdates: MillenniumUpdate
 	return {
 		available,
 		startUpdate,
-		isUpdating: ctx.isUpdatingMillennium,
-		progress: ctx.millenniumUpdateProgress,
+		isUpdating,
+		progress,
 		disabled: pluginSelf?.millenniumUpdates?.updateInProgress,
 	};
 }

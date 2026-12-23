@@ -47,6 +47,15 @@
 #include <utility>
 #include <vector>
 
+TEST_CASE("Negative release cache expires and rejects clock rollback or a new build", "[updater]")
+{
+    using update_release::fresh_negative_check;
+    REQUIRE(fresh_negative_check("1.1.0", "1.1.0", 100, 21699));
+    REQUIRE_FALSE(fresh_negative_check("1.1.0", "1.1.0", 100, 21700));
+    REQUIRE_FALSE(fresh_negative_check("1.1.0", "1.1.0", 200, 100));
+    REQUIRE_FALSE(fresh_negative_check("1.0.0", "1.1.0", 100, 101));
+}
+
 namespace
 {
 using update_release::json;

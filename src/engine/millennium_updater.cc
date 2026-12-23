@@ -36,12 +36,14 @@
 #include "millennium/encoding.h"
 #include "millennium/crypto.h"
 #include "millennium/update_release.h"
+#include "rust/update_release_rs.h"
 #include "millennium/zip.h"
 #ifdef _WIN32
 #include "millennium/plat_msg.h"
 #endif
 
 #include <filesystem>
+#include <fstream>
 #include <exception>
 #include <memory>
 
@@ -79,95 +81,118 @@ millennium_updater::millennium_updater() : m_thread_pool(std::make_shared<thread
 
 millennium_updater::~millennium_updater()
 {
-    logger.log("millennium_updater destructor, m_ipc_main use_count: {}", m_ipc_main ? m_ipc_main.use_count() : 0);
+    shutdown();
 }
 
-void millennium_updater::check_for_updates(const std::string& channel_override)
+json millennium_updater::check_for_updates(const std::string& channel_override)
 {
+    const bool startup = channel_override.empty();
+    uint64_t generation;
+    {
+        std::lock_guard lock(m_state_mutex);
+        if (startup && m_generation != 0) return json{ { "superseded", true } };
+        generation = ++m_generation;
+        m_checking = true;
+        m_check_error.clear();
+        m_snapshot = nullptr;
+    }
+
+    std::string channel = channel_override;
+    auto finish = [&](json snapshot, std::string error = {}) -> json
+    {
+        std::lock_guard lock(m_state_mutex);
+        if (generation != m_generation) return json{ { "superseded", true } };
+        m_channel = channel;
+        m_snapshot = std::move(snapshot);
+        m_check_error = std::move(error);
+        m_checking = false;
+        return snapshot_locked();
+    };
 #ifdef DISTRO_NIX
-    logger.log("Skipping update check on Nix-based releases");
-    return;
-#endif
-
-    const bool checkForUpdates = CONFIG.get({ "general", "checkForMillenniumUpdates" }, true).get<bool>();
-    std::string channel = channel_override.empty() ? CONFIG.get({ "general", "millenniumUpdateChannel" }, "stable").get<std::string>() : channel_override;
-
-    if (!checkForUpdates) {
-        logger.warn("User has disabled update checking for Millennium.");
-        return;
-    }
-
-    if (channel != "stable" && channel != "beta") {
-        logger.warn("Unknown Millennium update channel '{}', skipping update check.", channel);
-        return;
-    }
-
-    logger.log("Checking for updates on {} channel...", channel);
-    std::string response;
-
+    return finish(nullptr);
+#else
     try {
+        if (startup) channel = CONFIG.get({ "general", "millenniumUpdateChannel" }, "stable").get<std::string>();
+        if (!CONFIG.get({ "general", "checkForMillenniumUpdates" }, true).get<bool>()) return finish(nullptr);
+        if (channel != "stable" && channel != "beta") return finish(nullptr, "UPDATE_INVALID_CHANNEL");
+
+        // Only negative results survive restarts. Download metadata always comes from a live release response.
+        const auto cache = platform::get_install_path() / ("update-" + channel + ".cache");
+        const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        if (startup) {
+            std::ifstream input(cache);
+            std::string version;
+            std::time_t checked{};
+            if (input >> version >> checked && update_release::fresh_negative_check(version, MILLENNIUM_VERSION, checked, now)) return finish(nullptr);
+        }
+
         constexpr size_t per_page = 100;
-
-        for (size_t page = 1; ; ++page) {
-            const std::string request_url = std::format("{}?per_page={}&page={}", GITHUB_API_URL, per_page, page);
-            response = Http::Get(request_url.c_str(), false);
-            if (response.empty()) {
-                LOG_ERROR("Empty response from GitHub API, skipping update check.");
-                return;
+        for (size_t page = 1; !m_stopping; ++page) {
+            {
+                std::lock_guard lock(m_state_mutex);
+                if (generation != m_generation) return json{ { "superseded", true } };
             }
-
+            const auto url = std::format("{}?per_page={}&page={}", GITHUB_API_URL, per_page, page);
+            const auto response = Http::Get(url.c_str(), startup, 5, &m_stopping);
+            if (response.empty()) return finish(nullptr, "UPDATE_EMPTY_RESPONSE");
             auto decision = update_release::evaluate_page(response, per_page, channel, MILLENNIUM_VERSION);
             const auto action = decision.at("action").get<std::string>();
             if (action == "next") continue;
-            if (action == "invalid") {
-                LOG_ERROR("Invalid response from GitHub API: expected an array.");
-                return;
+            if (action == "invalid") return finish(nullptr, "UPDATE_INVALID_RESPONSE");
+            json snapshot = action == "empty" ? json(nullptr) : std::move(decision.at("snapshot"));
+            const bool available = !snapshot.is_null() && snapshot.at("hasUpdate").get<bool>();
+            auto result = finish(std::move(snapshot));
+            if (!result.contains("superseded")) {
+                std::ofstream output(cache, std::ios::trunc);
+                if (!available) output << MILLENNIUM_VERSION << ' ' << now;
             }
-            if (action == "empty") {
-                logger.warn("No eligible Millennium releases found for channel '{}'.", channel);
-                std::lock_guard<std::mutex> lock(m_state_mutex);
-                m_snapshot = nullptr;
-                return;
-            }
-            auto& snapshot = decision.at("snapshot");
-            const auto tag = snapshot.at("newVersion").at("tag_name").get<std::string>();
-            logger.log("Latest Millennium release: {}", tag);
-            if (snapshot.at("hasUpdate").get<bool>()) {
-                logger.log("New version available: {}", tag);
-            } else if (decision.at("ahead").get<bool>()) {
-                logger.warn("Current version {} is newer than latest release {}.", decision.at("current").get<std::string>(), decision.at("latest").get<std::string>());
-            } else {
-                logger.log("Millennium is up to date.");
-            }
-            std::lock_guard<std::mutex> lock(m_state_mutex);
-            m_snapshot = std::move(snapshot);
-            return;
+            return result;
         }
+        return finish(nullptr, "UPDATE_CANCELLED");
+    } catch (const HttpError& e) {
+        LOG_ERROR("Update check failed: {}", e.what());
+        return finish(nullptr, "UPDATE_NETWORK_ERROR");
     } catch (const std::exception& e) {
-        LOG_ERROR("Unexpected error while checking for updates: {}. Received stream: {}", e.what(), response);
-
-        // Reset state on error
-        std::lock_guard<std::mutex> lock(m_state_mutex);
-        m_snapshot = nullptr;
+        LOG_ERROR("Update check failed: {}", e.what());
+        return finish(nullptr, "UPDATE_INVALID_RESPONSE");
     }
+#endif
 }
 
-void millennium_updater::dispatch_progress_to_frontend(std::string status, double progress, bool is_complete)
+void millennium_updater::dispatch_progress_to_frontend(std::string status, double progress, bool is_complete, bool success)
 {
-    if (!m_ipc_main) {
-        return; /** ipc hasn't connected to Steam yet */
+    std::shared_ptr<ipc_main> ipc;
+    {
+        std::lock_guard lock(m_state_mutex);
+        ipc = m_ipc_main;
     }
-
-    std::vector<ipc_main::javascript_parameter> params = { status, progress, is_complete };
-    m_ipc_main->evaluate_javascript_expression(m_ipc_main->compile_javascript_expression("core", "InstallerMessageEmitter", params));
+    if (!ipc || m_stopping) return;
+    static thread_local auto throttle = m_installer_progress_init(0);
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    if (!m_installer_progress_accept(&throttle, std::chrono::duration_cast<std::chrono::nanoseconds>(now).count(), progress, is_complete)) return;
+    if (is_complete) throttle = m_installer_progress_init(0);
+    try {
+        std::vector<ipc_main::javascript_parameter> params = { status, progress, is_complete, success };
+        ipc->evaluate_javascript_expression(ipc->compile_javascript_expression("core", "InstallerMessageEmitter", params));
+    } catch (const std::exception& e) {
+        logger.warn("Could not deliver update progress: {}", e.what());
+    }
 }
 
 json millennium_updater::has_any_updates()
 {
     std::lock_guard<std::mutex> lock(m_state_mutex);
+    return snapshot_locked();
+}
 
+json millennium_updater::snapshot_locked() const
+{
     json result = m_snapshot.is_null() ? json{ { "hasUpdate", false }, { "newVersion", nullptr }, { "platformRelease", nullptr } } : m_snapshot;
     result["updateInProgress"] = m_has_updated_millennium;
+    result["installing"] = m_update_in_progress;
+    result["checking"] = m_checking;
+    result["channel"] = m_channel;
+    if (!m_check_error.empty()) result["error"] = m_check_error;
 
     return result;
 }
@@ -348,7 +373,7 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
             if (total == 0) return;
             const double progress = (static_cast<double>(downloaded) / total) * 50.0;
             this->dispatch_progress_to_frontend("Downloading update assets...", progress, false);
-        });
+        }, &m_stopping);
 
         if (downloadSize > 0) {
             std::error_code size_ec;
@@ -359,7 +384,7 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
         }
 
         this->dispatch_progress_to_frontend("Verifying update checksum...", 50.0, false);
-        const std::string checksum_response = Http::Get(checksumUrl.c_str(), false);
+        const std::string checksum_response = Http::Get(checksumUrl.c_str(), false, 10, &m_stopping);
         auto expected_checksum = update_release::parse_sha256(checksum_response);
         if (!expected_checksum.has_value()) {
             throw std::runtime_error("Invalid or empty SHA-256 checksum for Millennium update");
@@ -370,6 +395,7 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
             throw std::runtime_error(std::format("Millennium update SHA-256 mismatch: expected {}, got {}", *expected_checksum, actual_checksum));
         }
         logger.log("Verified Millennium update SHA-256: {}", actual_checksum);
+        if (m_stopping) throw std::runtime_error("Update cancelled before applying files");
 
 #ifdef _WIN32
         auto lockedFiles = Util::GetLockedFiles(tempFilePath.string(), platform::get_steam_path().generic_string());
@@ -394,22 +420,22 @@ void millennium_updater::update_impl(const std::string& downloadUrl, const size_
         }
 #endif
         logger.log("Update completed successfully.");
-        this->dispatch_progress_to_frontend("Successfully updated Millennium!", 100.0f, true);
         update_state(true);
+        this->dispatch_progress_to_frontend("Successfully updated Millennium!", 100.0f, true);
 
     } catch (const std::exception& e) {
         LOG_ERROR("Update failed: {}", e.what());
         restore_moved_files();
-        this->dispatch_progress_to_frontend(std::format("Update failed: {}", e.what()), 0.0f, true);
         cleanup_temp_file();
         update_state(false);
+        this->dispatch_progress_to_frontend(std::format("Update failed: {}", e.what()), 0.0f, true, false);
         throw;
     } catch (...) {
         LOG_ERROR("Update failed with unknown exception.");
         restore_moved_files();
-        this->dispatch_progress_to_frontend("Update failed with unknown error", 0.0f, true);
         cleanup_temp_file();
         update_state(false);
+        this->dispatch_progress_to_frontend("Update failed with unknown error", 0.0f, true, false);
         throw;
     }
 }
@@ -426,6 +452,7 @@ void millennium_updater::update(const std::string& downloadUrl, const size_t dow
     {
         std::lock_guard<std::mutex> lock(m_state_mutex);
 
+        if (m_stopping) return;
         if (m_update_in_progress) {
             logger.warn("Update already in progress, aborting new update request.");
             return;
@@ -474,11 +501,13 @@ void millennium_updater::update(const std::string& downloadUrl, const size_t dow
 
 void millennium_updater::shutdown()
 {
-    logger.log("Successfully shut down millennium_updater...");
+    m_stopping = true;
+    m_thread_pool->shutdown();
 }
 
 void millennium_updater::set_ipc_main(std::shared_ptr<ipc_main> ipc_main)
 {
+    std::lock_guard lock(m_state_mutex);
     this->m_ipc_main = std::move(ipc_main);
 }
 

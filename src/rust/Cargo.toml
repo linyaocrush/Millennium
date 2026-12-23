@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "class-remapper-rs", "cmdline-parser-rs", "css-parser-rs",
+    "m-ffi", "m-json", "m-luavm", "m-native", "m-semver", "mep-json",
+    "plugin-resolver-rs", "star-codec", "update-release-rs", "url-policy-rs", "zip-path-rs",
+]
+
+[workspace.dependencies]
+m-ffi = { path = "m-ffi" }
+m-json = { path = "m-json" }
+m-semver = { path = "m-semver" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

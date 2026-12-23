@@ -45,7 +45,7 @@ class millennium_updater
   public:
     millennium_updater();
     ~millennium_updater();
-    void check_for_updates(const std::string& channel_override = "");
+    json check_for_updates(const std::string& channel_override = "");
     json has_any_updates();
     bool is_pending_restart();
     void update(const std::string& downloadUrl, const size_t downloadSize, bool background);
@@ -59,7 +59,13 @@ class millennium_updater
     static constexpr const char* GITHUB_API_URL = "https://api.github.com/repos/linyaocrush/Millennium/releases";
 
     void update_impl(const std::string& downloadUrl, const size_t downloadSize, const std::string& checksumUrl);
-    void dispatch_progress_to_frontend(std::string status, double progress, bool is_complete);
+    void dispatch_progress_to_frontend(std::string status, double progress, bool is_complete, bool success = true);
+    json snapshot_locked() const;
+    std::atomic<bool> m_stopping{ false };
+    uint64_t m_generation{ 0 };
+    bool m_checking{ true };
+    std::string m_channel;
+    std::string m_check_error;
 
     mutable std::mutex m_state_mutex;
     bool m_has_updated_millennium{ false };

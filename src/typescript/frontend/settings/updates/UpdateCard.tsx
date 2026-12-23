@@ -30,7 +30,8 @@
 
 import { DialogButton, Field, IconsModule, joinClassNames } from '@steambrew/sdk';
 import { settingsClasses } from '../../utils/classes';
-import { Component, createRef, ReactNode } from 'react';
+import { Component, createRef, ReactNode, memo, useCallback, useSyncExternalStore } from 'react';
+import { progressStore } from './progressStore';
 import Markdown from 'markdown-to-jsx';
 import { locale, formatString } from '../../utils/localization-manager';
 import { IconButton, IconButtonWithText } from '../../components/IconButton';
@@ -65,6 +66,12 @@ interface UpdateCardState {
 	showingMore: boolean;
 	initialized: boolean;
 }
+
+export const ProgressCard = memo(function ProgressCard({ progressKey, ...props }: Omit<UpdateCardProps, 'progress' | 'statusText'> & { progressKey: string }) {
+	const subscribe = useCallback((callback: () => void) => progressStore.subscribe(progressKey, callback), [progressKey]);
+	const sample = useSyncExternalStore(subscribe, () => progressStore.get(progressKey));
+	return <UpdateCard {...props} progress={sample?.progress ?? 0} statusText={sample?.statusText ?? ''} />;
+});
 
 export class UpdateCard extends Component<UpdateCardProps, UpdateCardState> {
 	private descriptionRef: React.RefObject<HTMLDivElement | null>;
@@ -167,7 +174,7 @@ export class UpdateCard extends Component<UpdateCardProps, UpdateCardState> {
 
 		if (disabled) {
 			return (
-                <DialogButton className={joinClassNames("MillenniumButton", settingsClasses.SettingsDialogButton)} disabled={true}>
+				<DialogButton className={joinClassNames('MillenniumButton', settingsClasses.SettingsDialogButton)} disabled={true}>
 					<IconsModule.Clock />
 					{locale.updateCompletePendingRestart}
 				</DialogButton>

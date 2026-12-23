@@ -96,8 +96,7 @@ pub fn parse(url: &[u8]) -> ParsedUrl {
         }
     }
 
-    let host_end;
-    if host_start < authority_end && url[host_start] == b'[' {
+    let host_end = if host_start < authority_end && url[host_start] == b'[' {
         let Some(close_offset) = url[host_start..].iter().position(|&c| c == b']') else {
             return parsed;
         };
@@ -105,14 +104,14 @@ pub fn parse(url: &[u8]) -> ParsedUrl {
         if close >= authority_end {
             return parsed;
         }
-        host_end = close + 1;
+        close + 1
     } else {
-        host_end = url[host_start..authority_end]
+        url[host_start..authority_end]
             .iter()
             .position(|&c| c == b':')
             .map(|pos| host_start + pos)
-            .unwrap_or(authority_end);
-    }
+            .unwrap_or(authority_end)
+    };
     if host_end <= host_start {
         return parsed;
     }

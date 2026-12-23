@@ -940,9 +940,8 @@ impl TableData {
                 let context = *stack.last().expect("stack is never empty");
                 let next;
 
-                if context == BlockKind::Opaque {
-                    next = BlockKind::Opaque;
-                } else if context == BlockKind::Declarations && is_custom_property_opening(prelude)
+                if context == BlockKind::Opaque
+                    || (context == BlockKind::Declarations && is_custom_property_opening(prelude))
                 {
                     next = BlockKind::Opaque;
                 } else {
@@ -1810,7 +1809,7 @@ mod tests {
         let source = format!("includes(\"().Title\");q(\".{STABLE_A}\");q(\".Title\")");
         assert_eq!(
             rewrite_script(&data, &source, false).0,
-            format!("includes(\"().Title\");q(\".cGtmpwuGgRg-\");q(\".Title\")")
+            "includes(\"().Title\");q(\".cGtmpwuGgRg-\");q(\".Title\")"
         );
         assert_eq!(
             rewrite_script(&data, &source, true).0,
@@ -1889,13 +1888,13 @@ mod tests {
 
         let script = format!("const a = '.{STABLE_A}\n");
         let (out, stats) = rewrite_script(&data, &script, true);
-        assert_eq!(out, format!("const a = '.cGtmpwuGgRg-\n"));
+        assert_eq!(out, "const a = '.cGtmpwuGgRg-\n");
         assert_eq!(stats.remapped, 1);
         let script = format!("const b = `.{STABLE_B} ${{ q('.Solo')\n");
         let (out, stats) = rewrite_script(&data, &script, true);
         assert_eq!(
             out,
-            format!("const b = `._9wgVBRkm6zw- ${{ q(':is(.Solo,.SSSSSSSSSSS-)')\n")
+            "const b = `._9wgVBRkm6zw- ${ q(':is(.Solo,.SSSSSSSSSSS-)')\n"
         );
         assert_eq!(stats.remapped, 1);
         assert_eq!(stats.expanded, 1);
@@ -1971,7 +1970,7 @@ mod tests {
     fn utf8_and_crlf_bytes_roundtrip() {
         let data = sample_table();
         let input = format!("/* \u{4e2d}\u{6587} */\r\n.{STABLE_A} {{\r\n  content: \"\u{4e2d}\u{6587}\";\r\n}}\r\n");
-        let expected = format!("/* \u{4e2d}\u{6587} */\r\n.cGtmpwuGgRg- {{\r\n  content: \"\u{4e2d}\u{6587}\";\r\n}}\r\n");
+        let expected = "/* \u{4e2d}\u{6587} */\r\n.cGtmpwuGgRg- {\r\n  content: \"\u{4e2d}\u{6587}\";\r\n}\r\n".to_string();
         let (out, stats) = rewrite(&data, &input);
         assert_eq!(out, expected);
         assert_eq!(stats.remapped, 1);

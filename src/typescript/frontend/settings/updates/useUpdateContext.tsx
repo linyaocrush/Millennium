@@ -29,9 +29,8 @@
  */
 
 import React, { createContext, useContext } from 'react';
-import type { MillenniumUpdateProgress, UpdateContextProviderState } from './model';
+import type { UpdateContextProviderState } from './model';
 import * as store from './updateStore';
-import { locale } from '../../utils/localization-manager';
 
 type UpdateContextProviderProps = {
 	children: React.ReactNode;
@@ -44,8 +43,6 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 		super(props);
 		this.state = {
 			...store.readOperations(),
-			isUpdatingMillennium: false,
-			millenniumUpdateProgress: { statusText: locale.strStartingUpdater, progress: 0, isComplete: false },
 			themeUpdates: null,
 			pluginUpdates: null,
 			hasReceivedUpdates: false,
@@ -55,14 +52,6 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 
 	private unsubscribe?: () => void;
 	private syncFromOpState = () => this.setState(store.readUpdates());
-
-	setMillenniumUpdating = (newState: boolean) => {
-		return this.setState({ isUpdatingMillennium: newState });
-	};
-
-	setMillenniumUpdateProgress = (progress: MillenniumUpdateProgress) => {
-		return this.setState({ millenniumUpdateProgress: progress });
-	};
 
 	componentDidMount() {
 		this.unsubscribe = store.subscribe(this.syncFromOpState);
@@ -97,16 +86,10 @@ export class UpdateContextProvider extends React.Component<UpdateContextProvider
 					updatingPlugins: updatingPlugins ?? {},
 					themeUpdates: this.state.themeUpdates ?? null,
 					pluginUpdates: this.state.pluginUpdates ?? null,
-					isUpdatingMillennium: this.state.isUpdatingMillennium ?? false,
-					millenniumUpdateProgress: this.state.millenniumUpdateProgress ?? { statusText: '', progress: 0, isComplete: false },
-					themeProgress: this.state.themeProgress ?? {},
-					pluginProgress: this.state.pluginProgress ?? {},
 					hasReceivedUpdates: this.state.hasReceivedUpdates ?? false,
 					hasUpdateError: this.state.hasUpdateError ?? false,
 					setUpdatingTheme: store.setUpdatingTheme,
-					setUpdatingPlugin: store.setUpdatingPlugin,
-					setMillenniumUpdating: this.setMillenniumUpdating,
-					setMillenniumUpdateProgress: this.setMillenniumUpdateProgress,
+					setUpdatingPlugins: store.setUpdatingPlugins,
 					setThemeProgress: store.setThemeProgress,
 					setPluginProgress: store.setPluginProgress,
 					isAnyUpdating: store.isAnyUpdating,

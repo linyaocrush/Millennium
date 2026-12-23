@@ -984,7 +984,7 @@ mod tests {
         unsafe {
             m_mep_free(ptr::null_mut(), 0);
             m_mep_free(ptr::null_mut(), 4);
-            m_mep_free(1usize as *mut c_void, 0);
+            m_mep_free(std::ptr::dangling_mut::<c_void>(), 0);
         }
     }
 

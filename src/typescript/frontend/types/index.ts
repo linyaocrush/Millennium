@@ -260,6 +260,11 @@ export interface ThemeColorOption {
 
 /** Shape of `m_millennium_updater->has_any_updates()` (sent inside SettingsProps). */
 export interface MillenniumUpdates {
+	channel?: MillenniumUpdateChannel;
+	checking?: boolean;
+	installing?: boolean;
+	error?: string;
+	superseded?: boolean;
 	hasUpdate: boolean;
 	updateInProgress: boolean;
 	newVersion: GitHubRelease | null;

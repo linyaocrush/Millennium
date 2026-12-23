@@ -407,6 +407,22 @@ static std::vector<std::string> read_dependency_specs(const plugin_manager::plug
     return specs;
 }
 
+std::set<std::string> plugin_manager::deferred_frontends(const std::vector<plugin_t>& plugins)
+{
+    // Only leaf plugins can opt out of the startup gate. Preserve load order for every dependency.
+    std::set<std::string> deferred;
+    for (const auto& plugin : plugins) {
+        const auto startup = plugin.plugin_json.find("startup");
+        if (startup == plugin.plugin_json.end() || !startup->is_object() || plugin.plugin_name == "core") continue;
+        if (startup->contains("blocking") && startup->at("blocking") == false) deferred.insert(plugin.plugin_name);
+    }
+    if (deferred.empty()) return deferred;
+    for (const auto& plugin : plugins) {
+        for (const auto& spec : read_dependency_specs(plugin)) deferred.erase(spec.substr(0, spec.find('@')));
+    }
+    return deferred;
+}
+
 /**
  * @brief The plugin's declared version, or an empty string when it is missing or not a string.
  */

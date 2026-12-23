@@ -36,15 +36,15 @@ const SanitizeTargetModule = (module: string | Array<string> | undefined, type: 
 	}
 };
 
-const EvaluatePatches = (activeTheme: ThemeItem, documentTitle: string, classList: string[], document: Document, popup: any) => {
+const EvaluatePatches = (activeTheme: ThemeItem, documentTitle: string, classList: string[], document: Document) => {
 	(activeTheme.data.Patches ?? []).forEach((patch: Patch) => {
 		const match = patch.MatchRegexString;
-		popup.window.HAS_INJECTED_THEME = true;
 
 		const alternateMatch = match === '^Steam$' ? '^Steam Games List$' : undefined;
 
 		const isMatch =
-			(documentTitle.match(match) || classListMatch(classList, match)) ||
+			documentTitle.match(match) ||
+			classListMatch(classList, match) ||
 			(alternateMatch !== undefined && (documentTitle.match(alternateMatch) || classListMatch(classList, alternateMatch)));
 
 		if (!isMatch) {
@@ -120,6 +120,7 @@ export function addWindowBreadcrumbs(windowContext: any) {
 }
 
 export async function patchDocumentContext(windowContext: any): Promise<void> {
+	windowContext.window.HAS_INJECTED_THEME = true;
 	addWindowBreadcrumbs(windowContext);
 
 	const document: Document = windowContext.window.document;
@@ -134,7 +135,7 @@ export async function patchDocumentContext(windowContext: any): Promise<void> {
 	document.documentElement.setAttribute('data-millennium-plugin', pluginSelf?.enabledPlugins?.join(' '));
 
 	if (pluginSelf.isDefaultTheme) {
-		await DOMModifier.waitForInjections();
+		await DOMModifier.waitForInjections(document);
 		document.documentElement.setAttribute('data-millennium-theme-ready', 'true');
 		return;
 	}
@@ -154,27 +155,33 @@ export async function patchDocumentContext(windowContext: any): Promise<void> {
 	} else {
 		pluginSelf.conditionVersion = 1;
 	}
-	activeTheme?.data?.hasOwnProperty('Patches') && EvaluatePatches(activeTheme, documentTitle, classList, document, windowContext);
+	activeTheme?.data?.hasOwnProperty('Patches') && EvaluatePatches(activeTheme, documentTitle, classList, document);
 
 	/** Inject root colors */
 	pluginSelf?.RootColors && DOMModifier.AddStyleSheetFromText(document, pluginSelf.RootColors, 'RootColors');
 
-	await DOMModifier.waitForInjections();
+	await DOMModifier.waitForInjections(document);
 	document.documentElement.setAttribute('data-millennium-theme-ready', 'true');
 }
 
 export async function patchMissedDocuments(): Promise<void> {
-	for (const popup of Array.from(g_PopupManager?.GetPopups?.() ?? [])) {
-		if ((popup as any)?.window?.HAS_INJECTED_THEME === undefined) {
-			await patchDocumentContext(popup);
-		}
-	}
+	await Promise.all(
+		Array.from(g_PopupManager?.GetPopups?.() ?? []).map(async (popup) => {
+			if ((popup as any)?.window?.HAS_INJECTED_THEME === undefined) {
+				await patchDocumentContext(popup).catch((error) => Logger.Error('Failed to patch existing window', error));
+			}
+		}),
+	);
 }
 
 let resolveConfigReady: () => void;
-const configReady: Promise<void> = new Promise(res => { resolveConfigReady = res; });
+const configReady: Promise<void> = new Promise((res) => {
+	resolveConfigReady = res;
+});
 
-export function signalConfigReady() { resolveConfigReady(); }
+export function signalConfigReady() {
+	resolveConfigReady();
+}
 
 export async function onWindowCreatedCallback(windowContext: any): Promise<void> {
 	await configReady;
@@ -201,8 +208,9 @@ export async function onWindowCreatedCallback(windowContext: any): Promise<void>
 		(!!pluginSelf.mainWindow && windowContext?.window === pluginSelf.mainWindow);
 
 	try {
-		await patchMissedDocuments();
-		await patchDocumentContext(windowContext);
+		const current = patchDocumentContext(windowContext);
+		void patchMissedDocuments().catch((error) => Logger.Error('Failed to scan existing windows', error));
+		await current;
 	} catch (error) {
 		Logger.Error('Failed to patch window context', error);
 	} finally {

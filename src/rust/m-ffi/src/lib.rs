@@ -135,7 +135,10 @@ fn panic_detail(payload: &(dyn Any + Send)) -> String {
 /// unwinds out of `f` is caught here and reported as [`M_ERR_INTERNAL`] with a
 /// `panic: ...` detail written into `err_buf`. Panics never cross the
 /// `extern "C"` boundary.
-pub fn guard_ffi<F>(err_buf: *mut c_char, err_cap: usize, f: F) -> i32
+///
+/// # Safety
+/// `err_buf` must be null or writable for `err_cap` bytes until the call returns.
+pub unsafe fn guard_ffi<F>(err_buf: *mut c_char, err_cap: usize, f: F) -> i32
 where
     F: FnOnce() -> Result<(), MError>,
 {
@@ -253,17 +256,18 @@ mod tests {
     #[test]
     fn guard_ffi_reports_success_error_and_panic() {
         let mut buf = [0i8; 64];
-        let status = guard_ffi(buf.as_mut_ptr(), buf.len(), || Ok(()));
+        let status = unsafe { guard_ffi(buf.as_mut_ptr(), buf.len(), || Ok(())) };
         assert_eq!(status, M_OK);
 
-        let status = guard_ffi(buf.as_mut_ptr(), buf.len(), || Err(MError::io("disk full")));
+        let status =
+            unsafe { guard_ffi(buf.as_mut_ptr(), buf.len(), || Err(MError::io("disk full"))) };
         assert_eq!(status, M_ERR_IO);
         let text = unsafe { core::ffi::CStr::from_ptr(buf.as_ptr()) }
             .to_str()
             .unwrap();
         assert_eq!(text, "disk full");
 
-        let status = guard_ffi(buf.as_mut_ptr(), buf.len(), || panic!("boom"));
+        let status = unsafe { guard_ffi(buf.as_mut_ptr(), buf.len(), || panic!("boom")) };
         assert_eq!(status, M_ERR_INTERNAL);
         let text = unsafe { core::ffi::CStr::from_ptr(buf.as_ptr()) }
             .to_str()

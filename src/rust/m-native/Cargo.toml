@@ -19,13 +19,3 @@ plugin-resolver-rs = { path = "../plugin-resolver-rs" }
 url-policy-rs = { path = "../url-policy-rs" }
 update-release-rs = { path = "../update-release-rs" }
 zip-path-rs = { path = "../zip-path-rs" }
-
-[profile.dev.package."*"]
-opt-level = 3
-
-[profile.release]
-opt-level = "z"
-lto = true
-codegen-units = 1
-strip = true
-panic = "unwind"

@@ -36,34 +36,41 @@ import { Utils } from '../../utils';
 import { waitForInstallerComplete } from '../../utils/installer-progress';
 import type { UpdateContextProviderState, UpdateItemType } from './model';
 
+import { readOperations } from './updateStore';
+import { UpdateFailure } from './tasks';
+
 export async function StartThemeUpdate(ctx: UpdateContextProviderState, updateObject: UpdateItemType) {
 	const key = updateObject.native;
 	const { setUpdatingTheme, setThemeProgress, fetchAvailableUpdates } = ctx;
-	if (ctx.updatingThemes[key]) return;
+	if (readOperations().updatingThemes[key]) return;
 
 	setUpdatingTheme(key, true);
 	setThemeProgress(key, { statusText: locale.strPreparing, progress: 0 });
 
-	const result = await backend.themes.update(updateObject.native);
-	const opId: number = result?.opId ?? 0;
+	try {
+		const result = await backend.themes.update(updateObject.native);
+		const opId = result?.opId;
+		if (!(opId > 0)) throw new UpdateFailure('UPDATE_INVALID_OPERATION', 'theme');
 
-	const updateSuccess = await waitForInstallerComplete(opId, ({ progress, status }) => {
-		setThemeProgress(key, { statusText: tryResolveLocale(status), progress });
-	});
+		const updateSuccess = await waitForInstallerComplete(opId, ({ progress, status }) => {
+			setThemeProgress(key, { statusText: tryResolveLocale(status), progress });
+		});
 
-	if (updateSuccess) {
-		setThemeProgress(key, { statusText: locale.strFinishedUpdating, progress: 100 });
-		await fetchAvailableUpdates(true);
-		const activeTheme: ThemeItem = pluginSelf.activeTheme;
+		if (updateSuccess) {
+			setThemeProgress(key, { statusText: locale.strFinishedUpdating, progress: 100 });
+			await fetchAvailableUpdates(true);
+			const activeTheme: ThemeItem = pluginSelf.activeTheme;
 
-		if (activeTheme?.native === updateObject?.native) {
-			const reload = await Utils.ShowMessageBox(formatString(locale.updateSuccessfulRestart, updateObject?.name), SteamLocale('#Settings_RestartRequired_Title'));
-			reload && SteamClient.Browser.RestartJSContext();
-		}
-	} else {
-		Utils.ShowMessageBox(formatString(locale.updateFailed, updateObject?.name), SteamLocale('#Generic_Error'));
+			if (activeTheme?.native === updateObject?.native) {
+				const reload = await Utils.ShowMessageBox(formatString(locale.updateSuccessfulRestart, updateObject?.name), SteamLocale('#Settings_RestartRequired_Title'));
+				reload && SteamClient.Browser.RestartJSContext();
+			}
+		} else throw new UpdateFailure('UPDATE_INSTALL_FAILED', 'theme');
+	} catch (error) {
+		console.error(error);
+		await Utils.ShowMessageBox(formatString(locale.updateFailed, updateObject?.name), SteamLocale('#Generic_Error'));
+	} finally {
+		setUpdatingTheme(key, false);
+		setThemeProgress(key, null);
 	}
-
-	setUpdatingTheme(key, false);
-	setThemeProgress(key, null);
 }

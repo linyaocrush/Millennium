@@ -75,6 +75,7 @@ class plugin_manager
     std::vector<std::string> get_enabled_plugin_names();
 
     void sort_by_dependencies(std::vector<plugin_t>& plugins);
+    static std::set<std::string> deferred_frontends(const std::vector<plugin_t>& plugins);
 
     /**
      * @brief Drop enabled plugins whose "requires" are not satisfied by another plugin that stays in the list.
