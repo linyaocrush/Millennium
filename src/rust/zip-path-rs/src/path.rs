@@ -24,16 +24,17 @@ pub fn normalize_entry_path(filename: &[u8]) -> Option<Vec<u8>> {
         }
     }
 
-    for part in normalized.split(|&b| b == b'/') {
-        if part == b".." {
-            return None;
-        }
-    }
-
     let mut components: Vec<&[u8]> = Vec::new();
     for part in normalized.split(|&b| b == b'/') {
         if part.is_empty() || part == b"." {
             continue;
+        }
+        if part == b".." || part.contains(&0) {
+            return None;
+        }
+        #[cfg(windows)]
+        if part.contains(&b':') || part.ends_with(b".") || part.ends_with(b" ") {
+            return None;
         }
         components.push(part);
     }
@@ -101,9 +102,15 @@ mod tests {
             normalize_entry_path(b"fakepaypal.com").unwrap(),
             b"fakepaypal.com"
         );
+        #[cfg(not(windows))]
         assert_eq!(normalize_entry_path(b"...").unwrap(), b"...");
         assert_eq!(normalize_entry_path(b"a/..b/c").unwrap(), b"a/..b/c");
+        #[cfg(not(windows))]
         assert_eq!(normalize_entry_path(b"a/.../c").unwrap(), b"a/.../c");
+        #[cfg(windows)]
+        for name in ["...", "a/.../c", "a/file.", "a/file ", "a/file:stream"] {
+            assert!(normalize_entry_path(name.as_bytes()).is_none());
+        }
         assert_eq!(normalize_entry_path(b"notes..txt").unwrap(), b"notes..txt");
     }
 }

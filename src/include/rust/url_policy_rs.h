@@ -103,6 +103,35 @@ uint8_t m_url_policy_webkit_gate(const uint8_t *scheme,
 // exact same length. Passing null or `len == 0` is a no-op.
 void m_url_policy_free(void *ptr, size_t len);
 
+// Classify a CEF context as denied (0), web (1), or client (2).
+// # Safety
+// `origin` must contain `len` readable bytes.
+uint8_t m_url_caller(const char *origin, size_t len, bool isolated);
+
+// Web IPC decision: deny (0), allow (1), or require an enabled plugin (2).
+// # Safety
+// `method` must contain `len` readable bytes.
+uint8_t m_url_web_message(int32_t id, bool core, const char *method, size_t len);
+
+// # Safety
+// `name` must contain `len` readable bytes.
+uint8_t m_url_single_name(const char *name, size_t len);
+
+// # Safety
+// `url` must contain `len` readable bytes.
+size_t m_url_origin_len(const char *url, size_t len);
+
+// Encode a virtual path (slash preserved, space as '+') or a query value.
+// # Safety
+// `value` must contain `len` readable bytes and `out` must be a separate
+// writable buffer of at least `3 * len` bytes.
+size_t m_url_encode(const char *value, size_t len, bool path, char *out);
+
+// Decode a virtual path in place, ignoring malformed percent signs as before.
+// # Safety
+// `data` must point to `len` exclusively accessible, initialized bytes.
+size_t m_url_decode_path(char *data, size_t len);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

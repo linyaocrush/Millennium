@@ -297,13 +297,14 @@ void head::css_parser::parse_properties(const std::string& block, std::map<std::
         propertyMap[key] = std::move(meta);
 }
 
-nlohmann::json head::css_parser::parse_root_colors(const std::string& filePath)
+nlohmann::json head::css_parser::parse_root_colors(const std::filesystem::path& filePath)
 {
     css_rust_buffer out;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
     uint8_t error_kind = 0;
+    const auto utf8 = filePath.u8string();
     const int32_t status = m_css_parse_root_colors(
-        reinterpret_cast<const uint8_t*>(filePath.data()), filePath.size(), &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
+        reinterpret_cast<const uint8_t*>(utf8.data()), utf8.size(), &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_ffi_error(status, error_kind, err_buf, "css parse_root_colors failed");
     return parse_json_output(out);
 }

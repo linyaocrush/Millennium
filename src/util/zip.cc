@@ -172,7 +172,9 @@ bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& des
                 return false;
             }
 
-            if (is_directory) {
+            if (mz_zip_attrib_is_symlink(file_info->external_fa, file_info->version_madeby) == MZ_OK) {
+                logger.warn("Skipping symlink in archive: {}", filename);
+            } else if (is_directory) {
                 const std::string directory = output_path.string();
                 if (created_dirs.insert(directory).second) {
                     std::filesystem::create_directories(output_path, ec);
@@ -247,7 +249,7 @@ std::vector<std::string> Util::GetLockedFiles(const std::string& zip_path, const
         std::filesystem::path relative;
         int32_t next_err = mz_zip_reader_goto_first_entry(reader.handle);
         while (next_err == MZ_OK) {
-            if (read_entry_path(reader.handle, file_info, relative)) {
+            if (read_entry_path(reader.handle, file_info, relative) && mz_zip_attrib_is_symlink(file_info->external_fa, file_info->version_madeby) != MZ_OK) {
                 const std::string_view filename(file_info->filename);
                 const bool is_directory = filename.back() == '/' || filename.back() == '\\';
                 if (!is_directory) {

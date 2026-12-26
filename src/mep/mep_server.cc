@@ -29,6 +29,7 @@
  */
 
 #include "mep/mep_server.h"
+#include "millennium/win32_text.h"
 #include "mep/mep_message.h"
 #include "millennium/ipc_security.h"
 #include "rust/mep_json_rs.h"
@@ -303,6 +304,15 @@ void server::connection_closed(void* userdata, const void* conn) noexcept
     catch (...)
     {
     }
+}
+
+std::string default_socket_path()
+{
+#ifdef _WIN32
+    return win32_text::temp_directory() + "\\millennium-mep.sock";
+#else
+    return "/tmp/millennium-mep.sock";
+#endif
 }
 
 server::server(router& r, std::string socket_path) : m_impl(std::make_unique<impl>(r, std::move(socket_path)))

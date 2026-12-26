@@ -31,6 +31,7 @@
 #pragma once
 
 #include "millennium/plugin_ipc.h"
+#include "millennium/win32_text.h"
 
 #include <cstdint>
 #include <string>
@@ -67,6 +68,7 @@ namespace plugin_ipc
 inline bool restrict_endpoint_to_owner(const std::string& path)
 {
 #ifdef _WIN32
+    auto wide_path = win32_text::utf8_to_wide(path);
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorA("D:P(A;;GA;;;OW)", SDDL_REVISION_1, &descriptor, nullptr)) {
         return false;
@@ -80,7 +82,7 @@ inline bool restrict_endpoint_to_owner(const std::string& path)
         return false;
     }
 
-    const DWORD result = SetNamedSecurityInfoA(const_cast<char*>(path.c_str()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, dacl, nullptr);
+    const DWORD result = SetNamedSecurityInfoW(wide_path.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, dacl, nullptr);
     LocalFree(descriptor);
     return result == ERROR_SUCCESS;
 #else

@@ -55,7 +55,7 @@ class theme_installer
 
     bool update_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& native);
 
-    std::vector<std::pair<nlohmann::json, std::filesystem::path>> query_themes_for_updates();
+    std::vector<std::pair<nlohmann::json, std::string>> query_themes_for_updates();
     nlohmann::json process_update(const nlohmann::json& updateQuery, const nlohmann::json& remote);
 
     nlohmann::json get_request_body(void);

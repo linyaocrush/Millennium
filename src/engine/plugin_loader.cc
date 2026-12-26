@@ -379,7 +379,7 @@ std::string plugin_loader::cdp_generate_shim_module()
             continue;
         }
 
-        const auto frontEndAbs = plugin.plugin_frontend_dir.generic_string();
+        const auto frontEndAbs = platform::path_to_utf8(plugin.plugin_frontend_dir);
         script_list.push_back(utils::url::get_url_from_path(m_network_hook_ctl->get_ftp_url(), frontEndAbs));
         plugin_names.push_back(plugin.plugin_name);
     }

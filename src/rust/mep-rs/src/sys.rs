@@ -47,11 +47,8 @@ pub fn remove_path(path: &[u8]) {
         unsafe { libc::unlink(c.as_ptr()) };
     }
     #[cfg(windows)]
-    {
-        let end = path.iter().position(|&b| b == 0).unwrap_or(path.len());
-        let mut c = path[..end].to_vec();
-        c.push(0);
-        unsafe { DeleteFileA(c.as_ptr()) };
+    if let Ok(path) = std::str::from_utf8(path) {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -351,5 +348,4 @@ extern "system" {
     #[link_name = "closesocket"]
     fn wsa_closesocket(s: usize) -> i32;
     fn WSAGetLastError() -> i32;
-    fn DeleteFileA(lp_file_name: *const u8) -> i32;
 }

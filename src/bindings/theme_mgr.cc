@@ -37,6 +37,7 @@
 #include "millennium/encoding.h"
 #include "millennium/zip.h"
 #include "millennium/update_release.h"
+#include "millennium/vfs_access.h"
 
 #include <fstream>
 
@@ -83,9 +84,9 @@ bool head::theme_installer::is_theme_installed(const std::string& repo, const st
         return false;
     }
 
-    std::filesystem::path path = get_themes_folder() / theme->value("native", std::string());
+    std::filesystem::path path = get_themes_folder() / platform::path_from_utf8(theme->value("native", std::string()));
     bool installed = std::filesystem::exists(path);
-    logger.log("is_theme_installed: {}/{} -> {} (path: {})", owner, repo, installed, path.string());
+    logger.log("is_theme_installed: {}/{} -> {} (path: {})", owner, repo, installed, platform::path_to_utf8(path));
     return installed;
 }
 
@@ -98,7 +99,7 @@ nlohmann::json head::theme_installer::uninstall_theme(std::shared_ptr<theme_conf
 
     if (!themeOpt->contains("native")) return create_error_response("Theme does not have a native path!");
 
-    std::filesystem::path path = get_themes_folder() / themeOpt->value("native", std::string());
+    std::filesystem::path path = get_themes_folder() / platform::path_from_utf8(themeOpt->value("native", std::string()));
     if (!std::filesystem::exists(path)) return create_error_response("Theme path does not exist!");
 
     if (!platform::remove_directory(path)) return create_error_response("Failed to delete theme folder");
@@ -118,7 +119,7 @@ bool head::theme_installer::write_metadata(const std::filesystem::path& themePat
 
     std::ofstream out(themePath / "metadata.json");
     if (!out) {
-        LOG_ERROR("Failed to open metadata.json for writing in '{}'", themePath.string());
+        LOG_ERROR("Failed to open metadata.json for writing in '{}'", platform::path_to_utf8(themePath));
         return false;
     }
 
@@ -126,7 +127,7 @@ bool head::theme_installer::write_metadata(const std::filesystem::path& themePat
     out.flush();
 
     if (!out.good()) {
-        LOG_ERROR("Failed to write metadata.json in '{}'", themePath.string());
+        LOG_ERROR("Failed to write metadata.json in '{}'", platform::path_to_utf8(themePath));
         return false;
     }
 
@@ -147,7 +148,7 @@ std::optional<nlohmann::json> head::theme_installer::read_metadata(const std::fi
             return metadata;
         }
     } catch (const std::exception& e) {
-        LOG_ERROR("Failed to read metadata.json for theme {}: {}", themePath.filename().string(), e.what());
+        LOG_ERROR("Failed to read metadata.json for theme {}: {}", platform::path_to_utf8(themePath.filename()), e.what());
     }
     return std::nullopt;
 }
@@ -213,7 +214,7 @@ std::string head::theme_installer::get_commit_hash(const std::filesystem::path& 
             }
         }
     } catch (const std::exception& e) {
-        LOG_ERROR("Failed to read git HEAD for {}: {}", repoPath.filename().string(), e.what());
+        LOG_ERROR("Failed to read git HEAD for {}: {}", platform::path_to_utf8(repoPath.filename()), e.what());
     }
     return "";
 }
@@ -264,12 +265,12 @@ void head::theme_installer::migrate_legacy_themes()
                 if (commit.empty()) continue;
 
                 if (!write_metadata(themePath, owner, repo, commit)) {
-                    LOG_ERROR("Failed to write metadata during migration of '{}'", themePath.filename().string());
+                    LOG_ERROR("Failed to write metadata during migration of '{}'", platform::path_to_utf8(themePath.filename()));
                     continue;
                 }
-                logger.log("Migrated legacy theme '{}' ({}/{}) with commit {}", themePath.filename().string(), owner, repo, commit);
+                logger.log("Migrated legacy theme '{}' ({}/{}) with commit {}", platform::path_to_utf8(themePath.filename()), owner, repo, commit);
             } catch (const std::exception& e) {
-                LOG_ERROR("Failed to migrate legacy theme '{}': {}", themePath.filename().string(), e.what());
+                LOG_ERROR("Failed to migrate legacy theme '{}': {}", platform::path_to_utf8(themePath.filename()), e.what());
             }
         }
     } catch (const std::exception& e) {
@@ -283,6 +284,10 @@ nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config
     try {
         if (repo.empty() || owner.empty()) {
             return create_error_response("Repository name and owner cannot be empty");
+        }
+
+        if (!vfs_access::is_single_name(repo)) {
+            return create_error_response("Invalid repository name");
         }
 
         std::filesystem::path finalPath = get_themes_folder() / repo;
@@ -405,7 +410,12 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
 {
     std::filesystem::path tempDir;
     try {
-        std::filesystem::path themePath = get_themes_folder() / native;
+        if (!vfs_access::is_single_name(native)) {
+            LOG_ERROR("Cannot update theme '{}': invalid folder name", native);
+            return false;
+        }
+
+        std::filesystem::path themePath = get_themes_folder() / platform::path_from_utf8(native);
         logger.log("Updating theme '{}'", native);
 
         auto metadata = read_metadata(themePath);
@@ -418,6 +428,10 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
         std::string repo = metadata->value("repo", "");
         if (owner.empty() || repo.empty()) {
             LOG_ERROR("Cannot update theme '{}': metadata.json missing owner/repo", native);
+            return false;
+        }
+        if (!vfs_access::is_single_name(repo)) {
+            LOG_ERROR("Cannot update theme '{}': metadata.json has an invalid repo name", native);
             return false;
         }
 
@@ -485,7 +499,7 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
         }
 
         m_report("##strCopyingThemeFiles", 92, false);
-        logger.log("Copying updated theme files to: {}", themePath.string());
+        logger.log("Copying updated theme files to: {}", platform::path_to_utf8(themePath));
         for (const auto& p : std::filesystem::recursive_directory_iterator(extractedFolder)) {
             auto rel = std::filesystem::relative(p.path(), extractedFolder);
             std::filesystem::path dest = themePath / rel;
@@ -531,22 +545,22 @@ bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> the
     }
 }
 
-std::vector<std::pair<nlohmann::json, std::filesystem::path>> head::theme_installer::query_themes_for_updates()
+std::vector<std::pair<nlohmann::json, std::string>> head::theme_installer::query_themes_for_updates()
 {
-    std::vector<std::pair<nlohmann::json, std::filesystem::path>> updateQuery;
+    std::vector<std::pair<nlohmann::json, std::string>> updateQuery;
     nlohmann::json themes = head::Themes::FindAllThemes();
 
     for (auto& theme : themes) {
         if (!theme["data"].contains("github")) continue;
 
-        std::filesystem::path path = get_themes_folder() / theme.value("native", "");
+        std::filesystem::path path = get_themes_folder() / platform::path_from_utf8(theme.value("native", ""));
         if (!std::filesystem::exists(path)) continue;
 
         bool hasMetadata = std::filesystem::exists(path / "metadata.json");
         bool hasGit = std::filesystem::exists(path / ".git");
 
         if (hasMetadata || hasGit) {
-            updateQuery.push_back({ theme, path });
+            updateQuery.push_back({ theme, platform::path_to_utf8(path) });
         }
     }
 
@@ -584,15 +598,15 @@ nlohmann::json head::theme_installer::process_update(const nlohmann::json& updat
 
     for (auto& candidate : update_release::theme_candidates(updateQuery, remote)) {
         const auto index = candidate.at("index").get<size_t>();
-        const std::filesystem::path path = updateQuery.at(index).at(1);
+        const std::filesystem::path path = platform::path_from_utf8(updateQuery.at(index).at(1).get<std::string>());
         if (!candidate.contains("commit")) {
-            logger.log("[update-check] theme='{}' (repo='{}'): no matching entry in API response, skipping", path.filename().string(), candidate.at("repo").get<std::string>());
+            logger.log("[update-check] theme='{}' (repo='{}'): no matching entry in API response, skipping", platform::path_to_utf8(path.filename()), candidate.at("repo").get<std::string>());
             continue;
         }
 
         const auto local = get_commit_hash(path);
         const auto commit = candidate.at("commit").get<std::string>();
-        logger.log("[update-check] theme='{}' local='{}' remote='{}' has_update={}", path.filename().string(), local, commit, local != commit);
+        logger.log("[update-check] theme='{}' local='{}' remote='{}' has_update={}", platform::path_to_utf8(path.filename()), local, commit, local != commit);
         if (local == commit) continue;
         if (candidate.contains("error")) throw std::runtime_error(candidate.at("error").get<std::string>());
         updatedThemes.push_back(std::move(candidate.at("update")));

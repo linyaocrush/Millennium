@@ -32,6 +32,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS" />
   <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-2da44e?style=for-the-badge" alt="MIT" /></a>
   <img src="https://img.shields.io/github/v/release/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Release" />

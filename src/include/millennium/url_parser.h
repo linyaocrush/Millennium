@@ -28,30 +28,24 @@
  * SOFTWARE.
  */
 
-#include <iostream>
-#include <sstream>
+#include "rust/url_policy_rs.h"
+#include <stdexcept>
 #include <string>
 
 namespace utils
 {
 namespace url
 {
-static std::string encode_url(const std::string& value)
+inline std::string encode_url(const std::string& value, bool path = true)
 {
-    std::ostringstream encoded;
-
-    for (unsigned char c : value) {
-        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~' || c == '/')
-            encoded << c;
-        else if (c == ' ')
-            encoded << '+';
-        else
-            encoded << '%' << std::uppercase << std::hex << int(c);
-    }
-    return encoded.str();
+    std::string encoded;
+    if (value.size() > encoded.max_size() / 3) throw std::length_error("URL component too long");
+    encoded.resize(value.size() * 3);
+    encoded.resize(m_url_encode(value.data(), value.size(), path, encoded.data()));
+    return encoded;
 }
 
-static std::string plat_encode_url(const std::string& path)
+inline std::string plat_encode_url(const std::string& path)
 {
 #if defined(__linux__) || defined(__APPLE__)
     return encode_url(!path.empty() && path[0] == '/' ? path.substr(1) : path);
@@ -60,29 +54,15 @@ static std::string plat_encode_url(const std::string& path)
 #endif
 }
 
-static const std::string decode_url(const std::string& url)
+inline std::string decode_url(std::string url)
 {
-    std::string decoded;
-    char ch;
-    int hexValue;
+    url.resize(m_url_decode_path(url.data(), url.size()));
+    return url;
+}
 
-    for (size_t i = 0; i < url.length(); ++i) {
-        if (url[i] == '%') {
-            if (i + 2 < url.length() && std::isxdigit(url[i + 1]) && std::isxdigit(url[i + 2])) {
-                std::stringstream ss;
-                ss << std::hex << url.substr(i + 1, 2);
-                ss >> hexValue;
-                ch = static_cast<char>(hexValue);
-                decoded += ch;
-                i += 2;
-            }
-        } else if (url[i] == '+') {
-            decoded += ' ';
-        } else {
-            decoded += url[i];
-        }
-    }
-    return decoded;
+inline std::string encode_query_value(const std::string& value)
+{
+    return encode_url(value, false);
 }
 
 inline std::string get_url_from_path(const std::string baseAddress, const std::string path)

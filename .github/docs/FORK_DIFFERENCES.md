@@ -1,10 +1,17 @@
 # 本仓库与原版 Millennium 的区别
 
-本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的个人修改版（Fork），基于上游 `main` 分支（截至上游提交 `bade7795`，约 v3.7.0 版本）。
+本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的个人修改版（Fork），已同步上游 `main` 至 `fe289a49`（v3.10.0）。本分支独立发布，版本号仍为 1.1.0。
 
 - 本仓库**不是**官方仓库，问题和功能请求请优先向上游反馈。
 - README 中的[主页](https://steambrew.app/)、[Discord](https://steambrew.app/discord) 和[文档](https://docs.steambrew.app/) 均为**官方**链接，内容对应原版项目。
 - 除下列改动外，本仓库的功能、界面与上游基本保持一致。
+
+## 同步上游 v3.10.0
+
+- `url-policy-rs` 负责判断 WebKit 调用来源、网页可用的 IPC 方法、前端属性路径和单个文件名，并处理虚拟路径编解码与下载参数转义。C++ 负责读取 CEF 上下文、查询已启用插件和按平台路径限制文件访问范围。
+- 主题选项变更时一次性发布新的只读钩子列表，保留插件样式优先级。磁盘文件在读取缓存前先检查访问范围。
+- Windows 使用 UTF-8 传递主题和套接字路径，`mep-rs` 通过 Rust 标准库清理套接字。Release 预设移除了 `/GL` 和 `/LTCG`，已有构建目录需重新运行 `cmake --preset windows-release`。
+- 网页调用、插件下载来源和压缩包路径遵循上游的访问限制。内置更新器继续使用本分支的发布源、后台检查、进度通知和校验流程。
 
 ## 1.1.0 启动与更新优化
 

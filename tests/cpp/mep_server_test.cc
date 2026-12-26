@@ -89,9 +89,9 @@ std::string make_socket_path(const char* tag)
     static std::atomic<uint64_t> counter{ 0 };
     const auto unique = std::to_string(counter.fetch_add(1));
 #ifdef _WIN32
-    const char* tmp = std::getenv("TEMP");
     const auto pid = std::to_string(static_cast<long long>(_getpid()));
-    return std::string(tmp ? tmp : "C:\\Windows\\Temp") + "\\mep-test-" + tag + "-" + pid + "-" + unique + ".sock";
+    const auto path = mep::default_socket_path();
+    return path.substr(0, path.find_last_of('\\') + 1) + "mep-\xE4\xB8\xAD-" + tag + "-" + pid + "-" + unique + ".sock";
 #else
     return std::string("/tmp/mep-test-") + tag + "-" + std::to_string(::getpid()) + "-" + unique + ".sock";
 #endif
@@ -156,7 +156,7 @@ TEST_CASE("mep_server: dispatches requests, rejects malformed frames and handles
 {
     const std::string path = make_socket_path("dispatch");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    std::filesystem::remove(std::filesystem::u8path(path), ec);
 
     mep::router router;
     router.register_handler("echo", [](const mep::request_t& request, const std::shared_ptr<mep::client_context>&)
@@ -230,14 +230,14 @@ TEST_CASE("mep_server: dispatches requests, rejects malformed frames and handles
 
     server.stop();
     CHECK_FALSE(server.is_running());
-    std::filesystem::remove(path, ec);
+    CHECK_FALSE(std::filesystem::exists(std::filesystem::u8path(path)));
 }
 
 TEST_CASE("mep_server: subscriptions can be unsubscribed and are cancelled on disconnect", "[mep_server]")
 {
     const std::string path = make_socket_path("subs");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    std::filesystem::remove(std::filesystem::u8path(path), ec);
 
     auto cancel_count = std::make_shared<std::atomic<int>>(0);
     auto next_subscription = std::make_shared<std::string>();
@@ -287,5 +287,5 @@ TEST_CASE("mep_server: subscriptions can be unsubscribed and are cancelled on di
     }
 
     server.stop();
-    std::filesystem::remove(path, ec);
+    CHECK_FALSE(std::filesystem::exists(std::filesystem::u8path(path)));
 }

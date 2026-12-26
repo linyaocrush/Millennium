@@ -175,7 +175,7 @@ export async function patchMissedDocuments(): Promise<void> {
 }
 
 let resolveConfigReady: () => void;
-const configReady: Promise<void> = new Promise((res) => {
+export const configReady: Promise<void> = new Promise((res) => {
 	resolveConfigReady = res;
 });
 

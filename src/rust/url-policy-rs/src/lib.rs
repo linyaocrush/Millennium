@@ -24,7 +24,9 @@
 //!
 //! All functions are pure and reentrant; there is no global mutable state.
 
+mod access;
 mod policy;
+pub use access::*;
 
 use core::ffi::{c_char, c_void};
 use core::ptr;
