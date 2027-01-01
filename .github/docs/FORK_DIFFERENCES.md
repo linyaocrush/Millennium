@@ -65,6 +65,7 @@
 - **CI 路径同步**：`.github/workflows/ci.yml` 中 Windows 产物与 PDB 收集路径由 `build` 更新为 `build-release`。
 - **忽略构建目录**：`.gitignore` 新增 `**/build-debug` 与 `**/build-release`。
 - **构建文档**：`.github/docs/BUILDING.md` 更新 Windows 构建说明，补充 `MILLENNIUM_BUILD_TO_STEAM_PATH` 的默认值说明及 `sccache`/`ccache` 用法。
+- **生成物隔离**：CMake 在每个构建目录内生成 virtfs、Windows 资源脚本和 TypeScript 产物；LuaJIT 的配置补丁也只修改私有源码副本。不同配置不再共用源码目录中的生成文件；具体路径与并行构建方式见 [构建说明](BUILDING.md#各配置的生成物)。
 - **开发者指南**：新增 `AGENTS.md`，记录仓库架构、构建与验证方式、变更约定和 CI 现状。
 
 ### 3. Fork 更新源与版本发布

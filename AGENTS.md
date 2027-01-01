@@ -9,12 +9,12 @@ This is a personal fork of [SteamClientHomebrew/Millennium](https://github.com/S
 - `src/typescript/` is a Bun workspace:
   - `ttc` — custom compiler/bundler for Millennium plugins.
   - `sdk` (`@steambrew/sdk`) — injected into Steam's CEF UI.
-  - `frontend` — core Millennium UI/patcher, compiled by `ttc` into `src/typescript/.frontend.bin`.
+  - `frontend` — core Millennium UI/patcher, compiled by `ttc` into `<build-dir>/src/typescript/.frontend.bin` during CMake builds.
   - `tests/harness`, `tests/ffi` — FFI contract test harness/suite.
 - `src/typescript/frontend/utils/ffi.ts` is the frontend↔C++ FFI endpoint table; the C++ side lives in `src/bindings/` and `src/engine/`. `src/mep/` is the MEP server/router.
 - `src/rust/` holds native crates. Crates with a `cbindgen.toml` expose C ABI headers generated into `src/include/rust/*.h`; regenerate them after changing an `extern "C"` surface instead of hand-editing. `plugin-resolver-rs` owns runtime dependency rules; `engine-rs` owns incremental plugin/theme discovery, theme configuration plans, color caches, and native services; `class-remapper-rs` owns CSS discovery and remapping; `ipc-framing-rs` owns byte framing/buffers shared by the parent and Lua host; `mep-rs` owns transport, routing registries, and event stores. C++ retains host callbacks, configuration persistence, regex execution, and JSON adaptation. CMake links only the aggregate staticlibs `m-native` (main library + C++ tests) and `m-luavm` (Lua host), which exist to keep Rust std symbols from being linked twice under LTO. Keep `panic = "unwind"` in every crate profile.
 - `src/instrumentation/loopback/` is the Rust `hhx64` hook helper, built through Corrosion — Rust is required for the normal CMake build.
-- `src/class_maps/<steam-build-id>.json`: the highest numeric file is embedded into the generated `src/include/millennium/virtfs.h` along with the TS bundles/chunks. `virtfs.h`, `scripts/resources.rc`, and `.frontend.bin` are generated — never edit by hand. Debug builds load these assets from the source tree; Release/RelWithDebInfo embed them in the binary.
+- `src/class_maps/<steam-build-id>.json`: the highest numeric file is embedded into `<build-dir>/src/include/millennium/virtfs.h` along with the TS bundles/chunks. CMake stages TS inputs and outputs under `<build-dir>/src/typescript/`, generates the Windows resource script at `<build-dir>/src/resources.rc`, and applies LuaJIT configure-time patches only to `<build-dir>/src/dependencies/luajit-src/`. Generated assets must never be edited by hand. Debug reads its own build tree's TS assets and the maintained source class map; Release/RelWithDebInfo embed assets. Separate build directories can build concurrently without sharing generated files.
 - `starlight/` is a standalone Rust plugin compiler built by Cargo, not CMake.
 - `thirdparty/` holds vendored tarballs/sources that CMake fetches at configure time.
 
@@ -37,9 +37,10 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
   Dev install: `./scripts/linux/setup_devenv.sh [build_dir]` symlinks build outputs into Steam once; rebuilds are picked up on the next Steam restart. Undo with `scripts/linux/destroy_devenv.sh`.
 - macOS presets: `osx-debug` / `osx-release` (outputs in `build/osx-*`).
 - `-DMILLENNIUM_COMPILER_LAUNCHER=sccache` (or `ccache`) enables a compiler cache.
-- CMake drives the TypeScript build itself (`ts_install` -> `ts_ttc` -> `ts_sdk` -> `ts_core` -> `virtfs_header`). To run it standalone:
+- CMake drives the TypeScript build itself (`ts_install` -> `ts_ttc` -> `ts_sdk` -> `ts_core` -> `virtfs_header`) inside each configuration's private workspace. To run individual packages there after configuring:
   ```bash
-  cd src/typescript && bun install --frozen-lockfile
+  cmake --build build-debug --target ts_install
+  cd build-debug/src/typescript
   (cd ttc && bun run build)            # must finish before sdk/frontend
   (cd sdk && bun run build)
   (cd frontend && bun run build && bun run typecheck)
@@ -68,7 +69,7 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
 - Adding or changing an FFI endpoint: update `frontend/utils/ffi.ts`, the C++ binding, and `src/typescript/tests/ffi/backend.fixtures.ts`; the contract suite checks every declared endpoint round-trips.
 - Changing the Lua plugin API: implement in `src/lua_host/api/*.cc`, update the stub in `src/lua_host/api/types/*.lua`, and add a case in `tests/lua/cases/`.
 - Locales: only official Steam languages may be added. Base the new file on `src/locales/english.json`, name it `<api-language-code>.json`, and register it in `localizationFiles` in `src/typescript/frontend/utils/localization-manager.ts`. English is the only maintained source locale; keep keys, `{0}`-style placeholders, and links intact. Missing keys fall back to English.
-- Generated files: `src/include/millennium/virtfs.h`, `scripts/resources.rc`, `src/typescript/.frontend.bin`, `src/include/rust/*.h`.
+- Generated files: `<build-dir>/src/include/millennium/virtfs.h`, `<build-dir>/src/resources.rc`, the private `<build-dir>/src/typescript/` package outputs, and `src/include/rust/*.h`. Legacy source-tree assets may remain from explicit standalone Bun/Starlight development workflows; CMake never consumes them except Nix's explicitly prebuilt TS input path.
 - Formatting: C++ follows `src/.clang-format` (4 spaces, 180 columns); TS/JS follows `src/typescript/.prettierrc` (tabs, single quotes, width 175). There is no repo-wide lint target.
   - Use **clang-format 18.1.8** (`uv tool run --from clang-format==18.1.8 clang-format`); explicitly pass `--style=file:src/.clang-format` for files outside `src/`.
   - Use **Prettier 3.4.2** (`bun x --package prettier@3.4.2 prettier`); pass `--config src/typescript/.prettierrc` for scripts outside that directory. Do not introduce ESLint without a separate decision.

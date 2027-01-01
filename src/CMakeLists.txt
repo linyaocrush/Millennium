@@ -112,7 +112,7 @@ if(WIN32)
     list(APPEND SOURCE_FILES "platform/windows.cc")
     list(APPEND SOURCE_FILES "${CMAKE_BINARY_DIR}/millennium_version.rc")
     if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-        list(APPEND SOURCE_FILES "${MILLENNIUM_BASE}/scripts/resources.rc")
+        list(APPEND SOURCE_FILES "${CMAKE_CURRENT_BINARY_DIR}/resources.rc")
     endif()
 elseif(APPLE)
     enable_language(OBJCXX)
@@ -229,10 +229,14 @@ elseif(UNIX)
     endif()
 endif()
 
+# Prefer this configuration's generated header over stale source-tree outputs
+# left by older build directories. Nix generates into this directory as well.
+target_include_directories(Millennium BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
+
 if(NOT DISTRO_NIX)
     add_dependencies(Millennium virtfs_header)
     set_property(SOURCE engine/http_hooks.cc
-        APPEND PROPERTY OBJECT_DEPENDS "${MILLENNIUM_BASE}/src/include/millennium/virtfs.h")
+        APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/include/millennium/virtfs.h")
 endif()
 
 find_steam_path(Millennium)

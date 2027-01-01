@@ -17,7 +17,7 @@ test('update state and commands do not import card views or the installer dialog
 });
 
 test('release and plugin crates share version rules without depending on each other', async () => {
-	const root = join(import.meta.dir, '../../../rust');
+	const root = process.env.MILLENNIUM_SOURCE_DIR ? join(process.env.MILLENNIUM_SOURCE_DIR, 'src/rust') : join(import.meta.dir, '../../../rust');
 	for (const name of ['m-semver', 'plugin-resolver-rs', 'update-release-rs']) {
 		const manifest = Bun.TOML.parse(await Bun.file(join(root, name, 'Cargo.toml')).text());
 		const deps = Object.keys(manifest.dependencies as object);

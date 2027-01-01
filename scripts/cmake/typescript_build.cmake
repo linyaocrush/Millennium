@@ -1,5 +1,5 @@
 if(RUN_INSTALL)
-    set(_cmd install)
+    set(_cmd install --frozen-lockfile)
 else()
     set(_cmd run build)
 endif()

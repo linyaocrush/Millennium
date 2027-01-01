@@ -94,3 +94,39 @@ cmake --build build-debug
 在 Windows 上，CMake 会自动从注册表检测您的 Steam 安装。使用 `windows-debug` 时默认开启 `MILLENNIUM_BUILD_TO_STEAM_PATH`，会将二进制文件直接输出到 Steam 目录中；可将 `-DMILLENNIUM_BUILD_TO_STEAM_PATH=OFF` 传给 `cmake --preset` 命令以避免写入 Steam。无需额外设置 — 只需在构建后重启 Steam 即可。
 
 如已安装 `sccache` 或 `ccache`，可在配置时传入 `-DMILLENNIUM_COMPILER_LAUNCHER=sccache`（或 `ccache`）以加速增量编译；该功能默认关闭。
+
+## 各配置的生成物
+
+CMake 将 TypeScript 的维护输入复制到各自构建目录，Bun 安装、TTC、SDK、前端与资源生成都在该配置内完成。LuaJIT 的配置兼容补丁只写私有副本。常规构建不会改写源码目录中的生成文件或 vendored CMake 文件。
+
+| 内容 | 路径（相对于所选构建目录） |
+| --- | --- |
+| virtfs 头文件 | `src/include/millennium/virtfs.h` |
+| Windows Release / RelWithDebInfo 资源脚本 | `src/resources.rc` |
+| Bun workspace、SDK/chunks、TTC、前端输出 | `src/typescript/` |
+| locale 输入副本 | `src/locales/` |
+| TypeScript 构建 stamps | `src/ts_stamps/` |
+| LuaJIT 私有源码与配置补丁 | `src/dependencies/luajit-src/` |
+
+Debug 从自己的构建目录读取 JS 资源，class map 仍读取维护源码；Release / RelWithDebInfo 将资源嵌入二进制。以前遗留在源码目录的 `virtfs.h`、`scripts/resources.rc` 或 TS 输出不会遮蔽当前配置。修改、增加或删除维护输入后，正常增量构建会同步对应副本并重新生成受影响的包。不要手工修改副本；应修改原始源码，再运行构建。
+
+Windows 的 `build-debug/` 与 `build-release/` 可以并行构建。请先分别配置并明确关闭向 Steam 安装目录输出，再在两个终端运行；并行编译时按机器内存分配总并发量：
+
+```powershell
+cmake --preset windows-debug -DMILLENNIUM_BUILD_TO_STEAM_PATH=OFF
+cmake --preset windows-release -DMILLENNIUM_BUILD_TO_STEAM_PATH=OFF
+# 终端一
+cmake --build build-debug --parallel 4
+# 终端二
+cmake --build build-release --parallel 4
+```
+
+同一目录仍只能由一种配置拥有；例如默认 Linux Debug / Release 都使用 `build/`，需要并存时应通过 `-B` 选择不同目录。这里只保证不同构建目录的生成物隔离。
+
+只重建前端资源可以运行 `cmake --build <build-dir> --target virtfs_header`；通常无需手动调用生成器。确需直接运行时，必须同时提供输出目录与对应 TS 输入目录（Windows 参数建议使用正斜杠）：
+
+```powershell
+cmake -DMILLENNIUM_BASE=<repo> -DMILLENNIUM_GENERATED_DIR=<build-dir>/src -DMILLENNIUM_TS_ROOT=<build-dir>/src/typescript -DCMAKE_BUILD_TYPE=Debug -P scripts/cmake/generate_virtfs.cmake
+```
+
+FFI CTest 自动使用同配置的私有 workspace。对该副本手动检查前端类型可运行 `bun run --cwd <build-dir>/src/typescript/frontend typecheck`。Nix 保留外部预构建的 TypeScript 输入，生成头文件仍写入 Nix 的构建目录。

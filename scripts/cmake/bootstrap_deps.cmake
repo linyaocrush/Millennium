@@ -75,6 +75,12 @@ endfunction()
 message("")
 message(STATUS "[MLNM] Configuring dependencies...")
 
+# LuaJIT's CMake compatibility patches must never modify the vendored checkout.
+# Each configuration gets a private copy, just like the extracted tarball deps.
+include("${MILLENNIUM_BASE}/scripts/cmake/stage_build_inputs.cmake")
+set(_luajit_staged_source "${CMAKE_CURRENT_BINARY_DIR}/dependencies/luajit-src")
+millennium_stage_tree("${MILLENNIUM_BASE}/thirdparty/forks/luajit" "${_luajit_staged_source}" _luajit_inputs)
+
 if(DISTRO_NIX)
     find_package(ZLIB       REQUIRED)
     find_package(CURL       REQUIRED)
@@ -87,7 +93,7 @@ if(DISTRO_NIX)
     add_library(libcurl ALIAS CURL::libcurl)
     add_library(minizip ALIAS MINIZIP::minizip-ng)
 
-    FetchContent_Declare(luajit SOURCE_DIR "${MILLENNIUM_BASE}/thirdparty/forks/luajit" SOURCE_SUBDIR fakedir)
+    FetchContent_Declare(luajit SOURCE_DIR "${_luajit_staged_source}" SOURCE_SUBDIR fakedir)
     FetchContent_MakeAvailable(luajit)
 
     set(LUA_INCLUDE_DIR  luajit::header)
@@ -125,7 +131,7 @@ if(DISTRO_NIX)
 else()
     set(THIRDPARTY_DIR "${MILLENNIUM_BASE}/thirdparty")
     FetchContent_Declare(zlib          URL "file://${THIRDPARTY_DIR}/zlib-2.2.5.tar.gz"           DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-    FetchContent_Declare(luajit        SOURCE_DIR "${MILLENNIUM_BASE}/thirdparty/forks/luajit"      SOURCE_SUBDIR fakedir)
+    FetchContent_Declare(luajit        SOURCE_DIR "${_luajit_staged_source}"                       SOURCE_SUBDIR fakedir)
     FetchContent_Declare(nlohmann_json URL "file://${THIRDPARTY_DIR}/nlohmann_json-v3.12.0.tar.gz" DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR fakedir)
     FetchContent_Declare(minizip_ng    URL "file://${THIRDPARTY_DIR}/minizip_ng-4.0.10.tar.gz"     DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR fakedir)
     FetchContent_Declare(curl          URL "file://${THIRDPARTY_DIR}/curl-8_23_0.tar.gz"           DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR fakedir)

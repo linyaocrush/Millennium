@@ -293,16 +293,7 @@ SDK 集成前 `1ed853f1` 与集成后 `ce068beb` 的 MEP C++、Rust 及该测试
 - SDK 与前端构建、前端 typecheck 通过；FFI 契约与 SDK 回归为 33 项通过、725 个断言。报告与埋点为 21 项通过、72 个断言，9 次新采样和 3 次旧采样均已重放。`git diff --check` 通过。
 - Starlight 格式检查与 19 项测试通过；Clippy 复核仍有 25 条现存告警，严格零告警验收未通过，保持单独处理，没有混入本轮代码。此机器的 `CC` 使用绝对路径时，依赖 blake3 1.8.5 会误选 GNU 汇编；测试进程将 `CC`、`CC_x86_64_pc_windows_msvc` 和 `CC_x86_64-pc-windows-msvc` 设为同一编译器的短名 `cl.exe` 后通过，未修改依赖或构建 profile。
 
-构建还复现了既有的跨配置生成物复用问题：Debug 与 Release 共用源码目录下的 `virtfs.h`，切换配置时 Ninja 可能复用另一配置生成的文件。Release 首次因此编译失败；最终按下列仓库生成器命令重新生成相应配置资产，再顺序执行两套完整构建与 CTest 后通过。没有手工编辑生成文件，也没有修改 profile 或构建系统。本机后续切换配置时仍需留意这一限制，不应并行构建这两个目录。以下命令用于已有 TS 构建产物的工作树：
-
-```powershell
-cmake -D MILLENNIUM_BASE="$PWD" -D CMAKE_BUILD_TYPE=Debug -P scripts/cmake/generate_virtfs.cmake
-cmake --build build-debug --parallel 8
-ctest --test-dir build-debug --output-on-failure --timeout 30
-cmake -D MILLENNIUM_BASE="$PWD" -D CMAKE_BUILD_TYPE=Release -P scripts/cmake/generate_virtfs.cmake
-cmake --build build-release --parallel 8
-ctest --test-dir build-release --output-on-failure --timeout 30
-```
+当时还复现了跨配置生成物复用问题：Debug 与 Release 共用源码目录下的 `virtfs.h`，切换配置时 Ninja 可能复用另一配置生成的文件，Release 首次因此编译失败。该轮通过仓库生成器顺序重建各配置资产后完成验收，未手工编辑生成文件。第四轮后续已隔离生成物；当前路径和手动生成参数见 [构建说明](BUILDING.md#各配置的生成物)，不再使用旧的源码目录输出命令。
 
 ### Starlight Clippy 后续清理（2027-01-01）
 
@@ -355,3 +346,11 @@ ctest --test-dir build-release --output-on-failure --timeout 30
 ### 本项集成验证
 
 Windows Debug / Release 完整构建通过，全量 CTest 分别 177/177（8.70 s）和 177/177（4.78 s）。原生 Rust workspace 191 项通过、两个基准忽略；Starlight 19/19；两者 fmt 和严格 Clippy 均通过，loopback fmt / Clippy 通过。前端 typecheck、FFI 36 项 / 757 断言、启动报告 21 项 / 72 断言通过。日志在 `.agent-work/logs/followup-20270101/formal-ab/`。旧构建流程再次只改写两份 LuaJIT CMake 文件的行尾，确认无内容差异后恢复；这属于下一项生成物隔离的已知问题。既有 CDP 偶发超时本次未复现；上轮一次超时、随后定向 1200/1200 通过的记录继续保留，原因仍未确认。Linux、macOS、sanitizer 仍待最终集成后的远端验证。
+
+## 第四轮接续：各配置生成物隔离（2027-01-01）
+
+接续独立 worktree 中的既有实现，将 virtfs、Windows 资源脚本、TypeScript workspace / 产物和 LuaJIT 配置补丁全部移入各配置的构建目录，路径见 [构建说明](BUILDING.md#各配置的生成物)。Debug 读取自己的 JS 资源，Release 嵌入自己的资源；维护源码中的旧生成文件不会遮蔽当前配置。输入新增、编辑、删除及关键生成文件缺失会触发相应重建，Nix 仍可使用外部预构建 TS 输入。FFI CTest 也安装并运行于私有 workspace，同时显式传入源码根目录供 Rust manifest 依赖检查使用。未改变运行时门控、插件 API、配置或 Rust panic profile。
+
+两套 Windows 配置均关闭 Steam 输出与自动测试，以各 4 路编译并行完成完整构建。Debug / Release 全量 CTest 分别 177/177（8.81 s）和 177/177（5.11 s）。随后按 Debug→Release→Debug 交替增量构建，295 个 virtfs、RC、TTC、SDK/chunks 与前端产物的 SHA-256 和修改时间全部不变；路径检查确认两侧不交叉引用。另有 34 项轻量 CMake/Ninja 检查覆盖输入新增/删除、locale 删除、最高 class map 删除、缺失 BYPRODUCT 重建、无变化 manifest mtime 和 Nix 预构建输入。真实构建和轻量检查分别记录，未把合成检查当作平台构建。
+
+原生 Rust 191 项通过、两个基准忽略；Starlight 19/19；两者 fmt / 严格 Clippy 及 loopback fmt / Clippy 通过。前端 typecheck、FFI 36 项 / 757 断言、启动报告 21 项 / 72 断言及 `git diff --check` 通过。验证日志位于 `.agent-work/logs/followup-20270101/build-isolation/`，隔离指纹及轻量检查记录位于 `.agent-work/artifacts/generated-build-isolation-20270101/`。构建未再改写 vendored LuaJIT 文件。既有 CDP 偶发超时在本项两套完整 CTest 中未复现，原因仍未确认；Linux/macOS/sanitizer 继续等待最终集成后的远端验证。本项未启停 Steam，未修改安装文件。
