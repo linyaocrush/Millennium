@@ -234,7 +234,7 @@ json parse_detail(const std::string& kind, const std::string& id, const json& re
     const bool wrapped = !body.empty() && (body.contains("name") || body.contains("pluginJson") || body.contains("skin_data"));
     const auto& entry = wrapped ? body : response;
     auto result = normalize(kind, entry, id);
-    result["readme"] = text(entry, { "readme", "readme_content", "readmeContent", "README" }, kMaxReadme);
+    result["readme"] = text(entry, { "readme", "read_me", "readme_content", "readmeContent", "README" }, kMaxReadme);
     result["readmeBaseUrl"] = result["owner"].get<std::string>().empty()
                                   ? ""
                                   : "https://raw.githubusercontent.com/" + result["owner"].get<std::string>() + "/" + result["repo"].get<std::string>() + "/HEAD/";
