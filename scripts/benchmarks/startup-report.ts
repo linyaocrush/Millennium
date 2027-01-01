@@ -6,6 +6,7 @@ export interface TraceRow {
 	event: string;
 	epoch_ms: number;
 	monotonic_ms: number;
+	pid?: number;
 	data?: any;
 }
 
@@ -29,10 +30,15 @@ export function analyzeRun(metadata: RunMetadata, rows: TraceRow[]) {
 	if (metadata.schema !== 1) issues.push('invalid_metadata_schema');
 	if (metadata.status !== undefined && metadata.status !== 'gate_observed') issues.push(`capture_status:${metadata.status}`);
 	if (metadata.configuration_changed === true) issues.push('configuration_changed');
+	if (metadata.process_id !== undefined && (!finite(metadata.process_id) || !Number.isInteger(metadata.process_id) || metadata.process_id <= 0)) issues.push('invalid_process_id');
 	const events: Event[] = [];
 	for (const row of rows) {
 		if (!row || typeof row !== 'object' || row.schema !== 1 || !finite(row.epoch_ms) || !finite(row.monotonic_ms) || typeof row.event !== 'string') {
 			issues.push('invalid_trace_row');
+			continue;
+		}
+		if (metadata.process_id !== undefined && row.pid !== metadata.process_id) {
+			issues.push(row.pid === undefined ? 'missing_trace_pid' : 'trace_pid_mismatch');
 			continue;
 		}
 		if (row.event === 'frontend') {
@@ -45,13 +51,14 @@ export function analyzeRun(metadata: RunMetadata, rows: TraceRow[]) {
 	}
 	events.sort((a, b) => a.monotonic_ms - b.monotonic_ms);
 	const first = (name: string) => events.find((event) => event.event === name);
-	const gate = first('gate_armed');
-	const contextEvents = gate ? events.filter((event) => event.context === gate.context) : [];
-	const front = (name: string) => contextEvents.find((event) => event.event === name);
+	const gate = events.filter((event) => event.event === 'gate_armed').sort((a, b) => a.epoch_ms - b.epoch_ms)[0];
+	const contextEvents = gate ? events.filter((event) => event.context === gate.context).sort((a, b) => a.frontend_monotonic_ms! - b.frontend_monotonic_ms!) : [];
+	const released = contextEvents.find((event) => event.event === 'gate_released' && event.frontend_monotonic_ms! >= gate!.frontend_monotonic_ms!);
+	const startupEvents = contextEvents.filter((event) => event.frontend_monotonic_ms! >= gate!.frontend_monotonic_ms! && (!released || event.frontend_monotonic_ms! <= released.frontend_monotonic_ms!));
+	const front = (name: string) => startupEvents.find((event) => event.event === name);
 	const dispatch = first('backends_dispatch_started');
 	const backends = events.find((event) => event.event === 'backends_settled' && dispatch && event.monotonic_ms >= dispatch.monotonic_ms);
 	const sdk = front('sdk_ready');
-	const released = front('gate_released');
 	const attach = first('platform_attach_started');
 	const engineStart = first('engine_init_started');
 	const engineEnd = first('engine_init_finished');
@@ -63,12 +70,12 @@ export function analyzeRun(metadata: RunMetadata, rows: TraceRow[]) {
 	if (released && released.data?.reason !== 'ready') issues.push(`gate_reason:${released.data?.reason ?? 'unknown'}`);
 	if (sdk && (!Array.isArray(sdk.data?.api_missing) || sdk.data.api_missing.length)) issues.push('sdk_api_missing');
 	if (sdkReceived && (!Array.isArray(sdkReceived.data?.api_missing) || sdkReceived.data.api_missing.length)) issues.push('sdk_native_api_missing');
-	for (const event of contextEvents) {
+	for (const event of startupEvents) {
 		if (event.event === 'frontend_failed' || event.event === 'frontends_timeout') issues.push(event.event);
 		if (event.event === 'theme_resource_settled' && event.data?.status !== 'load') issues.push(`theme_resource:${event.data?.status ?? 'unknown'}`);
 		if (event.event === 'startup_theme_settled' && event.data?.theme_attribute !== true) issues.push('theme_not_applied');
 	}
-	if (released && !contextEvents.some((event) => event.event === 'theme_injection_finished')) issues.push('missing:theme_injection_finished');
+	if (released && !startupEvents.some((event) => event.event === 'theme_injection_finished')) issues.push('missing:theme_injection_finished');
 	if (released && Array.isArray(released.data?.pending_plugins) && released.data.pending_plugins.length) issues.push('pending_frontends');
 	const sinceProcess = (event: Event | undefined) => event && finite(metadata.process_start_epoch_ms) ? event.epoch_ms - metadata.process_start_epoch_ms : null;
 	const duration = (start: Event | undefined, end: Event | undefined) => {
@@ -92,11 +99,22 @@ export function analyzeRun(metadata: RunMetadata, rows: TraceRow[]) {
 		shims_registration_ms: duration(first('shims_registration_started'), first('shims_registered')),
 	};
 	if (Object.values(stages).some((value) => value !== null && value < 0)) issues.push('negative_duration_or_clock_mismatch');
-	const themeWindows = contextEvents.filter((event) => event.event === 'theme_injection_finished').map((end) => {
-		const start = contextEvents.findLast((event) => event.event === 'theme_injection_started' && event.data?.window_id === end.data?.window_id && event.data?.window_name === end.data?.window_name && event.monotonic_ms <= end.monotonic_ms);
-		return { window_id: end.data?.window_id, window_name: end.data?.window_name, injection_ms: duration(start, end), process_to_finished_ms: sinceProcess(end) };
+	const windowEvents = new Map<string, Event[]>();
+	for (const event of startupEvents) {
+		if (event.event !== 'theme_injection_started' && event.event !== 'theme_injection_finished') continue;
+		const key = JSON.stringify([event.data?.window_id ?? null, event.data?.window_name ?? null]);
+		const list = windowEvents.get(key) ?? [];
+		list.push(event);
+		windowEvents.set(key, list);
+	}
+	const themeWindows = [...windowEvents.values()].map((list) => {
+		const starts = list.filter((event) => event.event === 'theme_injection_started');
+		const ends = list.filter((event) => event.event === 'theme_injection_finished');
+		const start = starts[0];
+		const end = ends.at(-1);
+		return { window_id: list[0].data?.window_id, window_name: list[0].data?.window_name, attempts: starts.length, completions: ends.length, injection_span_ms: duration(start, end), process_to_finished_ms: sinceProcess(end) };
 	});
-	return { metadata, valid: issues.length === 0, issues: [...new Set(issues)], stages, theme_windows: themeWindows, frontend_delivery: contextEvents.map((event) => ({ event: event.event, delivery_delay_ms: event.delivery_delay_ms, frontend_epoch_ms: event.epoch_ms, native_received_epoch_ms: event.native_received_epoch_ms })), frontend_contexts: [...new Set(events.filter((event) => event.context !== undefined).map((event) => event.context))], raw_event_count: rows.length };
+	return { metadata, valid: issues.length === 0, issues: [...new Set(issues)], stages, theme_windows: themeWindows, theme_window_note: 'Each window spans its earliest injection start to its latest finish within the first gate interval; overlapping attempts are counted and are not individual call latency.', post_gate_event_count: released ? contextEvents.filter((event) => event.frontend_monotonic_ms! > released.frontend_monotonic_ms!).length : 0, frontend_delivery: contextEvents.map((event) => ({ event: event.event, delivery_delay_ms: event.delivery_delay_ms, frontend_epoch_ms: event.epoch_ms, native_received_epoch_ms: event.native_received_epoch_ms })), frontend_contexts: [...new Set(events.filter((event) => event.context !== undefined).map((event) => event.context))], raw_event_count: rows.length };
 }
 
 export function statistics(values: number[]) {
