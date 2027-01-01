@@ -1,5 +1,8 @@
 #include "head/store_github.h"
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <fstream>
+#include <iterator>
 
 using head::store::json;
 
@@ -131,4 +134,139 @@ TEST_CASE("store: replacing a release asset with the same version is an update",
     replacement["releaseId"] = 0;
     replacement["version"] = "0.9.0";
     CHECK_FALSE(head::store::github_update_available(installed, replacement));
+}
+
+namespace
+{
+struct PackageUpdateFixture
+{
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("millennium-store-update-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::path installed = root / "installed";
+    std::filesystem::path incoming = root / "incoming";
+    std::filesystem::path merged = root / "merged";
+
+    PackageUpdateFixture()
+    {
+        std::filesystem::create_directories(installed);
+        std::filesystem::create_directories(incoming);
+    }
+
+    ~PackageUpdateFixture()
+    {
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
+
+    static void write(const std::filesystem::path& path, const std::string& content)
+    {
+        std::ofstream stream(path, std::ios::binary);
+        stream << content;
+        stream.close();
+        REQUIRE(stream.good());
+    }
+
+    static std::string read(const std::filesystem::path& path)
+    {
+        std::ifstream stream(path, std::ios::binary);
+        return { std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>() };
+    }
+};
+} // namespace
+
+TEST_CASE("store: official plugin update URLs encode identifiers and retain the installation identity", "[store][install]")
+{
+    const auto zip = head::store::official_plugin_update_source("official&id=other", "plugin & name", "new-commit", false);
+    CHECK(zip.at("downloadUrl") == "https://steambrew.app/api/v1/plugins/download?id=official%26id%3Dother&n=plugin%20%26%20name.zip");
+    CHECK(zip.at("localName") == "plugin & name");
+    CHECK(zip.at("pluginName") == zip.at("localName"));
+    CHECK(zip.at("officialId") == "official&id=other");
+    CHECK(zip.at("revision") == "new-commit");
+    CHECK(zip.at("format") == "zip");
+    CHECK(zip.at("preserveLocal") == true);
+    const auto star = head::store::official_plugin_update_source("official", "example", "commit", true);
+    CHECK(star.at("format") == "star");
+    CHECK(star.at("downloadUrl") == "https://steambrew.app/api/v1/plugins/download?id=official&n=example.star");
+    CHECK_THROWS(head::store::official_plugin_update_source("", "example", "commit", false));
+    CHECK_THROWS(head::store::official_plugin_update_source("official", "core", "commit", false));
+    CHECK_THROWS(head::store::official_plugin_update_source("official", "../escape", "commit", false));
+}
+
+TEST_CASE("store: official directory updates preserve local files and stage replacements without changing the installation", "[store][install]")
+{
+    PackageUpdateFixture fixture;
+    std::filesystem::create_directory(fixture.installed / "state");
+    PackageUpdateFixture::write(fixture.installed / "state" / "runtime.db", "user state");
+    PackageUpdateFixture::write(fixture.installed / "plugin.json", "old manifest");
+    PackageUpdateFixture::write(fixture.incoming / "plugin.json", "new manifest");
+    PackageUpdateFixture::write(fixture.incoming / "new.js", "new code");
+    head::store::prepare_package_update(fixture.installed, fixture.incoming, fixture.merged);
+    CHECK(PackageUpdateFixture::read(fixture.merged / "state" / "runtime.db") == "user state");
+    CHECK(PackageUpdateFixture::read(fixture.merged / "plugin.json") == "new manifest");
+    CHECK(PackageUpdateFixture::read(fixture.merged / "new.js") == "new code");
+    CHECK(PackageUpdateFixture::read(fixture.installed / "plugin.json") == "old manifest");
+    CHECK_FALSE(std::filesystem::exists(fixture.installed / "new.js"));
+}
+
+TEST_CASE("store: staging conflicts and reused staging paths leave installed files intact", "[store][install]")
+{
+    PackageUpdateFixture fixture;
+    PackageUpdateFixture::write(fixture.installed / "kept.txt", "keep");
+    SECTION("file replaced by a directory")
+    {
+        std::filesystem::create_directory(fixture.incoming / "kept.txt");
+    }
+    SECTION("directory replaced by a file")
+    {
+        std::filesystem::create_directory(fixture.installed / "nested");
+        PackageUpdateFixture::write(fixture.incoming / "nested", "conflict");
+    }
+    SECTION("existing staging directory")
+    {
+        std::filesystem::create_directory(fixture.merged);
+        PackageUpdateFixture::write(fixture.merged / "sentinel", "untouched");
+    }
+    SECTION("staging inside an installed source")
+    {
+        fixture.merged = fixture.installed / "nested-staging";
+    }
+    CHECK_THROWS(head::store::prepare_package_update(fixture.installed, fixture.incoming, fixture.merged));
+    CHECK(PackageUpdateFixture::read(fixture.installed / "kept.txt") == "keep");
+    if (std::filesystem::exists(fixture.merged / "sentinel")) CHECK(PackageUpdateFixture::read(fixture.merged / "sentinel") == "untouched");
+}
+
+TEST_CASE("store: update staging rejects installed and incoming symbolic links", "[store][install]")
+{
+    PackageUpdateFixture fixture;
+    PackageUpdateFixture::write(fixture.installed / "kept.txt", "keep");
+    std::filesystem::path source;
+    SECTION("installed link")
+    {
+        source = fixture.installed;
+    }
+    SECTION("incoming link")
+    {
+        source = fixture.incoming;
+    }
+    std::error_code error;
+    std::filesystem::create_symlink(fixture.installed / "kept.txt", source / "link", error);
+    if (error) SKIP("Creating symbolic links is unavailable on this platform");
+    CHECK_THROWS(head::store::prepare_package_update(fixture.installed, fixture.incoming, fixture.merged));
+    CHECK(PackageUpdateFixture::read(fixture.installed / "kept.txt") == "keep");
+}
+
+TEST_CASE("store: theme updates reject missing or invalid commits before downloading", "[store][install]")
+{
+    PackageUpdateFixture fixture;
+    for (const auto* revision : { "", "invalid-commit" }) {
+        const auto result = head::store::install_github_package(
+            {
+                { "kind",     "theme"  },
+                { "official", true     },
+                { "revision", revision }
+        },
+            fixture.root, {}, true);
+        CHECK_FALSE(result.at("success").get<bool>());
+        CHECK(result.at("error") == "Theme update has no valid commit identifier");
+    }
 }

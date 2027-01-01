@@ -5,9 +5,11 @@
 #include "millennium/semver.h"
 #include "millennium/star_parser.h"
 #include "millennium/target_url.h"
+#include "millennium/url_parser.h"
 #include "millennium/vfs_access.h"
 #include "millennium/zip.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cctype>
 #include <cstdio>
@@ -358,6 +360,80 @@ json check_github_update(const json& source, bool include_prerelease)
     return candidate;
 }
 
+json official_plugin_update_source(const std::string& id, const std::string& name, const std::string& commit, bool star)
+{
+    if (id.empty() || id.size() > 2048 || !valid_package_name(name, "plugin")) throw std::runtime_error("Invalid official plugin identity");
+    const auto url =
+        "https://steambrew.app/api/v1/plugins/download?id=" + utils::url::encode_query_value(id) + "&n=" + utils::url::encode_query_value(name + (star ? ".star" : ".zip"));
+    return {
+        { "official",      true                  },
+        { "kind",          "plugin"              },
+        { "localName",     name                  },
+        { "pluginName",    name                  },
+        { "officialId",    id                    },
+        { "revision",      commit                },
+        { "preserveLocal", true                  },
+        { "format",        star ? "star" : "zip" },
+        { "downloadUrl",   url                   }
+    };
+}
+
+void prepare_package_update(const std::filesystem::path& installed, const std::filesystem::path& incoming, const std::filesystem::path& merged)
+{
+    const auto staging = std::filesystem::weakly_canonical(merged);
+    for (const auto& source : { installed, incoming }) {
+        const auto relative = staging.lexically_relative(std::filesystem::canonical(source));
+        if (relative.empty() || (!relative.is_absolute() && *relative.begin() != "..")) throw std::runtime_error("Update staging overlaps a source directory");
+    }
+    if (!std::filesystem::create_directory(merged)) throw std::runtime_error("Update staging directory already exists");
+    const Util::ZipLimits limits;
+    std::uint64_t total = 0;
+    std::uint32_t entries = 0;
+    const auto copy_tree = [&](const std::filesystem::path& source)
+    {
+        const auto root_status = std::filesystem::symlink_status(source);
+        if (!std::filesystem::is_directory(root_status)) throw std::runtime_error("Update source is not a regular directory");
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(source)) {
+            if (++entries > limits.max_entries) throw std::runtime_error("Update exceeds entry count limit");
+            const auto status = entry.symlink_status();
+            if (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status))
+                throw std::runtime_error("Update source contains a symbolic link or special file");
+            const auto destination = merged / entry.path().lexically_relative(source);
+            const auto existing = std::filesystem::symlink_status(destination);
+            if (std::filesystem::exists(existing) && ((!std::filesystem::is_directory(existing) && !std::filesystem::is_regular_file(existing)) ||
+                                                      std::filesystem::is_directory(existing) != std::filesystem::is_directory(status)))
+                throw std::runtime_error("Update changes a file into a directory or a directory into a file");
+            if (std::filesystem::is_directory(status)) {
+                std::filesystem::create_directory(destination);
+                continue;
+            }
+            const auto expected = entry.file_size();
+            if (expected > limits.max_file_bytes || expected > limits.max_total_bytes - total) throw std::runtime_error("Update exceeds file size limit");
+            if (std::filesystem::exists(existing)) std::filesystem::permissions(destination, std::filesystem::perms::owner_write, std::filesystem::perm_options::add);
+            std::ifstream input(entry.path(), std::ios::binary);
+            std::ofstream output(destination, std::ios::binary | std::ios::trunc);
+            if (!input || !output) throw std::runtime_error("Unable to copy update staging file");
+            std::array<char, 64 * 1024> buffer{};
+            std::uint64_t copied = 0;
+            while (input) {
+                input.read(buffer.data(), buffer.size());
+                const auto count = static_cast<std::uint64_t>(input.gcount());
+                if (count > expected - copied) throw std::runtime_error("Update source file grew during staging");
+                copied += count;
+                output.write(buffer.data(), static_cast<std::streamsize>(count));
+                if (!output) throw std::runtime_error("Unable to write update staging file");
+            }
+            output.close();
+            if (!input.eof() || !output || copied != expected) throw std::runtime_error("Incomplete update staging file");
+            total += copied;
+            std::filesystem::permissions(destination, status.permissions() & std::filesystem::perms::mask &
+                                                          (std::filesystem::perms::owner_all | std::filesystem::perms::group_all | std::filesystem::perms::others_all));
+        }
+    };
+    copy_tree(installed);
+    copy_tree(incoming);
+}
+
 json install_github_package(const json& resolved, const std::filesystem::path& root, installer_progress report, bool update)
 {
     std::lock_guard lock(installer_mutex());
@@ -367,6 +443,7 @@ json install_github_package(const json& resolved, const std::filesystem::path& r
         const auto kind = resolved.at("kind").get<std::string>();
         if ((!resolved.value("official", false) && !parse_github_repository(owner + "/" + repo)) || (kind != "theme" && kind != "plugin"))
             throw std::runtime_error("Invalid package source");
+        if (update && kind == "theme" && !valid_sha(resolved.value("revision", std::string{}))) throw std::runtime_error("Theme update has no valid commit identifier");
         std::filesystem::create_directories(root);
         if (std::filesystem::is_symlink(root)) throw std::runtime_error("Refusing symbolic link package root");
         TempDirectory temp{ root / ("__tmp_" + GenerateUUID()) };
@@ -380,6 +457,9 @@ json install_github_package(const json& resolved, const std::filesystem::path& r
         magic.read(signature, 2);
         magic.close();
         const bool zip = signature[0] == 'P' && signature[1] == 'K';
+        const auto format = resolved.value("format", std::string{});
+        if ((!format.empty() && format != "zip" && format != "star") || (format == "zip" && !zip) || (format == "star" && zip))
+            throw std::runtime_error("Package format changed during update");
         std::filesystem::path package;
         json manifest;
         std::string name;
@@ -416,6 +496,18 @@ json install_github_package(const json& resolved, const std::filesystem::path& r
         const auto target = root / (name + (star ? ".star" : ""));
         if (std::filesystem::exists(root / (name + (star ? "" : ".star")))) throw std::runtime_error("Package conflicts with another installed format");
         if (update && std::filesystem::exists(target) && expected_name.empty()) throw std::runtime_error("Updates require an associated installed package name");
+        if (update && zip && resolved.value("official", false) && resolved.value("preserveLocal", false)) {
+            const auto merged = temp.path / "merged";
+            prepare_package_update(target, package, merged);
+            package = merged;
+        }
+        if (update && zip && kind == "plugin" && resolved.value("official", false)) {
+            auto metadata = std::filesystem::exists(package / "metadata.json") ? read_manifest(package / "metadata.json") : json::object();
+            metadata["id"] = resolved.at("officialId");
+            const auto revision = resolved.value("revision", std::string{});
+            if (!revision.empty()) metadata["commit"] = revision;
+            write_json(package / "metadata.json", metadata);
+        }
         if (kind == "theme") {
             manifest["github"] = {
                 { "owner",     owner },
