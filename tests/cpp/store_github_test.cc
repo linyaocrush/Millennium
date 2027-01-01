@@ -3,6 +3,19 @@
 
 using head::store::json;
 
+TEST_CASE("store: GitHub contents decode wrapped base64 completely and reject malformed input", "[store][github]")
+{
+    using head::store::decode_github_content;
+    CHECK(decode_github_content("SGVs\nbG8sIFdv\r\ncmxkIQ==\n") == "Hello, World!");
+    CHECK(decode_github_content("aGVs\nbG8=\n") == "hello");
+    CHECK(decode_github_content("").empty());
+    CHECK_THROWS(decode_github_content("aGVs!bG8="));
+    CHECK_THROWS(decode_github_content("aGVsbG8=ZXZpbA=="));
+    CHECK_THROWS(decode_github_content("a"));
+    CHECK_THROWS(decode_github_content("Zg==="));
+    CHECK_THROWS(decode_github_content("Zh=="));
+}
+
 TEST_CASE("store: GitHub repository input accepts canonical repositories and browsing links", "[store][github]")
 {
     using head::store::parse_github_repository;

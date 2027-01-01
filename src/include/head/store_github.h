@@ -16,6 +16,7 @@ std::optional<std::pair<std::string, std::string>> parse_github_repository(const
 std::optional<json> select_github_release(const json& releases, bool include_prerelease);
 bool github_update_available(const json& installed, const json& candidate);
 bool valid_package_name(const std::string& name, const std::string& kind);
+std::string decode_github_content(const std::string& encoded);
 json resolve_github(const std::string& input, bool include_prerelease);
 json check_github_update(const json& source, bool include_prerelease);
 
