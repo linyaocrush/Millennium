@@ -154,6 +154,8 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "m-ffi",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

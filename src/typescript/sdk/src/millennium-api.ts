@@ -119,18 +119,23 @@ class FFI_Binder {
 
 		return new Promise((resolve, reject) => {
 			this.pendingRequests.set(requestId, { resolve, reject, callSite, raw });
-			(window as any).__private_millennium_ffi_do_not_use__(
-				JSON.stringify({
-					id: payloadType,
-					call_id: requestId,
-					caller,
-					data: {
-						pluginName,
-						methodName,
-						argumentList,
-					},
-				}),
-			);
+			try {
+				(window as any).__private_millennium_ffi_do_not_use__(
+					JSON.stringify({
+						id: payloadType,
+						call_id: requestId,
+						caller,
+						data: {
+							pluginName,
+							methodName,
+							argumentList,
+						},
+					}),
+				);
+			} catch (error) {
+				this.pendingRequests.delete(requestId);
+				reject(error);
+			}
 		});
 	}
 
@@ -275,8 +280,7 @@ export function subscribePluginConfig(pluginNameOrCb: string | ConfigChangeCallb
 }
 
 async function _configCall(pluginName: string, method: ConfigMethod, args: Record<string, any> = {}) {
-	const raw = await ffiBinder.call(IpcMethod.PLUGIN_CONFIG, pluginName, method, args);
-	return JSON.parse(raw);
+	return ffiBinder.call(IpcMethod.PLUGIN_CONFIG, pluginName, method, args, undefined, true);
 }
 
 export const pluginConfig = {

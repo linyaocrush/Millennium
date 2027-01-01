@@ -35,7 +35,6 @@ set(ZLIB_COMPAT                     ON  CACHE BOOL     "Enable zlib compatibilit
 set(ZLIB_ALIASES                    ON  CACHE BOOL     "Enable zlib alias symbols in zlib-ng" FORCE)
 set(ZLIB_ENABLE_TESTS               OFF CACHE BOOL     "Disable building tests in zlib-ng" FORCE)
 set(ZLIBNG_ENABLE_TESTS 	        OFF CACHE BOOL     "Disable building tests in zlib-ng" FORCE)
-set(RE2_BUILD_TESTING               OFF CACHE BOOL     "Disable building tests in re2" FORCE)
 
 if(WIN32)
     set(CURL_USE_SCHANNEL           ON  CACHE INTERNAL "" FORCE)
@@ -130,9 +129,8 @@ else()
     FetchContent_Declare(nlohmann_json URL "file://${THIRDPARTY_DIR}/nlohmann_json-v3.12.0.tar.gz" DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR fakedir)
     FetchContent_Declare(minizip_ng    URL "file://${THIRDPARTY_DIR}/minizip_ng-4.0.10.tar.gz"     DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR fakedir)
     FetchContent_Declare(curl          URL "file://${THIRDPARTY_DIR}/curl-8_23_0.tar.gz"           DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR fakedir)
-    FetchContent_Declare(re2           GIT_REPOSITORY https://github.com/google/re2 GIT_TAG 2022-04-01 SOURCE_SUBDIR fakedir)
 
-    set(DEPENDENCIES zlib luajit nlohmann_json minizip_ng curl re2)
+    set(DEPENDENCIES zlib luajit nlohmann_json minizip_ng curl)
 
     set(_saved_msg_level "${CMAKE_MESSAGE_LOG_LEVEL}")
     set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
@@ -207,7 +205,6 @@ else()
 
     millennium_process_package("${nlohmann_json_SOURCE_DIR}")
     millennium_process_package("${minizip_ng_SOURCE_DIR}")
-    millennium_process_package("${re2_SOURCE_DIR}")
 
     set(ZLIB_ROOT "${zlib_BINARY_DIR}")
     set(ZLIB_FOUND TRUE)

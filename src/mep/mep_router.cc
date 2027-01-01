@@ -29,33 +29,68 @@
  */
 
 #include "mep/mep_router.h"
+#include "rust/mep_rs.h"
+
+#include <atomic>
+#include <stdexcept>
 
 namespace mep
 {
+namespace
+{
+struct handler_holder
+{
+    std::atomic<size_t> references{ 1 };
+    handler_fn callback;
+
+    explicit handler_holder(handler_fn fn) : callback(std::move(fn)) {}
+};
+
+void retain_handler(void* userdata) noexcept
+{
+    static_cast<handler_holder*>(userdata)->references.fetch_add(1, std::memory_order_relaxed);
+}
+
+void release_handler(void* userdata) noexcept
+{
+    auto* holder = static_cast<handler_holder*>(userdata);
+    if (holder->references.fetch_sub(1, std::memory_order_acq_rel) == 1) delete holder;
+}
+
+using retained_handler = std::unique_ptr<handler_holder, decltype(&release_handler)>;
+} // namespace
+
+router::router() : m_registry(m_mep_router_create())
+{
+    if (m_registry == nullptr) throw std::bad_alloc();
+}
+
+router::~router()
+{
+    m_mep_router_destroy(m_registry);
+}
 
 void router::register_handler(const std::string& method, handler_fn handler)
 {
-    std::unique_lock<std::shared_mutex> lock(m_mutex);
-    m_handlers[method] = std::move(handler);
+    retained_handler holder(new handler_holder(std::move(handler)), release_handler);
+    if (m_mep_router_set_handler(m_registry, reinterpret_cast<const uint8_t*>(method.data()), method.size(), holder.get(), retain_handler, release_handler) != 0) {
+        throw std::runtime_error("mep: failed to register handler");
+    }
 }
 
 response_t router::dispatch(const request_t& request, const std::shared_ptr<client_context>& ctx) const
 {
-    handler_fn handler;
-
-    {
-        std::shared_lock<std::shared_mutex> lock(m_mutex);
-        auto it = m_handlers.find(request.method);
-        if (it == m_handlers.end()) {
-            return response_t::err(request.id, "unknown method: " + request.method);
-        }
-        handler = it->second;
-    }
+    retained_handler handler(static_cast<handler_holder*>(m_mep_router_acquire_handler(
+                                 m_registry, reinterpret_cast<const uint8_t*>(request.method.data()), request.method.size())),
+                             release_handler);
 
     /* Invoke the handler without holding the router lock: a slow or blocking
        handler must not serialize unrelated method dispatches or registrations. */
+    // Preserve value-capture semantics: each dispatch invokes its own
+    // callable copy while the retained holder protects concurrent updates.
+    handler_fn callback = handler ? handler->callback : handler_fn{};
     try {
-        return handler ? handler(request, ctx) : response_t::err(request.id, "unknown method: " + request.method);
+        return callback ? callback(request, ctx) : response_t::err(request.id, "unknown method: " + request.method);
     } catch (const std::exception& e) {
         return response_t::err(request.id, std::string("handler threw: ") + e.what());
     } catch (...) {

@@ -105,4 +105,21 @@ TEST_CASE("WebKit Target URL Validation", "[webkit]")
         REQUIRE(loopback.is_steam_owned());
         REQUIRE_FALSE(loopback.allows_webkit_injection(empty_hooks));
     }
+
+    SECTION("Parsed strings and cached policies survive the large-host fallback") {
+        const std::string host = std::string(600, 'a') + ".example";
+        target_url target("HTTPS://" + host + ".:443/path");
+        REQUIRE(target.is_valid());
+        REQUIRE(target.scheme() == "https");
+        REQUIRE(target.host() == host);
+        REQUIRE(target.is_safe_for_network_hooks());
+        REQUIRE(target.is_safe_for_js());
+        REQUIRE_FALSE(target.is_steam_owned());
+        REQUIRE_FALSE(target.allows_webkit_injection(std::shared_ptr<const std::vector<network_hook_ctl::hook_item>>{}));
+
+        target_url copy = target;
+        REQUIRE(copy.raw_url() == target.raw_url());
+        REQUIRE(copy.host() == host);
+        REQUIRE(copy.is_safe_for_js());
+    }
 }

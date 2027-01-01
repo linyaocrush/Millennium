@@ -1,6 +1,7 @@
 import { notifyStartupThemeReady, pluginSelf } from '@steambrew/sdk';
 import { ConditionalControlFlowType as ModuleType, Patch, ThemeItem } from '../types';
-import { DOMModifier, classListMatch, constructThemePath } from './Dispatch';
+import { DOMModifier, constructThemePath } from './Dispatch';
+import { matchesWindow } from './window-matcher';
 import { EvaluateConditions } from './v2/Conditions';
 import { PatchV1, EvaluateStatements } from './v1/Conditions';
 import { PatchRootMenu } from '../utils/root-menu';
@@ -43,9 +44,7 @@ const EvaluatePatches = (activeTheme: ThemeItem, documentTitle: string, classLis
 		const alternateMatch = match === '^Steam$' ? '^Steam Games List$' : undefined;
 
 		const isMatch =
-			documentTitle.match(match) ||
-			classListMatch(classList, match) ||
-			(alternateMatch !== undefined && (documentTitle.match(alternateMatch) || classListMatch(classList, alternateMatch)));
+			matchesWindow(match, documentTitle, classList) || (alternateMatch !== undefined && matchesWindow(alternateMatch, documentTitle, classList));
 
 		if (!isMatch) {
 			return;

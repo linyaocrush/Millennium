@@ -69,7 +69,9 @@ mod frame;
 mod message;
 mod msgpack;
 
-pub use msgpack::{decode_request_msgpack, encode_response_msgpack};
+pub use msgpack::{
+    decode_request_msgpack, decode_request_msgpack_view, encode_response_msgpack, RequestView,
+};
 
 use core::ffi::{c_char, c_void};
 use core::ptr;

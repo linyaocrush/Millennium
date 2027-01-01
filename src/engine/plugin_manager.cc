@@ -208,6 +208,12 @@ bool plugin_manager::is_enabled(const std::string& plugin_name)
     return m_enabled_cache->names.find(plugin_name) != m_enabled_cache->names.end();
 }
 
+std::unordered_set<std::string> plugin_manager::enabled_names_snapshot() const
+{
+    std::shared_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
+    return m_enabled_cache->names;
+}
+
 /**
  * @brief Lint the plugin data to ensure that it contains the required fields.
  *
@@ -334,10 +340,12 @@ std::vector<plugin_manager::plugin_t> plugin_manager::get_all_plugins()
 std::vector<plugin_manager::plugin_t> plugin_manager::get_enabled_plugins()
 {
     const auto allPlugins = this->get_all_plugins();
+    const auto enabled_names = enabled_names_snapshot();
     std::vector<plugin_manager::plugin_t> enabledPlugins;
+    enabledPlugins.reserve(allPlugins.size());
 
     for (auto& plugin : allPlugins) {
-        if (this->is_enabled(plugin.plugin_name)) {
+        if (enabled_names.contains(plugin.plugin_name)) {
             enabledPlugins.push_back(plugin);
         }
     }
@@ -351,13 +359,12 @@ std::vector<plugin_manager::plugin_t> plugin_manager::get_enabled_plugins()
 std::vector<std::string> plugin_manager::get_enabled_plugin_names()
 {
     std::vector<std::string> enabledPlugins;
-    std::vector<plugin_manager::plugin_t> plugins = this->get_enabled_plugins();
-
-    /** only add the plugin name. */
-    std::transform(plugins.begin(), plugins.end(), std::back_inserter(enabledPlugins), [](auto& plugin)
-    {
-        return plugin.plugin_name;
-    });
+    const auto plugins = this->get_all_plugins();
+    const auto enabled_names = enabled_names_snapshot();
+    enabledPlugins.reserve(plugins.size());
+    for (const auto& plugin : plugins) {
+        if (enabled_names.contains(plugin.plugin_name)) enabledPlugins.push_back(plugin.plugin_name);
+    }
     return enabledPlugins;
 }
 
@@ -407,19 +414,26 @@ static std::vector<std::string> read_dependency_specs(const plugin_manager::plug
     return specs;
 }
 
-std::set<std::string> plugin_manager::deferred_frontends(const std::vector<plugin_t>& plugins)
+static std::string read_plugin_version(const plugin_manager::plugin_t& plugin);
+
+static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins,
+                                                              const std::unordered_set<std::string>& enabled_names = {})
 {
-    // Only leaf plugins can opt out of the startup gate. Preserve load order for every dependency.
-    std::set<std::string> deferred;
+    std::vector<plugin_deps::runtime_plugin> metadata;
+    metadata.reserve(plugins.size());
     for (const auto& plugin : plugins) {
         const auto startup = plugin.plugin_json.find("startup");
-        if (startup == plugin.plugin_json.end() || !startup->is_object() || plugin.plugin_name == "core") continue;
-        if (startup->contains("blocking") && startup->at("blocking") == false) deferred.insert(plugin.plugin_name);
+        const bool can_defer = startup != plugin.plugin_json.end() && startup->is_object() && startup->contains("blocking") && startup->at("blocking") == false;
+        metadata.push_back({ plugin.plugin_name, read_plugin_version(plugin), read_dependency_field(plugin, "requires"), read_dependency_field(plugin, "dependencies"),
+                             enabled_names.contains(plugin.plugin_name), can_defer });
     }
-    if (deferred.empty()) return deferred;
-    for (const auto& plugin : plugins) {
-        for (const auto& spec : read_dependency_specs(plugin)) deferred.erase(spec.substr(0, spec.find('@')));
-    }
+    return metadata;
+}
+
+std::set<std::string> plugin_manager::deferred_frontends(const std::vector<plugin_t>& plugins)
+{
+    std::set<std::string> deferred;
+    for (const auto index : plugin_deps::deferred_frontends(runtime_plugins(plugins))) deferred.insert(plugins.at(index).plugin_name);
     return deferred;
 }
 
@@ -430,27 +444,6 @@ static std::string read_plugin_version(const plugin_manager::plugin_t& plugin)
 {
     const auto version = plugin.plugin_json.find("version");
     return version != plugin.plugin_json.end() && version->is_string() ? version->get<std::string>() : std::string();
-}
-
-/**
- * @brief Names of the specs that no plugin in `active` (name -> version) satisfies.
- */
-static std::vector<std::string> find_unmet_specs(const std::vector<std::string>& specs, const std::map<std::string, std::string>& active)
-{
-    std::vector<std::string> unmet;
-
-    for (const auto& spec : specs) {
-        const auto atPos = spec.find('@');
-        const auto name = spec.substr(0, atPos);
-        const auto range = atPos == std::string::npos ? std::string() : spec.substr(atPos + 1);
-
-        const auto it = active.find(name);
-
-        if (it == active.end() || (!range.empty() && !semver::satisfies(it->second, range))) {
-            unmet.push_back(name);
-        }
-    }
-    return unmet;
 }
 
 /**
@@ -539,14 +532,9 @@ bool plugin_manager::should_log_once(const std::string& key)
 
 std::vector<std::string> plugin_manager::get_unmet_specs(const std::vector<std::string>& specs)
 {
-    std::map<std::string, std::string> active;
-
-    for (const auto& plugin : this->get_all_plugins()) {
-        if (this->is_enabled(plugin.plugin_name)) {
-            active.try_emplace(plugin.plugin_name, read_plugin_version(plugin));
-        }
-    }
-    return find_unmet_specs(specs, active);
+    if (specs.empty()) return {};
+    const auto plugins = this->get_all_plugins();
+    return plugin_deps::unmet_specs(runtime_plugins(plugins, enabled_names_snapshot()), specs);
 }
 
 std::vector<std::string> plugin_manager::get_unmet_requirements(const std::string& plugin_name)
@@ -561,73 +549,42 @@ std::vector<std::string> plugin_manager::get_unmet_requirements(const std::strin
     if (plugin == plugins.end()) {
         return {};
     }
-    return this->get_unmet_specs(read_dependency_field(*plugin, "requires"));
+    const auto specs = read_dependency_field(*plugin, "requires");
+    if (specs.empty()) return {};
+    return plugin_deps::unmet_specs(runtime_plugins(plugins, enabled_names_snapshot()), specs);
 }
 
 std::vector<std::string> plugin_manager::get_enabled_dependents(const std::string& plugin_name)
 {
     const auto plugins = this->get_all_plugins();
 
-    std::set<std::string> affected{ plugin_name };
     std::vector<std::string> dependents;
-
-    bool grew = true;
-    while (grew) {
-        grew = false;
-
-        for (const auto& plugin : plugins) {
-            if (affected.count(plugin.plugin_name) || !this->is_enabled(plugin.plugin_name)) {
-                continue;
-            }
-
-            for (const auto& spec : read_dependency_field(plugin, "requires")) {
-                if (affected.count(spec.substr(0, spec.find('@')))) {
-                    affected.insert(plugin.plugin_name);
-                    dependents.push_back(plugin.plugin_name);
-                    grew = true;
-                    break;
-                }
-            }
-        }
-    }
+    for (const auto index : plugin_deps::enabled_dependents(runtime_plugins(plugins, enabled_names_snapshot()), plugin_name))
+        dependents.push_back(plugins.at(index).plugin_name);
     return dependents;
 }
 
 void plugin_manager::remove_unrunnable(std::vector<plugin_t>& plugins)
 {
-    std::map<std::string, std::string> active;
-
-    for (const auto& plugin : plugins) {
-        if (this->is_enabled(plugin.plugin_name)) {
-            active.try_emplace(plugin.plugin_name, read_plugin_version(plugin));
+    const auto removals = plugin_deps::prune_unrunnable(runtime_plugins(plugins, enabled_names_snapshot()));
+    if (removals.empty()) return;
+    std::vector<bool> removed(plugins.size(), false);
+    for (const auto& removal : removals) {
+        const auto& plugin = plugins.at(removal.index);
+        removed[removal.index] = true;
+        if (this->should_log_once(std::format("unrunnable:{}", plugin.plugin_name))) {
+            std::string unmetNames;
+            for (const auto& name : removal.unmet) unmetNames += (unmetNames.empty() ? "" : ", ") + name;
+            logger.warn("not loading plugin '{}': it requires {}, which is not enabled or not in the required version range", plugin.plugin_name, unmetNames);
         }
     }
-
-    bool changed = true;
-    while (changed) {
-        changed = false;
-
-        for (auto it = plugins.begin(); it != plugins.end();) {
-            const auto unmet = active.count(it->plugin_name) ? find_unmet_specs(read_dependency_field(*it, "requires"), active) : std::vector<std::string>{};
-
-            if (unmet.empty()) {
-                ++it;
-                continue;
-            }
-
-            if (this->should_log_once(std::format("unrunnable:{}", it->plugin_name))) {
-                std::string unmetNames;
-                for (const auto& name : unmet) {
-                    unmetNames += (unmetNames.empty() ? "" : ", ") + name;
-                }
-                logger.warn("not loading plugin '{}': it requires {}, which is not enabled or not in the required version range", it->plugin_name, unmetNames);
-            }
-
-            active.erase(it->plugin_name);
-            it = plugins.erase(it);
-            changed = true;
-        }
+    size_t kept = 0;
+    for (size_t index = 0; index < plugins.size(); ++index) {
+        if (removed[index]) continue;
+        if (kept != index) plugins[kept] = std::move(plugins[index]);
+        ++kept;
     }
+    plugins.resize(kept);
 }
 
 /**

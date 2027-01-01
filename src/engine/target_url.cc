@@ -1,6 +1,7 @@
 #include "millennium/target_url.h"
 #include "rust/url_policy_rs.h"
 #include <algorithm>
+#include <array>
 
 bool target_url::is_domain_match(std::string_view host, std::string_view domain)
 {
@@ -9,25 +10,23 @@ bool target_url::is_domain_match(std::string_view host, std::string_view domain)
 
 target_url::target_url(const std::string& url) : m_raw_url(url)
 {
-    uint8_t* scheme = nullptr;
-    size_t scheme_len = 0;
-    uint8_t* host = nullptr;
-    size_t host_len = 0;
-    uint8_t valid = 0;
-    char err_buf[64] = {};
-    const int32_t status = m_url_policy_parse(url.data(), url.size(), &scheme, &scheme_len, &host, &host_len, &valid, err_buf, sizeof(err_buf));
-    if (status != 0) {
-        m_url_policy_free(scheme, scheme_len);
-        m_url_policy_free(host, host_len);
-        return;
+    std::array<uint8_t, 512> local;
+    std::vector<uint8_t> overflow;
+    uint8_t* normalized = local.data();
+    MUrlPolicyAnalysis analysis{};
+    if (m_url_policy_analyze(url.data(), url.size(), normalized, local.size(), &analysis) == 0) {
+        overflow.resize(analysis.scheme_len + analysis.host_len);
+        normalized = overflow.data();
+        if (m_url_policy_analyze(url.data(), url.size(), normalized, overflow.size(), &analysis) == 0) return;
     }
-    if (valid != 0) {
-        m_scheme.assign(reinterpret_cast<const char*>(scheme), scheme_len);
-        m_host.assign(reinterpret_cast<const char*>(host), host_len);
-        m_valid = true;
-    }
-    m_url_policy_free(scheme, scheme_len);
-    m_url_policy_free(host, host_len);
+    if (analysis.valid == 0) return;
+    m_scheme.assign(reinterpret_cast<const char*>(normalized), analysis.scheme_len);
+    m_host.assign(reinterpret_cast<const char*>(normalized + analysis.scheme_len), analysis.host_len);
+    m_valid = true;
+    m_network_safe = analysis.network_safe != 0;
+    m_js_safe = analysis.js_safe != 0;
+    m_steam_owned = analysis.steam_owned != 0;
+    m_webkit_gate = analysis.webkit_gate;
 }
 
 target_url::~target_url() = default;
@@ -39,22 +38,22 @@ bool target_url::is_valid() const
 
 bool target_url::is_safe_for_network_hooks() const
 {
-    return m_url_policy_is_safe_for_network_hooks(reinterpret_cast<const uint8_t*>(m_scheme.data()), m_scheme.size(), reinterpret_cast<const uint8_t*>(m_host.data()), m_host.size(), m_valid ? 1 : 0) != 0;
+    return m_network_safe;
 }
 
 bool target_url::is_safe_for_js() const
 {
-    return m_url_policy_is_safe_for_js(reinterpret_cast<const uint8_t*>(m_scheme.data()), m_scheme.size(), reinterpret_cast<const uint8_t*>(m_host.data()), m_host.size(), m_valid ? 1 : 0) != 0;
+    return m_js_safe;
 }
 
 bool target_url::is_steam_owned() const
 {
-    return m_url_policy_is_steam_owned(reinterpret_cast<const uint8_t*>(m_host.data()), m_host.size(), m_valid ? 1 : 0) != 0;
+    return m_steam_owned;
 }
 
 bool target_url::allows_webkit_injection(const std::vector<network_hook_ctl::hook_item>& hooks) const
 {
-    const uint8_t gate = m_url_policy_webkit_gate(reinterpret_cast<const uint8_t*>(m_scheme.data()), m_scheme.size(), reinterpret_cast<const uint8_t*>(m_host.data()), m_host.size(), m_valid ? 1 : 0);
+    const uint8_t gate = m_webkit_gate;
     if (gate == M_URL_POLICY_GATE_ALLOW) return true;
     if (gate != M_URL_POLICY_GATE_CHECK_HOOKS) return false;
 
@@ -65,7 +64,7 @@ bool target_url::allows_webkit_injection(const std::vector<network_hook_ctl::hoo
 
 bool target_url::allows_webkit_injection(const std::shared_ptr<const std::vector<network_hook_ctl::hook_item>>& hooks) const
 {
-    const uint8_t gate = m_url_policy_webkit_gate(reinterpret_cast<const uint8_t*>(m_scheme.data()), m_scheme.size(), reinterpret_cast<const uint8_t*>(m_host.data()), m_host.size(), m_valid ? 1 : 0);
+    const uint8_t gate = m_webkit_gate;
     if (gate == M_URL_POLICY_GATE_ALLOW) return true;
     if (gate != M_URL_POLICY_GATE_CHECK_HOOKS) return false;
     if (!hooks) return false;

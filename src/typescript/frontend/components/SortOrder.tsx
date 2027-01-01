@@ -30,12 +30,9 @@
 
 import { Dropdown, Field } from '@steambrew/sdk';
 import { locale } from '../utils/localization-manager';
+import { ListSortOrder } from '../utils/list-sort';
 
-export enum ListSortOrder {
-	Default = 'default',
-	Name = 'name',
-	EnabledFirst = 'enabled',
-}
+export { ListSortOrder, sortListItems } from '../utils/list-sort';
 
 const STORAGE_KEY_PREFIX = 'millennium-sort-order-';
 
@@ -54,20 +51,6 @@ export function saveSortOrder(list: string, order: ListSortOrder) {
 		localStorage.setItem(STORAGE_KEY_PREFIX + list, order);
 	} catch {
 		/* the order still applies until the settings are closed */
-	}
-}
-
-/** Returns the items in the given order, as a copy. The default order is the one they came in. */
-export function sortListItems<T>(items: T[], order: ListSortOrder, getName: (item: T) => string, isEnabled: (item: T) => boolean): T[] {
-	const byName = (a: T, b: T) => getName(a).localeCompare(getName(b), undefined, { sensitivity: 'base', numeric: true });
-
-	switch (order) {
-		case ListSortOrder.Name:
-			return [...items].sort(byName);
-		case ListSortOrder.EnabledFirst:
-			return [...items].sort((a, b) => Number(isEnabled(b)) - Number(isEnabled(a)) || byName(a, b));
-		default:
-			return [...items];
 	}
 }
 

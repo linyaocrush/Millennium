@@ -192,3 +192,58 @@ TEST_CASE("mep_router: concurrent dispatches and registrations are safe", "[mep_
 
     CHECK(executions.load() > 0);
 }
+
+TEST_CASE("mep_router: dispatch preserves independent mutable value captures", "[mep_router]")
+{
+    mep::router router;
+    router.register_handler("counter", [counter = 0](const mep::request_t& request, const std::shared_ptr<mep::client_context>&) mutable
+    {
+        return mep::response_t::ok(request.id, ++counter);
+    });
+
+    CHECK(router.dispatch(make_request("counter"), nullptr).result == 1);
+    CHECK(router.dispatch(make_request("counter"), nullptr).result == 1);
+}
+
+TEST_CASE("mep_router: handlers can replace themselves during dispatch", "[mep_router]")
+{
+    mep::router router;
+    router.register_handler("replace", [&router](const mep::request_t& request, const std::shared_ptr<mep::client_context>&)
+    {
+        router.register_handler("replace", [](const mep::request_t& next, const std::shared_ptr<mep::client_context>&)
+        {
+            return mep::response_t::ok(next.id, "replacement");
+        });
+        return mep::response_t::ok(request.id, "original");
+    });
+
+    CHECK(router.dispatch(make_request("replace"), nullptr).result == "original");
+    CHECK(router.dispatch(make_request("replace"), nullptr).result == "replacement");
+}
+
+TEST_CASE("mep_router: replaced capture destructors can register handlers", "[mep_router]")
+{
+    mep::router router;
+    struct register_on_destroy
+    {
+        mep::router* owner;
+
+        ~register_on_destroy()
+        {
+            owner->register_handler("from_destructor", [](const mep::request_t& request, const std::shared_ptr<mep::client_context>&)
+            {
+                return mep::response_t::ok(request.id, "registered");
+            });
+        }
+    };
+
+    auto capture = std::make_shared<register_on_destroy>();
+    capture->owner = &router;
+    router.register_handler("replace", [capture = std::move(capture)](const mep::request_t& request, const std::shared_ptr<mep::client_context>&)
+    {
+        (void)capture;
+        return mep::response_t::ok(request.id, "original");
+    });
+    router.register_handler("replace", {});
+    CHECK(router.dispatch(make_request("from_destructor"), nullptr).result == "registered");
+}

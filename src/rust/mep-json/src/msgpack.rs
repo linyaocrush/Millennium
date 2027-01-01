@@ -97,101 +97,135 @@ fn read_str_raw<'a>(cursor: &mut Cursor<'a>, marker: u8) -> Result<&'a [u8], MEr
     cursor.read_exact(len)
 }
 
-fn skip_value(cursor: &mut Cursor, depth: usize) -> Result<(), MError> {
-    if depth > MAX_SCAN_DEPTH {
-        return Err(MError::invalid_input("msgpack: nesting depth exceeded"));
+#[derive(Clone, Copy, Default)]
+struct ScanContainer {
+    remaining: usize,
+    is_map: bool,
+}
+
+// Ordinary requests stay entirely on this small inline stack. Deep valid wire
+// values use a bounded heap stack instead of exhausting the native thread stack.
+#[derive(Default)]
+struct ScanStack {
+    inline: [ScanContainer; 16],
+    overflow: Vec<ScanContainer>,
+    len: usize,
+}
+
+impl ScanStack {
+    fn push(&mut self, value: ScanContainer) {
+        if self.len < self.inline.len() {
+            self.inline[self.len] = value;
+        } else {
+            self.overflow.push(value);
+        }
+        self.len += 1;
     }
+
+    fn last_mut(&mut self) -> Option<&mut ScanContainer> {
+        if self.len > self.inline.len() {
+            self.overflow.last_mut()
+        } else {
+            self.len.checked_sub(1).map(|index| &mut self.inline[index])
+        }
+    }
+
+    fn pop(&mut self) {
+        if self.len > self.inline.len() {
+            self.overflow.pop();
+        }
+        self.len -= 1;
+    }
+}
+
+fn skip_map_key(cursor: &mut Cursor) -> Result<(), MError> {
     let marker = cursor.read_u8()?;
-    match marker {
-        0x00..=0x7F | 0xC0 | 0xC2 | 0xC3 | 0xE0..=0xFF => Ok(()),
-        0x80..=0x8F => skip_map(cursor, (marker & 0x0F) as usize, depth),
-        0x90..=0x9F => skip_array(cursor, (marker & 0x0F) as usize, depth),
-        0xA0..=0xBF => {
-            let len = (marker & 0x1F) as usize;
-            cursor.skip(len)
-        }
-        0xC1 => Err(MError::invalid_input("msgpack: invalid byte 0xC1")),
-        0xC4 | 0xD9 => {
-            let len = cursor.read_u8()? as usize;
-            cursor.skip(len)
-        }
-        0xC5 | 0xDA => {
-            let len = cursor.read_u16_be()? as usize;
-            cursor.skip(len)
-        }
-        0xC6 | 0xDB => {
-            let len = cursor.read_u32_be()? as usize;
-            cursor.skip(len)
-        }
-        0xC7 => {
-            let len = cursor.read_u8()? as usize;
-            cursor.skip(1)?;
-            cursor.skip(len)
-        }
-        0xC8 => {
-            let len = cursor.read_u16_be()? as usize;
-            cursor.skip(1)?;
-            cursor.skip(len)
-        }
-        0xC9 => {
-            let len = cursor.read_u32_be()? as usize;
-            cursor.skip(1)?;
-            cursor.skip(len)
-        }
-        0xCA => cursor.skip(4),
-        0xCB => cursor.skip(8),
-        0xCC | 0xD0 => cursor.skip(1),
-        0xCD | 0xD1 => cursor.skip(2),
-        0xCE | 0xD2 => cursor.skip(4),
-        0xCF | 0xD3 => cursor.skip(8),
-        0xD4 => cursor.skip(2),
-        0xD5 => cursor.skip(3),
-        0xD6 => cursor.skip(5),
-        0xD7 => cursor.skip(9),
-        0xD8 => cursor.skip(17),
-        0xDC => {
-            let len = cursor.read_u16_be()? as usize;
-            skip_array(cursor, len, depth)
-        }
-        0xDD => {
-            let len = cursor.read_u32_be()? as usize;
-            skip_array(cursor, len, depth)
-        }
-        0xDE => {
-            let len = cursor.read_u16_be()? as usize;
-            skip_map(cursor, len, depth)
-        }
-        0xDF => {
-            let len = cursor.read_u32_be()? as usize;
-            skip_map(cursor, len, depth)
-        }
+    if !is_string_marker(marker) {
+        return Err(MError::invalid_input("msgpack: map key is not a string"));
     }
+    let len = read_str_len(cursor, marker)?;
+    cursor.skip(len)
 }
 
-fn skip_array(cursor: &mut Cursor, len: usize, depth: usize) -> Result<(), MError> {
-    if len > cursor.remaining() {
-        return Err(MError::invalid_input("msgpack: unexpected end of input"));
-    }
-    for _ in 0..len {
-        skip_value(cursor, depth + 1)?;
-    }
-    Ok(())
-}
-
-fn skip_map(cursor: &mut Cursor, len: usize, depth: usize) -> Result<(), MError> {
-    if len > cursor.remaining() / 2 {
-        return Err(MError::invalid_input("msgpack: unexpected end of input"));
-    }
-    for _ in 0..len {
+fn skip_value(cursor: &mut Cursor, depth: usize) -> Result<(), MError> {
+    let mut stack = ScanStack::default();
+    loop {
+        if depth + stack.len > MAX_SCAN_DEPTH {
+            return Err(MError::invalid_input("msgpack: nesting depth exceeded"));
+        }
         let marker = cursor.read_u8()?;
-        if !is_string_marker(marker) {
-            return Err(MError::invalid_input("msgpack: map key is not a string"));
+        let container = match marker {
+            0x80..=0x8F => Some(((marker & 0x0F) as usize, true)),
+            0x90..=0x9F => Some(((marker & 0x0F) as usize, false)),
+            0xDC => Some((cursor.read_u16_be()? as usize, false)),
+            0xDD => Some((cursor.read_u32_be()? as usize, false)),
+            0xDE => Some((cursor.read_u16_be()? as usize, true)),
+            0xDF => Some((cursor.read_u32_be()? as usize, true)),
+            _ => {
+                match marker {
+                    0x00..=0x7F | 0xC0 | 0xC2 | 0xC3 | 0xE0..=0xFF => {}
+                    0xA0..=0xBF => cursor.skip((marker & 0x1F) as usize)?,
+                    0xC1 => return Err(MError::invalid_input("msgpack: invalid byte 0xC1")),
+                    0xC4 | 0xD9 => {
+                        let len = cursor.read_u8()? as usize;
+                        cursor.skip(len)?;
+                    }
+                    0xC5 | 0xDA => {
+                        let len = cursor.read_u16_be()? as usize;
+                        cursor.skip(len)?;
+                    }
+                    0xC6 | 0xDB => {
+                        let len = cursor.read_u32_be()? as usize;
+                        cursor.skip(len)?;
+                    }
+                    0xC7..=0xC9 => {
+                        let len = match marker {
+                            0xC7 => cursor.read_u8()? as usize,
+                            0xC8 => cursor.read_u16_be()? as usize,
+                            _ => cursor.read_u32_be()? as usize,
+                        };
+                        cursor.skip(1)?;
+                        cursor.skip(len)?;
+                    }
+                    0xCA | 0xCE | 0xD2 => cursor.skip(4)?,
+                    0xCB | 0xCF | 0xD3 => cursor.skip(8)?,
+                    0xCC | 0xD0 => cursor.skip(1)?,
+                    0xCD | 0xD1 | 0xD4 => cursor.skip(2)?,
+                    0xD5 => cursor.skip(3)?,
+                    0xD6 => cursor.skip(5)?,
+                    0xD7 => cursor.skip(9)?,
+                    0xD8 => cursor.skip(17)?,
+                    _ => unreachable!("container markers handled above"),
+                }
+                None
+            }
+        };
+        if let Some((remaining, is_map)) = container {
+            if remaining > cursor.remaining() / if is_map { 2 } else { 1 } {
+                return Err(MError::invalid_input("msgpack: unexpected end of input"));
+            }
+            if remaining != 0 {
+                stack.push(ScanContainer { remaining, is_map });
+                if is_map {
+                    skip_map_key(cursor)?;
+                }
+                continue;
+            }
         }
-        let key_len = read_str_len(cursor, marker)?;
-        cursor.skip(key_len)?;
-        skip_value(cursor, depth + 1)?;
+        loop {
+            let Some(parent) = stack.last_mut() else {
+                return Ok(());
+            };
+            parent.remaining -= 1;
+            if parent.remaining != 0 {
+                if parent.is_map {
+                    skip_map_key(cursor)?;
+                }
+                break;
+            }
+            stack.pop();
+        }
     }
-    Ok(())
 }
 
 /// Validate that `input` is exactly one structurally valid MessagePack value.
@@ -726,31 +760,55 @@ fn writer_string_bytes(writer: &mut Writer, bytes: &[u8]) {
 pub fn decode_request_msgpack(
     input: &[u8],
 ) -> Result<Option<crate::message::RequestParts>, MError> {
-    validate_msgpack(input)?;
+    Ok(decode_request_msgpack_view(input)?.map(|request| {
+        (
+            request.id.to_vec(),
+            request.method.to_vec(),
+            request.params.to_vec(),
+        )
+    }))
+}
 
+/// Validated request fields borrowed directly from a complete wire payload.
+/// The input must remain alive until dispatch has finished using these slices.
+pub struct RequestView<'a> {
+    pub id: &'a [u8],
+    pub method: &'a [u8],
+    pub params: &'a [u8],
+}
+
+/// Validate and extract a request in one structural pass without copying its
+/// fields. Like the owned API, duplicate keys use their final occurrence.
+pub fn decode_request_msgpack_view(input: &[u8]) -> Result<Option<RequestView<'_>>, MError> {
     let mut cursor = Cursor::new(input);
     let marker = cursor.read_u8()?;
     let count = match marker {
         0x80..=0x8F => (marker & 0x0F) as usize,
         0xDE => cursor.read_u16_be()? as usize,
         0xDF => cursor.read_u32_be()? as usize,
-        _ => return Ok(None),
+        _ => {
+            validate_msgpack(input)?;
+            return Ok(None);
+        }
     };
+    if count > cursor.remaining() / 2 {
+        return Err(MError::invalid_input("msgpack: unexpected end of input"));
+    }
 
-    let mut id: Option<(u8, Vec<u8>)> = None;
-    let mut method: Option<(u8, Vec<u8>)> = None;
-    let mut params: Option<Vec<u8>> = None;
+    let mut id = None;
+    let mut method = None;
+    let mut params = None;
 
     for _ in 0..count {
         let key_marker = cursor.read_u8()?;
         if !is_string_marker(key_marker) {
             return Err(MError::invalid_input("msgpack: map key is not a string"));
         }
-        let key = read_str_raw(&mut cursor, key_marker)?.to_vec();
+        let key = read_str_raw(&mut cursor, key_marker)?;
         let value_start = cursor.pos;
         let value_marker = cursor.read_u8()?;
         cursor.pos = value_start;
-        skip_value(&mut cursor, 0)?;
+        skip_value(&mut cursor, 1)?;
         let value_end = cursor.pos;
 
         if key == b"id" || key == b"method" {
@@ -758,9 +816,9 @@ pub fn decode_request_msgpack(
             let string_payload = if is_string_marker(value_marker) {
                 let mut vc = Cursor::new(raw_value);
                 let marker = vc.read_u8()?;
-                read_str_raw(&mut vc, marker)?.to_vec()
+                read_str_raw(&mut vc, marker)?
             } else {
-                Vec::new()
+                &[]
             };
             let entry = (value_marker, string_payload);
             if key == b"id" {
@@ -769,8 +827,11 @@ pub fn decode_request_msgpack(
                 method = Some(entry);
             }
         } else if key == b"params" {
-            params = Some(input[value_start..value_end].to_vec());
+            params = Some(&input[value_start..value_end]);
         }
+    }
+    if cursor.pos != input.len() {
+        return Err(MError::invalid_input("msgpack: trailing bytes after value"));
     }
 
     let (id_value, method_value) = match (id, method) {
@@ -780,8 +841,11 @@ pub fn decode_request_msgpack(
     if !is_string_marker(id_value.0) || !is_string_marker(method_value.0) {
         return Ok(None);
     }
-    let params_bytes = params.unwrap_or_else(|| vec![0xC0]);
-    Ok(Some((id_value.1, method_value.1, params_bytes)))
+    Ok(Some(RequestView {
+        id: id_value.1,
+        method: method_value.1,
+        params: params.unwrap_or(&[0xC0]),
+    }))
 }
 
 /// Encode a response payload matching `response_t::to_json()` -> `to_msgpack`
@@ -828,4 +892,74 @@ pub fn encode_response_msgpack(
     writer.write_bytes(result_msgpack);
     debug_assert_eq!(writer.pos, total);
     Ok(out)
+}
+
+#[cfg(test)]
+mod request_view_tests {
+    use super::*;
+
+    #[test]
+    fn fields_borrow_the_packet_and_preserve_binary_params() {
+        let payload = [
+            0x83, 0xA2, b'i', b'd', 0xA1, 0xFF, 0xA6, b'm', b'e', b't', b'h', b'o', b'd', 0xA1,
+            b'm', 0xA6, b'p', b'a', b'r', b'a', b'm', b's', 0xC4, 0x02, 0x01, 0x02,
+        ];
+        let view = decode_request_msgpack_view(&payload).unwrap().unwrap();
+        assert_eq!(view.id, &[0xFF]);
+        assert_eq!(view.method, b"m");
+        assert_eq!(view.params, &[0xC4, 0x02, 0x01, 0x02]);
+        assert_eq!(view.id.as_ptr(), payload[5..].as_ptr());
+        assert_eq!(view.method.as_ptr(), payload[14..].as_ptr());
+        assert_eq!(view.params.as_ptr(), payload[22..].as_ptr());
+    }
+
+    #[test]
+    fn duplicate_fields_use_the_last_value_including_invalid_types() {
+        let mut payload = vec![
+            0x83, 0xA2, b'i', b'd', 0xA1, b'a', 0xA2, b'i', b'd', 0xA1, b'b', 0xA6, b'm', b'e',
+            b't', b'h', b'o', b'd', 0xA1, b'm',
+        ];
+        let view = decode_request_msgpack_view(&payload).unwrap().unwrap();
+        assert_eq!(view.id, b"b");
+        assert_eq!(view.params, &[0xC0]);
+
+        payload[0] = 0x84;
+        payload.extend_from_slice(&[0xA2, b'i', b'd', 0xC0]);
+        assert!(decode_request_msgpack_view(&payload).unwrap().is_none());
+        payload.push(0xC0);
+        assert!(decode_request_msgpack_view(&payload).is_err());
+    }
+
+    #[test]
+    fn every_truncated_prefix_and_malformed_unknown_field_is_rejected() {
+        let payload = encode_value_to_msgpack(&serde_json::json!({
+            "id": "1", "method": "plugin.get", "params": {"name": "demo"}
+        }))
+        .unwrap();
+        for end in 0..payload.len() {
+            assert!(
+                decode_request_msgpack_view(&payload[..end]).is_err(),
+                "prefix {end}"
+            );
+        }
+        let mut malformed = payload;
+        malformed[0] = 0x84;
+        malformed.extend_from_slice(&[0xA1, b'x', 0xC1]);
+        assert!(decode_request_msgpack_view(&malformed).is_err());
+        assert!(decode_request_msgpack_view(&[0xC0]).unwrap().is_none());
+        assert!(decode_request_msgpack_view(&[0xC0, 0xC0]).is_err());
+    }
+
+    #[test]
+    fn structural_depth_limit_includes_the_request_envelope() {
+        let mut payload = vec![
+            0x83, 0xA2, b'i', b'd', 0xA1, b'1', 0xA6, b'm', b'e', b't', b'h', b'o', b'd', 0xA1,
+            b'm', 0xA6, b'p', b'a', b'r', b'a', b'm', b's',
+        ];
+        payload.extend(std::iter::repeat_n(0x91, MAX_SCAN_DEPTH - 1));
+        payload.push(0xC0);
+        assert!(decode_request_msgpack_view(&payload).unwrap().is_some());
+        payload.insert(payload.len() - 1, 0x91);
+        assert!(decode_request_msgpack_view(&payload).is_err());
+    }
 }

@@ -44,6 +44,7 @@ import { RenderPluginComponent } from './PluginComponent';
 import { Placeholder } from '../../components/Placeholder';
 import { getPluginConfigurableStatus } from '../../utils/globals';
 import { ListSortOrder, loadSortOrder, saveSortOrder, SortOrderField, sortListItems } from '../../components/SortOrder';
+import { enabledPluginIndices } from '../../utils/plugin-list';
 
 declare global {
 	interface Window {
@@ -70,7 +71,6 @@ interface PluginViewModalState {
 	checkedItems: { [key: number]: boolean };
 	pluginsWithLogs?: Map<string, PluginStatusProps>;
 	updatedPlugins: UpdatedPluginProps[];
-	configurablePluginStore: Array<{ name: string; isEditable: boolean }>;
 	metrics: Map<string, PluginMetrics>;
 	activeTheme?: ThemeItem;
 	sortOrder: ListSortOrder;
@@ -82,63 +82,82 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 		checkedItems: {},
 		pluginsWithLogs: undefined,
 		updatedPlugins: [],
-		configurablePluginStore: [],
 		metrics: new Map(),
 		sortOrder: loadSortOrder('plugins'),
 	};
 
 	private crashEventHandler = () => this.FetchAllPlugins();
 	private metricsInterval: ReturnType<typeof setInterval> | null = null;
+	private mounted = false;
+	private metricsPending = false;
+	private pluginsRequestId = 0;
+	private configurablePlugins = new Map<string, boolean>();
+	private sortedPlugins?: { plugins: PluginComponent[]; order: ListSortOrder; entries: { plugin: PluginComponent; index: number }[] };
 
 	componentDidMount() {
+		this.mounted = true;
 		this.FetchAllPlugins();
-		backend.themes.activeTheme().then((activeTheme) => this.setState({ activeTheme }));
+		backend.themes.activeTheme().then((activeTheme) => this.mounted && this.setState({ activeTheme }));
 		this.fetchMetrics();
 		this.metricsInterval = setInterval(this.fetchMetrics.bind(this), 2000);
 		window.addEventListener('millennium-plugin-crash', this.crashEventHandler);
 	}
 
 	componentWillUnmount() {
+		this.mounted = false;
 		if (this.metricsInterval) clearInterval(this.metricsInterval);
 		window.removeEventListener('millennium-plugin-crash', this.crashEventHandler);
 	}
 
 	async fetchMetrics() {
+		if (!this.mounted || this.metricsPending) return;
+		this.metricsPending = true;
 		try {
 			const list = await backend.plugins.getMetrics();
+			if (!this.mounted) return;
+			const previous = this.state.metrics;
+			if (
+				list.length === previous.size &&
+				list.every((metric) => {
+					const old = previous.get(metric.name);
+					return old?.rss_bytes === metric.rss_bytes && old?.heap_bytes === metric.heap_bytes && old?.cpu_percent === metric.cpu_percent;
+				})
+			) return;
 			const map = new Map<string, PluginMetrics>();
 			for (const m of list) map.set(m.name, m);
 			this.setState({ metrics: map });
 		} catch {
 			/* metrics are best-effort */
+		} finally {
+			this.metricsPending = false;
 		}
 	}
 
-	getEnabledPlugins(plugins: PluginComponent[]) {
-		return plugins
-			.map((plugin: PluginComponent, index: number) => ({ plugin, index }))
-			.filter(({ plugin }) => plugin.enabled)
-			.reduce((acc, { index }) => ({ ...acc, [index]: true }), {});
-	}
-
-	async FetchAllPlugins() {
-		const plugins: PluginComponent[] = await backend.plugins.getPlugins();
-		const checkedItems = this.getEnabledPlugins(plugins);
-		const pluginNames = plugins.map((p) => p.data.common_name);
+	FetchAllPlugins = async () => {
+		const requestId = ++this.pluginsRequestId;
+		const [plugins, logData]: [PluginComponent[], LogData[]] = await Promise.all([backend.plugins.getPlugins(), backend.plugins.getBackendLogs()]);
+		if (!this.mounted || requestId !== this.pluginsRequestId) return;
+		const checkedItems = enabledPluginIndices(plugins);
+		const pluginNames = new Set(plugins.map((p) => p.data.common_name));
 		const pluginsWithLogs = new Map<string, PluginStatusProps>();
-		const logData: LogData[] = await backend.plugins.getBackendLogs();
 
-		for (let plugin of logData) {
-			if (pluginNames.includes(plugin.name)) {
-				const errors = plugin?.logs?.filter((l) => l.level === LogLevel.ERROR).length;
-				const warnings = plugin?.logs?.filter((l) => l.level === LogLevel.WARNING).length;
+		for (const plugin of logData) {
+			if (pluginNames.has(plugin.name)) {
+				let errors = 0;
+				let warnings = 0;
+				for (const log of plugin.logs ?? []) {
+					if (log.level === LogLevel.ERROR) errors++;
+					else if (log.level === LogLevel.WARNING) warnings++;
+				}
 				pluginsWithLogs.set(plugin.name, { errors, warnings });
 			}
 		}
 
 		const configurablePluginStore = await getPluginConfigurableStatus(plugins);
-		this.setState({ plugins, checkedItems, pluginsWithLogs, configurablePluginStore });
-	}
+		if (!this.mounted || requestId !== this.pluginsRequestId) return;
+		this.configurablePlugins = new Map(configurablePluginStore.map(({ name, isEditable }) => [name, isEditable]));
+		this.setState({ plugins, checkedItems, pluginsWithLogs });
+	};
 
 	/** Checked plugins that require the given plugin, directly or through another plugin that would go down with it. */
 	getDependents(pluginName: string) {
@@ -170,7 +189,7 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 		return requirements.some((spec) => pluginNames.includes(ParseDependencySpec(spec).name));
 	}
 
-	handleCheckboxChange(index: number) {
+	handleCheckboxChange = (index: number) => {
 		const plugin = this.state.plugins?.[index];
 		if (!plugin) return;
 
@@ -205,7 +224,7 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 		}
 
 		this.applyCheckboxChange(index, updated, []);
-	}
+	};
 
 	applyCheckboxChange(index: number, updated: boolean, dependents: PluginComponent[]) {
 		const plugin = this.state.plugins?.[index];
@@ -269,9 +288,14 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 
 	/** Sorting only changes the order on screen: every row keeps its index into state.plugins, which checkedItems is keyed by. */
 	getSortedPlugins() {
-		const entries = (this.state.plugins ?? []).map((plugin, index) => ({ plugin, index }));
+		const { plugins, sortOrder } = this.state;
+		if (!plugins) return [];
+		if (this.sortedPlugins?.plugins === plugins && this.sortedPlugins.order === sortOrder) return this.sortedPlugins.entries;
+		const entries = plugins.map((plugin, index) => ({ plugin, index }));
 
-		return sortListItems(entries, this.state.sortOrder, ({ plugin }) => plugin.data.common_name ?? plugin.data.name, ({ plugin }) => plugin.enabled);
+		const sorted = sortListItems(entries, sortOrder, ({ plugin }) => plugin.data.common_name ?? plugin.data.name, ({ plugin }) => plugin.enabled);
+		this.sortedPlugins = { plugins, order: sortOrder, entries: sorted };
+		return sorted;
 	}
 
 	renderPluginComponent({ plugin, index }: { plugin: PluginComponent; index: number }) {
@@ -285,10 +309,10 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 				isEnabled={this.state.checkedItems[index]}
 				hasErrors={(logState?.errors ?? 0) > 0}
 				hasWarnings={(logState?.warnings ?? 0) > 0}
-				onSelectionChange={(index: number) => this.handleCheckboxChange(index)}
-				refetchPlugins={this.FetchAllPlugins.bind(this)}
+				onSelectionChange={this.handleCheckboxChange}
+				refetchPlugins={this.FetchAllPlugins}
 				allPlugins={this.state.plugins ?? []}
-				isPluginConfigurable={this.state.configurablePluginStore?.find((p) => p.name === plugin.data.name)?.isEditable ?? false}
+				isPluginConfigurable={this.configurablePlugins.get(plugin.data.name) ?? false}
 				isLegacy={isLegacyPlugin(plugin)}
 				metrics={this.state.metrics.get(plugin.data.name)}
 			/>

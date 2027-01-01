@@ -9,6 +9,14 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#define M_PLUGIN_RUNTIME_UNMET 0
+
+#define M_PLUGIN_RUNTIME_DEPENDENTS 1
+
+#define M_PLUGIN_RUNTIME_PRUNE 2
+
+#define M_PLUGIN_RUNTIME_DEFERRED 3
+
 // Parsed semantic version with Rust-owned prerelease/build strings.
 typedef struct MSemverVersion {
   int32_t major;
@@ -19,6 +27,25 @@ typedef struct MSemverVersion {
   uint8_t *build;
   size_t build_len;
 } MSemverVersion;
+
+// Borrowed UTF-8 text. The caller retains ownership until evaluation returns.
+typedef struct MPluginText {
+  const uint8_t *data;
+  size_t len;
+} MPluginText;
+
+// Runtime metadata. Only STAR plugins supply dependency arrays; loose plugins
+// can still be targets. Arrays and their strings are borrowed for one call.
+typedef struct MPluginRuntimeEntry {
+  struct MPluginText name;
+  struct MPluginText version;
+  const struct MPluginText *required;
+  size_t required_len;
+  const struct MPluginText *optional;
+  size_t optional_len;
+  uint8_t enabled;
+  uint8_t can_defer;
+} MPluginRuntimeEntry;
 
 #ifdef __cplusplus
 extern "C" {
@@ -127,6 +154,27 @@ int32_t m_plugin_deps_resolve(const char *plugins_json,
 // `ptr` must be null or a pointer returned by [`m_plugin_deps_resolve`] with
 // the exact same length. Passing null or `len == 0` is a no-op.
 void m_plugin_resolver_free(void *ptr, size_t len);
+
+// Evaluate runtime dependency rules without serializing the input graph.
+//
+// UNMET takes query specs and returns names. DEPENDENTS takes one query name
+// and returns indices. PRUNE returns objects with index/unmet fields, in removal
+// order. DEFERRED returns indices. Outputs are compact JSON and are released
+// with m_plugin_resolver_free; empty query arrays may be null.
+//
+// # Safety
+// All input arrays and strings must be readable for their lengths throughout
+// the call. Output pointers must be writable, and the error buffer must be
+// writable for err_cap bytes when non-null. No input is retained.
+int32_t m_plugin_runtime_evaluate(const struct MPluginRuntimeEntry *plugins,
+                                  size_t plugins_len,
+                                  uint32_t operation,
+                                  const struct MPluginText *query,
+                                  size_t query_len,
+                                  uint8_t **out_data,
+                                  size_t *out_len,
+                                  char *err_buf,
+                                  size_t err_cap);
 
 #ifdef __cplusplus
 }  // extern "C"

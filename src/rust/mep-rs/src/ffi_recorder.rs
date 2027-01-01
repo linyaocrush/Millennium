@@ -1,10 +1,10 @@
 //! Rust implementation of `mep::ffi_recorder`.
 
 use crate::listener::{MepListenerReleaseFn, MepListenerRetainFn};
-use crate::{guard_default, put_bytes, raw_to_vec, write_blob};
+use crate::{guard_default, put_bytes, raw_to_slice, raw_to_vec, write_blob};
 use core::ffi::c_void;
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const RING_SIZE: usize = 512;
 
@@ -101,7 +101,7 @@ impl Holder {
 }
 
 struct FfiRecorder {
-    ring: Vec<Entry>,
+    ring: Vec<Arc<Entry>>,
     write_pos: usize,
     listeners: HashMap<i32, (Vec<u8>, Holder)>,
     next_id: i32,
@@ -147,7 +147,7 @@ unsafe fn entry_from_ffi(entry: *const MepFfiCallEntry) -> Result<Entry, ()> {
 #[no_mangle]
 pub unsafe extern "C" fn m_mep_ffi_recorder_record(entry: *const MepFfiCallEntry) -> i32 {
     guard_default(-1, || {
-        let Ok(entry) = (unsafe { entry_from_ffi(entry) }) else {
+        let Ok(entry) = (unsafe { entry_from_ffi(entry) }).map(Arc::new) else {
             return -1;
         };
 
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn m_mep_ffi_recorder_has_listener_for(
     plugin_len: usize,
 ) -> u8 {
     guard_default(0, || {
-        let Ok(plugin) = (unsafe { raw_to_vec(plugin, plugin_len) }) else {
+        let Ok(plugin) = (unsafe { raw_to_slice(plugin, plugin_len) }) else {
             return 0;
         };
         let guard = state()
@@ -204,7 +204,7 @@ pub unsafe extern "C" fn m_mep_ffi_recorder_has_listener_for(
         let found = guard
             .listeners
             .values()
-            .any(|(name, _)| name.as_slice() == plugin.as_slice());
+            .any(|(name, _)| name.as_slice() == plugin);
         u8::from(found)
     })
 }
@@ -231,13 +231,12 @@ pub unsafe extern "C" fn m_mep_ffi_recorder_get_recent(
         if !out_len.is_null() {
             unsafe { *out_len = 0 };
         }
-        let Ok(plugin) = (unsafe { raw_to_vec(plugin, plugin_len) }) else {
+        let Ok(plugin) = (unsafe { raw_to_slice(plugin, plugin_len) }) else {
             return -1;
         };
         let guard = state()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut out = Vec::new();
         let total = guard.ring.len();
         let start = if guard.write_pos > 0 {
             guard.write_pos - 1
@@ -255,16 +254,17 @@ pub unsafe extern "C" fn m_mep_ffi_recorder_get_recent(
                 start.wrapping_sub(i).wrapping_add(RING_SIZE) % RING_SIZE
             };
             let entry = &guard.ring[idx];
-            if entry.plugin.as_slice() == plugin.as_slice() {
+            if entry.plugin.as_slice() == plugin {
                 entries.push(entry.clone());
             }
         }
+        drop(guard);
         entries.reverse();
+        let mut out = Vec::new();
         out.extend_from_slice(&(entries.len() as u32).to_le_bytes());
         for entry in &entries {
             entry.encode(&mut out);
         }
-        drop(guard);
         if !write_blob(out, out_data, out_len) {
             return -1;
         }

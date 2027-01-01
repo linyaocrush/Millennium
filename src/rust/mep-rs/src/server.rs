@@ -540,6 +540,7 @@ fn accept_loop(
                 let mut guard = workers
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
+                reap_finished_workers(&mut guard);
                 guard.push(handle);
             }
             Err(_) => {
@@ -554,25 +555,33 @@ fn accept_loop(
     }
 }
 
+fn reap_finished_workers(workers: &mut Vec<JoinHandle<()>>) {
+    let mut index = 0;
+    while index < workers.len() {
+        if workers[index].is_finished() {
+            let _ = workers.swap_remove(index).join();
+        } else {
+            index += 1;
+        }
+    }
+}
+
 fn error_response_payload(message: &str) -> Vec<u8> {
     // response_t::err("", message) -> result is JSON null (msgpack 0xC0).
     mep_json::encode_response_msgpack(b"", &[0xC0], message.as_bytes(), true).unwrap_or_default()
 }
 
-fn read_frame(fd: usize) -> Option<Vec<u8>> {
+fn read_frame(fd: usize, payload: &mut Vec<u8>) -> bool {
     let mut header = [0u8; 4];
     if !sys::recv_all(fd, &mut header) {
-        return None;
+        return false;
     }
     let length = u32::from_le_bytes(header);
     if length == 0 || length > MAX_MESSAGE_SIZE {
-        return None;
+        return false;
     }
-    let mut payload = vec![0u8; length as usize];
-    if !sys::recv_all(fd, &mut payload) {
-        return None;
-    }
-    Some(payload)
+    payload.resize(length as usize, 0);
+    sys::recv_all(fd, payload)
 }
 
 unsafe extern "C" fn collect_emit(ctx: *mut c_void, data: *const u8, len: usize) {
@@ -588,13 +597,15 @@ unsafe extern "C" fn collect_emit(ctx: *mut c_void, data: *const u8, len: usize)
 
 fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
     let conn_handle = Arc::as_ptr(&connection) as *const c_void;
+    let mut payload = Vec::new();
+    let mut response = Vec::new();
 
     while state.running.load(Ordering::Acquire) {
-        let Some(payload) = read_frame(connection.fd) else {
+        if !read_frame(connection.fd, &mut payload) {
             break;
-        };
+        }
 
-        let (id, method, params_mp) = match mep_json::decode_request_msgpack(&payload) {
+        let request = match mep_json::decode_request_msgpack_view(&payload) {
             Err(_) => {
                 let response = error_response_payload("invalid msgpack");
                 let _ = connection.send_payload(&response);
@@ -608,7 +619,7 @@ fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
             Ok(Some(parts)) => parts,
         };
 
-        let mut response = Vec::new();
+        response.clear();
         let close_after = {
             let emit_ctx = (&mut response as *mut Vec<u8>) as *mut c_void;
             // SAFETY: dispatch callback and userdata are valid for server lifetime.
@@ -617,12 +628,12 @@ fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
                 dispatch(
                     state.userdata.0,
                     conn_handle,
-                    id.as_ptr(),
-                    id.len(),
-                    method.as_ptr(),
-                    method.len(),
-                    params_mp.as_ptr(),
-                    params_mp.len(),
+                    request.id.as_ptr(),
+                    request.id.len(),
+                    request.method.as_ptr(),
+                    request.method.len(),
+                    request.params.as_ptr(),
+                    request.params.len(),
                     collect_emit,
                     emit_ctx,
                 )
@@ -649,4 +660,25 @@ fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
     // SAFETY: connection handle is still alive because `connection` is live.
     let conn_closed = state.conn_closed.expect("conn closed callback");
     unsafe { conn_closed(state.userdata.0, conn_handle) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finished_workers_are_reaped_without_waiting_for_active_clients() {
+        let finished = thread::spawn(|| {});
+        while !finished.is_finished() {
+            thread::yield_now();
+        }
+        let (send, receive) = std::sync::mpsc::channel();
+        let active = thread::spawn(move || receive.recv().unwrap());
+        let mut workers = vec![finished, active];
+        reap_finished_workers(&mut workers);
+        assert_eq!(workers.len(), 1);
+        assert!(!workers[0].is_finished());
+        send.send(()).unwrap();
+        workers.pop().unwrap().join().unwrap();
+    }
 }

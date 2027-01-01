@@ -1,10 +1,10 @@
 //! Rust implementation of `mep::patch_stream_recorder`.
 
 use crate::listener::{MepListenerReleaseFn, MepListenerRetainFn};
-use crate::{guard_default, put_bytes, raw_to_vec, write_blob};
+use crate::{guard_default, put_bytes, raw_to_slice, raw_to_vec, write_blob};
 use core::ffi::c_void;
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const RING_SIZE: usize = 512;
 
@@ -115,7 +115,7 @@ impl Holder {
 }
 
 struct PatchRecorder {
-    ring: Vec<PatchEvent>,
+    ring: Vec<Arc<PatchEvent>>,
     write_pos: usize,
     listeners: HashMap<i32, (Vec<u8>, Holder)>,
     next_id: i32,
@@ -189,9 +189,10 @@ fn entry_matches(plugin: &[u8], event: &PatchEvent) -> bool {
 #[no_mangle]
 pub unsafe extern "C" fn m_mep_patch_recorder_notify(event: *const MepPatchEvent) -> i32 {
     guard_default(-1, || {
-        let Ok(event) = (unsafe { event_from_ffi(event) }) else {
+        let Ok(event) = (unsafe { event_from_ffi(event) }).map(Arc::new) else {
             return -1;
         };
+        let mut targets = Vec::new();
         {
             let mut guard = state()
                 .lock()
@@ -203,13 +204,6 @@ pub unsafe extern "C" fn m_mep_patch_recorder_notify(event: *const MepPatchEvent
                 guard.ring[pos] = event.clone();
             }
             guard.write_pos = guard.write_pos.wrapping_add(1);
-        }
-
-        let mut targets = Vec::new();
-        {
-            let guard = state()
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
             for (plugin, holder) in guard.listeners.values() {
                 if listener_matches(plugin, &event) {
                     unsafe { holder.retain() };
@@ -247,7 +241,7 @@ pub unsafe extern "C" fn m_mep_patch_recorder_get_recent(
         if !out_len.is_null() {
             unsafe { *out_len = 0 };
         }
-        let Ok(plugin) = (unsafe { raw_to_vec(plugin, plugin_len) }) else {
+        let Ok(plugin) = (unsafe { raw_to_slice(plugin, plugin_len) }) else {
             return -1;
         };
         let guard = state()
@@ -262,12 +256,12 @@ pub unsafe extern "C" fn m_mep_patch_recorder_get_recent(
         };
         let mut selected = Vec::new();
         for i in 0..total {
+            if selected.len() >= count {
+                break;
+            }
             let event = &guard.ring[(start + i) % total];
-            if entry_matches(&plugin, event) {
+            if entry_matches(plugin, event) {
                 selected.push(event.clone());
-                if selected.len() >= count {
-                    break;
-                }
             }
         }
         drop(guard);
@@ -475,6 +469,25 @@ mod tests {
                 .unwrap(),
         );
         assert!(count >= 3);
+        unsafe { m_mep_rs_free(data.cast(), len) };
+
+        assert_eq!(
+            unsafe {
+                m_mep_patch_recorder_get_recent(
+                    plugin.as_ptr(),
+                    plugin.len(),
+                    0,
+                    &mut data,
+                    &mut len,
+                )
+            },
+            0
+        );
+        assert_eq!(len, 4);
+        assert_eq!(
+            unsafe { core::slice::from_raw_parts(data, len) },
+            &[0, 0, 0, 0]
+        );
         unsafe { m_mep_rs_free(data.cast(), len) };
 
         unsafe { m_mep_patch_recorder_remove_listener(id) };

@@ -9,6 +9,7 @@ mod ffi_recorder;
 mod listener;
 mod normalize;
 mod patch_stream_recorder;
+mod router;
 mod sdk_ready_bus;
 mod server;
 mod sys;
@@ -18,6 +19,7 @@ pub use ffi_recorder::*;
 pub use listener::*;
 pub use normalize::*;
 pub use patch_stream_recorder::*;
+pub use router::*;
 pub use sdk_ready_bus::*;
 pub use server::*;
 
@@ -58,14 +60,18 @@ pub(crate) unsafe fn view_to_vec(view: &MepStringView) -> Result<Vec<u8>, ()> {
 }
 
 pub(crate) unsafe fn raw_to_vec(data: *const u8, len: usize) -> Result<Vec<u8>, ()> {
+    Ok(unsafe { raw_to_slice(data, len) }?.to_vec())
+}
+
+pub(crate) unsafe fn raw_to_slice<'a>(data: *const u8, len: usize) -> Result<&'a [u8], ()> {
     if len == 0 {
-        return Ok(Vec::new());
+        return Ok(&[]);
     }
     if data.is_null() {
         return Err(());
     }
     // SAFETY: caller guarantees pointer/length validity.
-    Ok(unsafe { core::slice::from_raw_parts(data, len) }.to_vec())
+    Ok(unsafe { core::slice::from_raw_parts(data, len) })
 }
 
 pub(crate) fn write_blob(bytes: Vec<u8>, out_data: *mut *mut u8, out_len: *mut usize) -> bool {

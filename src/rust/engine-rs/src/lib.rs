@@ -11,11 +11,13 @@
 mod auth;
 mod cmdline;
 mod pool;
+mod theme_scan;
 mod webkit_store;
 
 pub use auth::*;
 pub use cmdline::*;
 pub use pool::*;
+pub use theme_scan::*;
 pub use webkit_store::*;
 
 use std::panic::AssertUnwindSafe;

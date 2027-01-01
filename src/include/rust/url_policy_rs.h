@@ -16,9 +16,37 @@
 
 #define M_URL_POLICY_GATE_CHECK_HOOKS 2
 
+// Parsed component lengths and immutable policy decisions for one URL.
+typedef struct MUrlPolicyAnalysis {
+  size_t scheme_len;
+  size_t host_len;
+  uint8_t valid;
+  uint8_t network_safe;
+  uint8_t js_safe;
+  uint8_t steam_owned;
+  uint8_t webkit_gate;
+} MUrlPolicyAnalysis;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+
+// Parse and classify a URL without allocating Rust buffers.
+//
+// Writes the lowercase scheme followed by the lowercase host into `normalized`
+// (without terminators). Returns 1 on success, including an invalid URL, or 0
+// if the buffer is too small. Component lengths are returned even when the
+// buffer is too small, so the caller can retry with their sum as the capacity.
+//
+// # Safety
+// `url` must contain `url_len` readable bytes, `out` must be writable, and
+// `normalized` must be a separate buffer writable for `capacity` bytes. Null
+// input/output buffers are allowed only when their corresponding lengths are 0.
+uint8_t m_url_policy_analyze(const char *url,
+                             size_t url_len,
+                             uint8_t *normalized,
+                             size_t capacity,
+                             struct MUrlPolicyAnalysis *out);
 
 // Parse a URL into scheme and host components.
 //

@@ -38,6 +38,27 @@
 namespace plugin_deps
 {
 
+struct runtime_plugin
+{
+    std::string name;
+    std::string version;
+    std::vector<std::string> required;
+    std::vector<std::string> optional;
+    bool enabled = false;
+    bool can_defer = false;
+};
+
+struct runtime_removal
+{
+    size_t index;
+    std::vector<std::string> unmet;
+};
+
+std::vector<std::string> unmet_specs(const std::vector<runtime_plugin>& plugins, const std::vector<std::string>& specs);
+std::vector<size_t> enabled_dependents(const std::vector<runtime_plugin>& plugins, const std::string& name);
+std::vector<runtime_removal> prune_unrunnable(const std::vector<runtime_plugin>& plugins);
+std::vector<size_t> deferred_frontends(const std::vector<runtime_plugin>& plugins);
+
 /**
  * @brief Map every plugin name in the list to its index, first occurrence winning.
  *

@@ -15,6 +15,16 @@ typedef void (*MThreadPoolTaskFn)(void *userdata);
 // Release callback that destroys the task holder (possibly without running it).
 typedef void (*MThreadPoolReleaseFn)(void *userdata);
 
+// Borrowed theme data, valid until the next refresh or destruction of its scanner.
+typedef struct MThemeScanEntry {
+  const uint8_t *native_data;
+  size_t native_len;
+  const uint8_t *json_data;
+  size_t json_len;
+  // One when this entry's skin.json must be reparsed by the caller.
+  uint8_t changed;
+} MThemeScanEntry;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -109,6 +119,38 @@ void m_thread_pool_shutdown(void *handle);
 //
 // `handle` must be null or an unfreed pointer from m_thread_pool_create.
 void m_thread_pool_destroy(void *handle);
+
+// Create a scanner. Its calls must be externally serialized.
+void *m_theme_scan_create(void);
+
+// Refresh metadata and incrementally read changed skin.json files.
+// Returns 1 for a changed snapshot, 0 for a cache hit, or a negative error.
+// Cache hits return null/zero outputs and do not read or serialize JSON.
+//
+// # Safety
+// handle must be a live scanner, exclusively borrowed for this call.
+// root_data must be readable for root_len bytes. Output pointers must be
+// writable, and err_buf writable for err_cap bytes or null with zero capacity.
+// Returned rows and their bytes are borrowed until the next refresh/destroy.
+int32_t m_theme_scan_refresh(void *handle,
+                             const uint8_t *root_data,
+                             size_t root_len,
+                             const struct MThemeScanEntry **out_entries,
+                             size_t *out_count,
+                             char *err_buf,
+                             size_t err_cap);
+
+// Read and validate a skin.json file without constructing a JSON object tree.
+//
+// # Safety
+// path_data must be readable for path_len bytes until this call returns.
+uint8_t m_theme_file_is_valid(const uint8_t *path_data, size_t path_len);
+
+// Release a scanner and invalidate all its borrowed rows.
+//
+// # Safety
+// handle must be null or a live scanner with no concurrent calls/readers.
+void m_theme_scan_destroy(void *handle);
 
 // Create an empty webkit store. Returns null on allocation failure.
 void *m_webkit_store_create(void);

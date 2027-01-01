@@ -61,14 +61,10 @@ fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-pub fn parse(url: &[u8]) -> ParsedUrl {
-    let mut parsed = ParsedUrl::default();
-
-    let Some(scheme_end) = find_subslice(url, b"://") else {
-        return parsed;
-    };
+pub fn parse_parts(url: &[u8]) -> Option<(&[u8], &[u8])> {
+    let scheme_end = find_subslice(url, b"://")?;
     if scheme_end == 0 {
-        return parsed;
+        return None;
     }
 
     let scheme_bytes = &url[..scheme_end];
@@ -76,10 +72,10 @@ pub fn parse(url: &[u8]) -> ParsedUrl {
         .iter()
         .all(|&c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'-' | b'.'))
     {
-        return parsed;
+        return None;
     }
     if !scheme_bytes[0].is_ascii_alphabetic() {
-        return parsed;
+        return None;
     }
 
     let authority_start = scheme_end + 3;
@@ -97,12 +93,12 @@ pub fn parse(url: &[u8]) -> ParsedUrl {
     }
 
     let host_end = if host_start < authority_end && url[host_start] == b'[' {
-        let Some(close_offset) = url[host_start..].iter().position(|&c| c == b']') else {
-            return parsed;
-        };
+        let close_offset = url[host_start..authority_end]
+            .iter()
+            .position(|&c| c == b']')?;
         let close = host_start + close_offset;
         if close >= authority_end {
-            return parsed;
+            return None;
         }
         close + 1
     } else {
@@ -113,29 +109,28 @@ pub fn parse(url: &[u8]) -> ParsedUrl {
             .unwrap_or(authority_end)
     };
     if host_end <= host_start {
-        return parsed;
+        return None;
     }
 
-    let mut host: Vec<u8> = url[host_start..host_end]
-        .iter()
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
+    let mut host = &url[host_start..host_end];
     while host.last() == Some(&b'.') {
-        host.pop();
+        host = &host[..host.len() - 1];
     }
     if host.is_empty() {
-        return parsed;
+        return None;
     }
+    Some((scheme_bytes, host))
+}
 
-    let scheme: Vec<u8> = scheme_bytes
-        .iter()
-        .map(|c| c.to_ascii_lowercase())
-        .collect();
-
-    parsed.valid = true;
-    parsed.scheme = scheme;
-    parsed.host = host;
-    parsed
+pub fn parse(url: &[u8]) -> ParsedUrl {
+    let Some((scheme, host)) = parse_parts(url) else {
+        return ParsedUrl::default();
+    };
+    ParsedUrl {
+        valid: true,
+        scheme: scheme.to_ascii_lowercase(),
+        host: host.to_ascii_lowercase(),
+    }
 }
 
 pub fn is_safe_for_network_hooks(scheme: &[u8], host: &[u8], raw_valid: bool) -> bool {

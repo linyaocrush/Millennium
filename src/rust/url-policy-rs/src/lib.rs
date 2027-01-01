@@ -48,6 +48,84 @@ fn guarded_bool(f: impl FnOnce() -> bool) -> u8 {
     }
 }
 
+/// Parsed component lengths and immutable policy decisions for one URL.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MUrlPolicyAnalysis {
+    pub scheme_len: usize,
+    pub host_len: usize,
+    pub valid: u8,
+    pub network_safe: u8,
+    pub js_safe: u8,
+    pub steam_owned: u8,
+    pub webkit_gate: u8,
+}
+
+/// Parse and classify a URL without allocating Rust buffers.
+///
+/// Writes the lowercase scheme followed by the lowercase host into `normalized`
+/// (without terminators). Returns 1 on success, including an invalid URL, or 0
+/// if the buffer is too small. Component lengths are returned even when the
+/// buffer is too small, so the caller can retry with their sum as the capacity.
+///
+/// # Safety
+/// `url` must contain `url_len` readable bytes, `out` must be writable, and
+/// `normalized` must be a separate buffer writable for `capacity` bytes. Null
+/// input/output buffers are allowed only when their corresponding lengths are 0.
+#[no_mangle]
+pub unsafe extern "C" fn m_url_policy_analyze(
+    url: *const c_char,
+    url_len: usize,
+    normalized: *mut u8,
+    capacity: usize,
+    out: *mut MUrlPolicyAnalysis,
+) -> u8 {
+    if out.is_null() || (url.is_null() && url_len != 0) {
+        return 0;
+    }
+    unsafe { *out = MUrlPolicyAnalysis::default() };
+    guarded_bool(|| {
+        let raw = unsafe { raw_bytes(url.cast(), url_len) };
+        let Some((scheme, host)) = policy::parse_parts(raw) else {
+            return true;
+        };
+        let mut analysis = MUrlPolicyAnalysis {
+            scheme_len: scheme.len(),
+            host_len: host.len(),
+            valid: 1,
+            ..MUrlPolicyAnalysis::default()
+        };
+        unsafe { *out = analysis };
+        let required = scheme.len() + host.len();
+        if capacity < required || normalized.is_null() {
+            return false;
+        }
+        let normalized = unsafe { core::slice::from_raw_parts_mut(normalized, required) };
+        let (normalized_scheme, normalized_host) = normalized.split_at_mut(scheme.len());
+        normalized_scheme.copy_from_slice(scheme);
+        normalized_scheme.make_ascii_lowercase();
+        normalized_host.copy_from_slice(host);
+        normalized_host.make_ascii_lowercase();
+        let network_safe =
+            policy::is_safe_for_network_hooks(normalized_scheme, normalized_host, true);
+        let js_safe =
+            network_safe && !policy::is_domain_match(normalized_host, b"checkout.steampowered.com");
+        let steam_owned = policy::is_steam_owned(normalized_host, true);
+        analysis.network_safe = u8::from(network_safe);
+        analysis.js_safe = u8::from(js_safe);
+        analysis.steam_owned = u8::from(steam_owned);
+        analysis.webkit_gate = if !js_safe || normalized_host == policy::STEAM_LOOPBACK {
+            policy::M_URL_POLICY_GATE_DENY
+        } else if steam_owned {
+            policy::M_URL_POLICY_GATE_ALLOW
+        } else {
+            policy::M_URL_POLICY_GATE_CHECK_HOOKS
+        };
+        unsafe { *out = analysis };
+        true
+    })
+}
+
 /// Parse a URL into scheme and host components.
 ///
 /// On `M_OK`, writes Rust-owned scheme/host buffers (null/0 when empty or
@@ -221,6 +299,105 @@ pub unsafe extern "C" fn m_url_policy_free(ptr: *mut c_void, len: usize) {
 mod tests {
     use super::*;
     use m_ffi::M_OK;
+
+    #[test]
+    fn allocation_free_analysis_matches_owned_parser_and_policy() {
+        for scheme in ["https", "HTTP", "ftp", "a+b.c-d", "1bad", ""] {
+            for host in [
+                "STORE.STEAMPOWERED.COM.",
+                "steamloopback.host",
+                "CHECKOUT.STEAMPOWERED.COM",
+                "www.paypal.com",
+                "paypal.com.evil.com",
+                "google.com",
+                "[::1]",
+                "[unclosed",
+                "...",
+                "",
+            ] {
+                for suffix in ["", ":443/path?x=y#z", "/@outside.example/]"] {
+                    let url = format!("{scheme}://user:pass@{host}{suffix}");
+                    let expected = policy::parse(url.as_bytes());
+                    let mut analysis = MUrlPolicyAnalysis::default();
+                    let mut buffer = [0u8; 128];
+                    let result = unsafe {
+                        m_url_policy_analyze(
+                            url.as_ptr().cast(),
+                            url.len(),
+                            buffer.as_mut_ptr(),
+                            buffer.len(),
+                            &mut analysis,
+                        )
+                    };
+                    assert_eq!(result, 1, "{url}");
+                    assert_eq!(analysis.valid != 0, expected.valid, "{url}");
+                    let (scheme, host) = buffer[..analysis.scheme_len + analysis.host_len]
+                        .split_at(analysis.scheme_len);
+                    assert_eq!(scheme, expected.scheme, "{url}");
+                    assert_eq!(host, expected.host, "{url}");
+                    assert_eq!(
+                        analysis.network_safe != 0,
+                        policy::is_safe_for_network_hooks(scheme, host, expected.valid),
+                        "{url}"
+                    );
+                    assert_eq!(
+                        analysis.js_safe != 0,
+                        policy::is_safe_for_js(scheme, host, expected.valid),
+                        "{url}"
+                    );
+                    assert_eq!(
+                        analysis.steam_owned != 0,
+                        policy::is_steam_owned(host, expected.valid),
+                        "{url}"
+                    );
+                    assert_eq!(
+                        analysis.webkit_gate,
+                        policy::webkit_gate(scheme, host, expected.valid),
+                        "{url}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn analysis_reports_required_capacity_without_writing_short_buffer() {
+        let url = format!("HTTPS://{}.EXAMPLE./path", "A".repeat(600));
+        let mut buffer = [0x5au8; 32];
+        let mut analysis = MUrlPolicyAnalysis::default();
+        assert_eq!(
+            unsafe {
+                m_url_policy_analyze(
+                    url.as_ptr().cast(),
+                    url.len(),
+                    buffer.as_mut_ptr(),
+                    buffer.len(),
+                    &mut analysis,
+                )
+            },
+            0
+        );
+        assert_eq!(buffer, [0x5a; 32]);
+        assert_eq!(analysis.scheme_len, 5);
+        assert_eq!(analysis.host_len, 608);
+        let mut output = vec![0; analysis.scheme_len + analysis.host_len];
+        assert_eq!(
+            unsafe {
+                m_url_policy_analyze(
+                    url.as_ptr().cast(),
+                    url.len(),
+                    output.as_mut_ptr(),
+                    output.len(),
+                    &mut analysis,
+                )
+            },
+            1
+        );
+        assert_eq!(&output[..5], b"https");
+        assert_eq!(&output[605..], b".example");
+        assert_eq!(analysis.network_safe, 1);
+        assert_eq!(analysis.webkit_gate, policy::M_URL_POLICY_GATE_CHECK_HOOKS);
+    }
 
     #[test]
     fn ffi_parse_roundtrip_and_invalid() {

@@ -5,7 +5,6 @@
 //! semantics (unparseable input never rejects a plugin).
 
 use m_ffi::MError;
-use std::cmp::Ordering;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemverVersion {
@@ -47,17 +46,13 @@ fn parse_int(s: &str) -> Result<i32, MError> {
     Ok(value as i32)
 }
 
-fn split_parts(s: &str, delimiter: char) -> Vec<&str> {
-    s.split(delimiter).collect()
-}
-
 fn validate(str: &str, context: &str) -> Result<(), MError> {
     if str.is_empty() {
         return Err(MError::invalid_input(format!(
             "Empty {context} not allowed"
         )));
     }
-    for part in split_parts(str, '.') {
+    for part in str.split('.') {
         if part.is_empty() {
             return Err(MError::invalid_input(format!(
                 "Empty identifier in {context}: {str}"
@@ -78,7 +73,15 @@ fn validate(str: &str, context: &str) -> Result<(), MError> {
     Ok(())
 }
 
-pub fn parse(version: &str) -> Result<SemverVersion, MError> {
+struct ParsedVersion<'a> {
+    major: i32,
+    minor: i32,
+    patch: i32,
+    prerelease: &'a str,
+    build: &'a str,
+}
+
+fn parse_borrowed(version: &str) -> Result<ParsedVersion<'_>, MError> {
     if version.is_empty() {
         return Err(MError::invalid_input("Empty version string"));
     }
@@ -89,44 +92,57 @@ pub fn parse(version: &str) -> Result<SemverVersion, MError> {
     }
 
     let mut core = version;
-    let mut build = String::new();
-    let mut prerelease = String::new();
+    let mut build = "";
+    let mut prerelease = "";
 
     if let Some(build_pos) = core.find('+') {
         if build_pos == core.len() - 1 {
             return Err(MError::invalid_input("Empty build metadata after '+'"));
         }
-        build = core[build_pos + 1..].to_string();
+        build = &core[build_pos + 1..];
         core = &core[..build_pos];
-        validate(&build, "build metadata")?;
+        validate(build, "build metadata")?;
     }
 
     if let Some(prerelease_pos) = core.find('-') {
         if prerelease_pos == core.len() - 1 {
             return Err(MError::invalid_input("Empty prerelease after '-'"));
         }
-        prerelease = core[prerelease_pos + 1..].to_string();
+        prerelease = &core[prerelease_pos + 1..];
         core = &core[..prerelease_pos];
-        validate(&prerelease, "prerelease")?;
+        validate(prerelease, "prerelease")?;
     }
 
-    let parts = split_parts(core, '.');
-    if parts.len() != 3 {
+    let mut parts = core.split('.');
+    let (Some(major), Some(minor), Some(patch), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
         return Err(MError::invalid_input(
             "Semver requires exactly 3 numeric parts (major.minor.patch)",
         ));
-    }
+    };
 
-    let major = parse_int(parts[0])?;
-    let minor = parse_int(parts[1])?;
-    let patch = parse_int(parts[2])?;
+    let major = parse_int(major)?;
+    let minor = parse_int(minor)?;
+    let patch = parse_int(patch)?;
 
-    Ok(SemverVersion {
+    Ok(ParsedVersion {
         major,
         minor,
         patch,
         prerelease,
         build,
+    })
+}
+
+pub fn parse(version: &str) -> Result<SemverVersion, MError> {
+    let parsed = parse_borrowed(version)?;
+    Ok(SemverVersion {
+        major: parsed.major,
+        minor: parsed.minor,
+        patch: parsed.patch,
+        prerelease: parsed.prerelease.to_owned(),
+        build: parsed.build.to_owned(),
     })
 }
 
@@ -141,13 +157,15 @@ pub fn cmp_prerelease(pre1: &str, pre2: &str) -> Result<i32, MError> {
         return Ok(-1);
     }
 
-    let parts1 = split_parts(pre1, '.');
-    let parts2 = split_parts(pre2, '.');
-    let min_size = std::cmp::min(parts1.len(), parts2.len());
-
-    for i in 0..min_size {
-        let p1 = parts1[i];
-        let p2 = parts2[i];
+    let mut parts1 = pre1.split('.');
+    let mut parts2 = pre2.split('.');
+    loop {
+        let (p1, p2) = match (parts1.next(), parts2.next()) {
+            (Some(p1), Some(p2)) => (p1, p2),
+            (None, None) => return Ok(0),
+            (None, Some(_)) => return Ok(-1),
+            (Some(_), None) => return Ok(1),
+        };
         if p1.is_empty() || p2.is_empty() {
             return Err(MError::invalid_input(
                 "Empty prerelease identifier encountered",
@@ -180,17 +198,11 @@ pub fn cmp_prerelease(pre1: &str, pre2: &str) -> Result<i32, MError> {
             return Ok(if p1 < p2 { -1 } else { 1 });
         }
     }
-
-    Ok(match parts1.len().cmp(&parts2.len()) {
-        Ordering::Less => -1,
-        Ordering::Equal => 0,
-        Ordering::Greater => 1,
-    })
 }
 
 pub fn cmp(v1: &str, v2: &str) -> Result<i32, MError> {
-    let ver1 = parse(v1).map_err(|_| MError::invalid_input("Invalid semver format"))?;
-    let ver2 = parse(v2).map_err(|_| MError::invalid_input("Invalid semver format"))?;
+    let ver1 = parse_borrowed(v1).map_err(|_| MError::invalid_input("Invalid semver format"))?;
+    let ver2 = parse_borrowed(v2).map_err(|_| MError::invalid_input("Invalid semver format"))?;
 
     if ver1.major != ver2.major {
         return Ok(if ver1.major < ver2.major { -1 } else { 1 });
@@ -202,7 +214,7 @@ pub fn cmp(v1: &str, v2: &str) -> Result<i32, MError> {
         return Ok(if ver1.patch < ver2.patch { -1 } else { 1 });
     }
 
-    cmp_prerelease(&ver1.prerelease, &ver2.prerelease)
+    cmp_prerelease(ver1.prerelease, ver2.prerelease)
 }
 
 /// Check whether `version` satisfies a range such as `>=1.2.0` or an exact
@@ -264,6 +276,21 @@ mod tests {
         assert!(parse("2147483648.0.0").is_err());
         assert_eq!(cmp("1.1.0+win", "1.1.0+linux").unwrap(), 0);
         assert_eq!(cmp("1.1.0-beta.10", "1.1.0-beta.9").unwrap(), 1);
+    }
+
+    #[test]
+    fn streaming_prerelease_comparison_preserves_validation_and_short_circuiting() {
+        assert_eq!(cmp_prerelease("alpha", "alpha.").unwrap(), -1);
+        assert_eq!(cmp_prerelease("alpha.", "alpha").unwrap(), 1);
+        assert_eq!(cmp_prerelease("alpha..1", "beta..2").unwrap(), -1);
+        assert!(cmp_prerelease("alpha..1", "alpha..2").is_err());
+        assert!(cmp_prerelease("2147483648", "2147483648").is_err());
+        assert!(cmp_prerelease("9999999999999999999999999999999999999999", "1").is_err());
+        assert_eq!(cmp_prerelease("0001", "1").unwrap(), 0);
+        assert_eq!(
+            cmp("1.2.3-alpha.1+001.02", "1.2.3-alpha.1+003.04").unwrap(),
+            0
+        );
     }
 
     #[test]

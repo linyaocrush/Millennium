@@ -33,10 +33,7 @@
 #include "mep_message.h"
 #include <functional>
 #include <memory>
-#include <mutex>
-#include <shared_mutex>
 #include <string>
-#include <unordered_map>
 
 namespace mep
 {
@@ -45,12 +42,16 @@ using handler_fn = std::function<response_t(const request_t&, const std::shared_
 class router
 {
   public:
+    router();
+    ~router();
+    router(const router&) = delete;
+    router& operator=(const router&) = delete;
+
     void register_handler(const std::string& method, handler_fn handler);
     response_t dispatch(const request_t& request, const std::shared_ptr<client_context>& ctx) const;
 
   private:
-    mutable std::shared_mutex m_mutex;
-    std::unordered_map<std::string, handler_fn> m_handlers;
+    void* m_registry = nullptr;
 };
 
 } // namespace mep

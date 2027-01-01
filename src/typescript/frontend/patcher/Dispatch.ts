@@ -1,6 +1,9 @@
 import { pluginSelf } from '@steambrew/sdk';
 import { CommonPatchTypes, ConditionalControlFlow, ConditionalPatch, ConditionalControlFlowType as ModuleType } from '../types';
 import { settingsManager } from '../utils/settings-manager';
+import { matchesWindow } from './window-matcher';
+
+export { classListMatch } from './window-matcher';
 
 const RESOURCE_LOAD_TIMEOUT_MS = 5000;
 const pendingByDocument = new WeakMap<Document, Set<Promise<void>>>();
@@ -56,9 +59,12 @@ export const DOMModifier = {
 	 * @param id HTMLElement id
 	 */
 	AddStyleSheetFromText: (document: Document, innerStyle: string, id?: string) => {
-		if (document.querySelectorAll(`style[id='${id}']`).length) return;
+		if (id !== undefined && document.getElementById(id)?.tagName === 'STYLE') return;
 
-		document.head.appendChild(Object.assign(document.createElement('style'), { id: id })).innerText = innerStyle;
+		const style = document.createElement('style');
+		if (id !== undefined) style.id = id;
+		style.textContent = innerStyle;
+		document.head.appendChild(style);
 	},
 	/**
 	 * Append a StyleSheet to DOM from loopbackhost or absolute URI
@@ -68,7 +74,7 @@ export const DOMModifier = {
 	AddStyleSheet: (document: Document, localPath: string): Promise<void> => {
 		const task = (async () => {
 			if (!(await settingsManager.whenReady()).general.injectCSS) return;
-			if (document.querySelectorAll(`link[href='${localPath}']`).length) return;
+			if (document.querySelector(`link[href='${localPath}']`)) return;
 
 			const link = Object.assign(document.createElement('link'), {
 				href: localPath,
@@ -87,7 +93,7 @@ export const DOMModifier = {
 	AddJavaScript: (document: Document, localPath: string): Promise<void> => {
 		const task = (async () => {
 			if (!(await settingsManager.whenReady()).general.injectJavascript) return;
-			if (document.querySelectorAll(`script[src='${localPath}'][type='module']`).length) return;
+			if (document.querySelector(`script[src='${localPath}'][type='module']`)) return;
 
 			const script = Object.assign(document.createElement('script'), {
 				src: localPath,
@@ -115,34 +121,22 @@ export function constructThemePath(nativeName: string, relativePath: string) {
 	return ['https://millennium.host/v1/themes', nativeName, relativePath].join('/');
 }
 
-export const classListMatch = (classList: string[], affectee: string) => {
-	for (const classItem in classList) {
-		if (classList[classItem].includes(affectee)) {
-			return true;
-		}
-	}
-	return false;
-};
-
 export const EvaluatePatch = (type: ModuleType, modulePatch: ConditionalControlFlow, documentTitle: string, classList: string[], document: Document) => {
 	if ((modulePatch as any)?.[CommonPatchTypes?.[type]] === undefined) {
 		return;
 	}
 
-	((modulePatch as any)[CommonPatchTypes[type]] as ConditionalPatch).affects.forEach((affectee: string) => {
-		if (!documentTitle.match(affectee) && !classListMatch(classList, affectee)) {
-			return;
-		}
+	const patch = (modulePatch as any)[CommonPatchTypes[type]] as ConditionalPatch;
+	if (!patch.affects.some((affectee) => matchesWindow(affectee, documentTitle, classList))) return;
 
-		switch (type) {
-			case ModuleType.TargetCss: {
-				DOMModifier.AddStyleSheet(document, constructThemePath(pluginSelf.activeTheme.native, (modulePatch as any)[CommonPatchTypes[type]].src));
-				break;
-			}
-			case ModuleType.TargetJs: {
-				DOMModifier.AddJavaScript(document, constructThemePath(pluginSelf.activeTheme.native, (modulePatch as any)[CommonPatchTypes[type]].src));
-				break;
-			}
+	switch (type) {
+		case ModuleType.TargetCss: {
+			DOMModifier.AddStyleSheet(document, constructThemePath(pluginSelf.activeTheme.native, patch.src));
+			break;
 		}
-	});
+		case ModuleType.TargetJs: {
+			DOMModifier.AddJavaScript(document, constructThemePath(pluginSelf.activeTheme.native, patch.src));
+			break;
+		}
+	}
 };

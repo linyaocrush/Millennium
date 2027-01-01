@@ -195,7 +195,11 @@ if(ARM64_MSVC)
 endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/Modules/FindUnwind.cmake)
-if (NOT unwind_FOUND)
+if(WIN32)
+  # Windows uses SEH, not libunwind. Internal unwinding does not preserve
+  # all nonvolatile registers across errors raised by native Lua modules.
+  set(LUAJIT_NO_UNWIND OFF)
+elseif(NOT unwind_FOUND)
   if(${CMAKE_SYSTEM_NAME} STREQUAL Darwin)
     set(LUAJIT_NO_UNWIND OFF)
   else()

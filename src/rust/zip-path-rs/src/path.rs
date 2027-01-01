@@ -17,15 +17,8 @@ pub fn normalize_entry_path(filename: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
 
-    let mut normalized = filename.to_vec();
-    for byte in &mut normalized {
-        if *byte == b'\\' {
-            *byte = b'/';
-        }
-    }
-
-    let mut components: Vec<&[u8]> = Vec::new();
-    for part in normalized.split(|&b| b == b'/') {
+    let mut out = Vec::with_capacity(filename.len());
+    for part in filename.split(|&b| matches!(b, b'/' | b'\\')) {
         if part.is_empty() || part == b"." {
             continue;
         }
@@ -36,21 +29,13 @@ pub fn normalize_entry_path(filename: &[u8]) -> Option<Vec<u8>> {
         if part.contains(&b':') || part.ends_with(b".") || part.ends_with(b" ") {
             return None;
         }
-        components.push(part);
-    }
-
-    if components.is_empty() {
-        return Some(b".".to_vec());
-    }
-
-    let total_len: usize = components.iter().map(|part| part.len()).sum::<usize>()
-        + components.len().saturating_sub(1);
-    let mut out = Vec::with_capacity(total_len);
-    for (index, component) in components.iter().enumerate() {
-        if index > 0 {
+        if !out.is_empty() {
             out.push(b'/');
         }
-        out.extend_from_slice(component);
+        out.extend_from_slice(part);
+    }
+    if out.is_empty() {
+        out.push(b'.');
     }
     Some(out)
 }
@@ -88,12 +73,25 @@ mod tests {
             b"C:/Windows/win.ini",
             b"C:\\Windows\\win.ini",
             b"c:relative",
+            b"a/ok\\../escape",
+            b"a/embedded\0name",
         ] {
             assert!(
                 normalize_entry_path(bad).is_none(),
                 "expected reject: {bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn normalizes_many_mixed_separators_in_one_output_buffer() {
+        let path = format!("{}file", "a/./\\/".repeat(1000));
+        let expected = format!("{}file", "a/".repeat(1000));
+        assert_eq!(
+            normalize_entry_path(path.as_bytes()).unwrap(),
+            expected.as_bytes()
+        );
+        assert_eq!(normalize_entry_path(b"././/./").unwrap(), b".");
     }
 
     #[test]

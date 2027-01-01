@@ -122,6 +122,7 @@ class plugin_manager
     plugin_t get_plugin_internal_metadata(json json, std::filesystem::directory_entry entry);
 
     void refresh_enabled_plugins();
+    std::unordered_set<std::string> enabled_names_snapshot() const;
 
     bool should_log_once(const std::string& key);
 

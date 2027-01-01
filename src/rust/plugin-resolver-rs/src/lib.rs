@@ -35,7 +35,9 @@
 //! All functions are pure and reentrant: there is no global mutable state.
 
 mod deps;
+mod runtime;
 use m_semver as semver;
+pub use runtime::*;
 
 use core::ffi::{c_char, c_void};
 use core::ptr;

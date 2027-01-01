@@ -315,6 +315,41 @@ int32_t m_mep_patch_recorder_add_listener(const uint8_t *plugin,
 // `id` must be an id returned by `add_listener`.
 void m_mep_patch_recorder_remove_listener(int32_t id);
 
+// Create an empty method registry, or return null on allocation failure.
+void *m_mep_router_create(void);
+
+// Register or replace a method, retaining a registry reference to userdata.
+// Returns zero on success; the caller keeps its original reference.
+//
+// # Safety
+//
+// handle must be a live registry. method must be readable for method_len bytes.
+// userdata must be non-null, and retain/release must be thread-safe callbacks
+// that remain valid until every retained handler reference is released.
+int32_t m_mep_router_set_handler(void *handle,
+                                 const uint8_t *method,
+                                 size_t method_len,
+                                 void *userdata,
+                                 MepListenerRetainFn retain,
+                                 MepListenerReleaseFn release);
+
+// Acquire a retained callback holder, or null when no method is registered.
+// No registry lock remains held when this function returns.
+//
+// # Safety
+//
+// handle must be a live registry, and method must be readable. A non-null
+// return must be released once using the holder's supplied release callback.
+void *m_mep_router_acquire_handler(void *handle, const uint8_t *method, size_t method_len);
+
+// Destroy a registry and release all its registered callback references.
+//
+// # Safety
+//
+// handle must be null or an unfreed registry handle. All concurrent registry
+// operations must have finished; acquired callback holders may outlive it.
+void m_mep_router_destroy(void *handle);
+
 // Publish a readiness event to all listeners (and remember it for replay).
 //
 // # Safety

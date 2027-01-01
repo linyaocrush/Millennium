@@ -33,6 +33,74 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
+namespace
+{
+MPluginText text_view(const std::string& text)
+{
+    return { reinterpret_cast<const uint8_t*>(text.data()), text.size() };
+}
+
+std::vector<MPluginText> text_views(const std::vector<std::string>& texts)
+{
+    std::vector<MPluginText> views;
+    views.reserve(texts.size());
+    for (const auto& text : texts) views.push_back(text_view(text));
+    return views;
+}
+
+nlohmann::json evaluate_runtime(const std::vector<plugin_deps::runtime_plugin>& plugins, uint32_t operation, const std::vector<std::string>& query = {})
+{
+    std::vector<std::vector<MPluginText>> required(plugins.size()), optional(plugins.size());
+    std::vector<MPluginRuntimeEntry> entries;
+    entries.reserve(plugins.size());
+    for (size_t index = 0; index < plugins.size(); ++index) {
+        const auto& plugin = plugins[index];
+        required[index] = text_views(plugin.required);
+        optional[index] = text_views(plugin.optional);
+        entries.push_back({ text_view(plugin.name), text_view(plugin.version), required[index].data(), required[index].size(), optional[index].data(),
+                            optional[index].size(), static_cast<uint8_t>(plugin.enabled), static_cast<uint8_t>(plugin.can_defer) });
+    }
+    const auto query_views = text_views(query);
+    struct rust_result
+    {
+        uint8_t* data = nullptr;
+        size_t len = 0;
+        ~rust_result() { m_plugin_resolver_free(data, len); }
+    } result;
+    char error[256] = {};
+    const auto status = m_plugin_runtime_evaluate(entries.data(), entries.size(), operation, query_views.data(), query_views.size(), &result.data, &result.len,
+                                                error, sizeof(error));
+    if (status != 0) throw std::runtime_error(error[0] ? error : "plugin runtime: evaluation failed");
+    const auto parsed = nlohmann::json::parse(result.data, result.data + result.len, nullptr, false);
+    if (!parsed.is_array()) throw std::runtime_error("plugin runtime: invalid result");
+    return parsed;
+}
+} // namespace
+
+std::vector<std::string> plugin_deps::unmet_specs(const std::vector<runtime_plugin>& plugins, const std::vector<std::string>& specs)
+{
+    return evaluate_runtime(plugins, M_PLUGIN_RUNTIME_UNMET, specs).get<std::vector<std::string>>();
+}
+
+std::vector<size_t> plugin_deps::enabled_dependents(const std::vector<runtime_plugin>& plugins, const std::string& name)
+{
+    return evaluate_runtime(plugins, M_PLUGIN_RUNTIME_DEPENDENTS, { name }).get<std::vector<size_t>>();
+}
+
+std::vector<plugin_deps::runtime_removal> plugin_deps::prune_unrunnable(const std::vector<runtime_plugin>& plugins)
+{
+    const auto result = evaluate_runtime(plugins, M_PLUGIN_RUNTIME_PRUNE);
+    std::vector<runtime_removal> removed;
+    removed.reserve(result.size());
+    for (const auto& entry : result) removed.push_back({ entry.at("index").get<size_t>(), entry.at("unmet").get<std::vector<std::string>>() });
+    return removed;
+}
+
+std::vector<size_t> plugin_deps::deferred_frontends(const std::vector<runtime_plugin>& plugins)
+{
+    return evaluate_runtime(plugins, M_PLUGIN_RUNTIME_DEFERRED).get<std::vector<size_t>>();
+}
+
 std::map<std::string, size_t> plugin_deps::index_by_name(const std::vector<std::pair<std::string, std::vector<std::string>>>& plugins)
 {
     /** First occurrence wins when two plugins share a name. */

@@ -3,6 +3,7 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <cstdint>
 #include "millennium/http_hooks.h"
 
 class target_url {
@@ -28,6 +29,10 @@ public:
 
 private:
     bool m_valid = false;
+    bool m_network_safe = false;
+    bool m_js_safe = false;
+    bool m_steam_owned = false;
+    uint8_t m_webkit_gate = 0;
     std::string m_scheme;
     std::string m_host;
     std::string m_raw_url;

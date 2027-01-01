@@ -37,6 +37,36 @@
 
 using plugin_list = std::vector<std::pair<std::string, std::vector<std::string>>>;
 
+TEST_CASE("plugin_deps: runtime rules cross the Rust ABI with original scan order", "[plugin_deps]")
+{
+    const std::vector<plugin_deps::runtime_plugin> plugins = {
+        { "top", "1.0.0", { "mid" }, {}, true, true },
+        { "mid", "1.0.0", { "base@>=2.0.0" }, {}, true, true },
+        { "base", "1.0.0", {}, {}, true, true },
+        { "leaf", "1.0.0", {}, { "mid" }, true, true },
+        { "core", "1.0.0", {}, {}, true, true },
+        { "disabled", "1.0.0", { "base" }, {}, false, true },
+    };
+    CHECK(plugin_deps::unmet_specs(plugins, { "base@>=2.0.0", "missing", "missing", "disabled" }) ==
+          std::vector<std::string>{ "base", "missing", "missing", "disabled" });
+    CHECK(plugin_deps::enabled_dependents(plugins, "base") == std::vector<size_t>{ 1, 0 });
+    CHECK(plugin_deps::deferred_frontends(plugins) == std::vector<size_t>{ 0, 3, 5 });
+    const auto removed = plugin_deps::prune_unrunnable(plugins);
+    REQUIRE(removed.size() == 2);
+    CHECK(removed[0].index == 1);
+    CHECK(removed[0].unmet == std::vector<std::string>{ "base" });
+    CHECK(removed[1].index == 0);
+    CHECK(removed[1].unmet == std::vector<std::string>{ "mid" });
+}
+
+TEST_CASE("plugin_deps: empty runtime graphs are valid", "[plugin_deps]")
+{
+    CHECK(plugin_deps::unmet_specs({}, { "missing" }) == std::vector<std::string>{ "missing" });
+    CHECK(plugin_deps::enabled_dependents({}, "missing").empty());
+    CHECK(plugin_deps::prune_unrunnable({}).empty());
+    CHECK(plugin_deps::deferred_frontends({}).empty());
+}
+
 static std::vector<std::string> ordered_names(const plugin_list& plugins, const std::vector<size_t>& order)
 {
     std::vector<std::string> names;

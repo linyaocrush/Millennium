@@ -19,9 +19,10 @@ function waitForDocument(): Promise<Document> {
 }
 
 function addStyleSheetFromText(document: Document, innerStyle: string, id?: string) {
-	if (document.querySelectorAll(`style[id='${id}']`).length) return;
+	if (id !== undefined && document.getElementById(id)?.tagName === 'STYLE') return;
 
-	const style = Object.assign(document.createElement('style'), { id: id });
+	const style = document.createElement('style');
+	if (id !== undefined) style.id = id;
 	style.textContent = innerStyle;
 	document.head.appendChild(style);
 }

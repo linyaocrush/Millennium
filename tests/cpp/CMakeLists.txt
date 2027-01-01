@@ -4,6 +4,7 @@ set(TEST_SOURCES
   test_target_url.cc
   test_sdk_ready.cc
   plugin_deps_test.cc
+  theme_scan_test.cc
   test_theme_class_remapper.cc
   mep_router_test.cc
   mep_server_test.cc
