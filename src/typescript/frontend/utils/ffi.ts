@@ -46,9 +46,20 @@ import {
 } from '../types';
 import { AppConfig } from './AppConfig';
 import { LogData } from '../settings/logs';
+import type { StoreKind, StoreListResponse, StoreDetailResponse, StoreStatusResponse, StoreUpdatesResponse } from '../settings/store/types';
 
 export const backend = {
 	getSteamPath: ffi<[], string>('Core_GetSteamPath'),
+	store: {
+		list: ffi<[kind: StoreKind, force: boolean], StoreListResponse>('Core_StoreList'),
+		detail: ffi<[kind: StoreKind, id: string, force: boolean], StoreDetailResponse>('Core_StoreDetail'),
+		status: ffi<[], StoreStatusResponse>('Core_StoreStatus'),
+		install: ffi<[kind: StoreKind, id: string], InstallStartResponse>('Core_StoreInstall'),
+		addGithub: ffi<[input: string], InstallStartResponse>('Core_StoreAddGithub'),
+		associate: ffi<[kind: StoreKind, localName: string, input: string], BackendOpResult>('Core_StoreAssociate'),
+		checkUpdates: ffi<[kind: StoreKind, force: boolean], StoreUpdatesResponse>('Core_StoreCheckUpdates'),
+		update: ffi<[id: string], InstallStartResponse>('Core_StoreUpdate'),
+	},
 
 	plugins: {
 		getPlugins: ffi<[], PluginComponent[]>('Core_FindAllPlugins'),

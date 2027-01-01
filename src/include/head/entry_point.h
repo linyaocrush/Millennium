@@ -53,6 +53,10 @@ class file_watcher;
 
 namespace head
 {
+namespace store
+{
+class service;
+}
 class millennium_backend : public std::enable_shared_from_this<millennium_backend>
 {
   public:
@@ -81,6 +85,14 @@ class millennium_backend : public std::enable_shared_from_this<millennium_backen
     builtin_payload Core_FindAllThemes(const builtin_payload& args);
     builtin_payload Core_FindAllPlugins(const builtin_payload& args);
     builtin_payload Core_GetEnvironmentVar(const builtin_payload& args);
+    builtin_payload Core_StoreList(const builtin_payload& args);
+    builtin_payload Core_StoreDetail(const builtin_payload& args);
+    builtin_payload Core_StoreStatus(const builtin_payload& args);
+    builtin_payload Core_StoreInstall(const builtin_payload& args);
+    builtin_payload Core_StoreAddGithub(const builtin_payload& args);
+    builtin_payload Core_StoreAssociate(const builtin_payload& args);
+    builtin_payload Core_StoreCheckUpdates(const builtin_payload& args);
+    builtin_payload Core_StoreUpdate(const builtin_payload& args);
     builtin_payload Core_GetBackendConfig(const builtin_payload& args);
     builtin_payload Core_SetBackendConfig(const builtin_payload& args);
 
@@ -134,6 +146,7 @@ class millennium_backend : public std::enable_shared_from_this<millennium_backen
     void set_ipc_main(std::shared_ptr<ipc_main> ipc_main);
 
   private:
+    std::shared_ptr<store::service> m_store;
     std::shared_ptr<ipc_main> m_ipc_main;
     std::shared_ptr<plugin_manager> m_plugin_manager;
     std::shared_ptr<millennium_updater> m_millennium_updater;

@@ -39,6 +39,8 @@ export interface AppConfig {
 		onMillenniumUpdate: OnMillenniumUpdate;
 		millenniumUpdateChannel: MillenniumUpdateChannel;
 		shouldShowThemePluginUpdateNotifications: boolean;
+		storeInstallNotifications: boolean;
+		storeIncludePrereleases: boolean;
 		accentColor: SystemAccentColor;
 	};
 	misc: {

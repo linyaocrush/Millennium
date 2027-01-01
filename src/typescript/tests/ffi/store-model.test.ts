@@ -3,15 +3,38 @@ import { filterStoreItems, operationForItem, reconcileStoreItems, unlistedInstal
 import type { StoreInstalled, StoreItem, StoreOperation } from '../../frontend/settings/store/types';
 
 const item = (overrides: Partial<StoreItem> = {}): StoreItem => ({
-	id: 'official-example', kind: 'plugin', name: 'Example', author: 'Author', description: 'A useful package', downloads: 15, tags: ['utility'],
-	image: '', owner: 'Owner', repo: 'Example', pluginName: 'example', updatedAt: '2026-12-01T00:00:00Z', official: true, webUrl: '', githubUrl: '', ...overrides,
+	id: 'official-example',
+	kind: 'plugin',
+	name: 'Example',
+	author: 'Author',
+	description: 'A useful package',
+	downloads: 15,
+	tags: ['utility'],
+	image: '',
+	owner: 'Owner',
+	repo: 'Example',
+	pluginName: 'example',
+	updatedAt: '2026-12-01T00:00:00Z',
+	official: true,
+	webUrl: '',
+	githubUrl: '',
+	...overrides,
 });
 const installed: StoreInstalled = { kind: 'plugin', localName: 'example', name: 'Example', owner: 'owner', repo: 'example', pluginName: 'example', enabled: true };
 
 test('a local uninstall clears cached installed and update flags on the next snapshot', () => {
 	const cached = item({ installed: true, updateAvailable: true });
-	expect(reconcileStoreItems([cached], [item({ updateAvailable: true })], [installed], 'plugin')[0]).toMatchObject({ installed: true, enabled: true, updateAvailable: true });
-	expect(reconcileStoreItems([cached], [item({ updateAvailable: true })], [], 'plugin')[0]).toMatchObject({ installed: false, enabled: undefined, updateAvailable: false, localName: undefined });
+	expect(reconcileStoreItems([cached], [item({ updateAvailable: true })], [installed], 'plugin')[0]).toMatchObject({
+		installed: true,
+		enabled: true,
+		updateAvailable: true,
+	});
+	expect(reconcileStoreItems([cached], [item({ updateAvailable: true })], [], 'plugin')[0]).toMatchObject({
+		installed: false,
+		enabled: undefined,
+		updateAvailable: false,
+		localName: undefined,
+	});
 });
 
 test('a previously unreviewed repository moves to its official catalog entry without duplication', () => {
@@ -32,7 +55,10 @@ test('unlisted plugins remain visible without a source and core stays hidden', (
 });
 
 test('search, tags, installation filters and sorting compose without mutating the catalog', () => {
-	const original = [item({ name: 'Beta', downloads: 100, installed: true }), item({ id: 'alpha', name: 'Alpha', downloads: 1, installed: false, updatedAt: '2026-12-02T00:00:00Z' })];
+	const original = [
+		item({ name: 'Beta', downloads: 100, installed: true }),
+		item({ id: 'alpha', name: 'Alpha', downloads: 1, installed: false, updatedAt: '2026-12-02T00:00:00Z' }),
+	];
 	expect(filterStoreItems(original, 'AUTHOR package', 'installed', 'utility', 'popular').map((entry) => entry.name)).toEqual(['Beta']);
 	expect(filterStoreItems(original, '', 'all', '', 'newest').map((entry) => entry.name)).toEqual(['Alpha', 'Beta']);
 	expect(filterStoreItems(original, '', 'uninstalled', '', 'name').map((entry) => entry.name)).toEqual(['Alpha']);

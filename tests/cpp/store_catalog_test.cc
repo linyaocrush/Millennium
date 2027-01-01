@@ -10,43 +10,53 @@ namespace
 {
 json plugin_detail()
 {
-    return { { "id", "abcdefghijkl" },
-             { "pluginJson", { { "name", "example" }, { "common_name", "Example" }, { "author", "Author" } } },
-             { "hasValidBuild", true },
-             { "downloadUrl", "/api/v1/plugins/download?id=abcdefghijkl&n=example.star" },
-             { "fileSize", 1024 } };
+    return {
+        { "id",            "abcdefghijkl"                                                                  },
+        { "pluginJson",    { { "name", "example" }, { "common_name", "Example" }, { "author", "Author" } } },
+        { "hasValidBuild", true                                                                            },
+        { "downloadUrl",   "/api/v1/plugins/download?id=abcdefghijkl&n=example.star"                       },
+        { "fileSize",      1024                                                                            }
+    };
 }
 
 json theme_detail()
 {
-    return { { "id", "abcdefghijklmnopqrst" },
-             { "name", "Theme" },
-             { "skin_data", { { "github", { { "owner", "author" }, { "repo_name", "theme" } } } } },
-             { "downloads", 42 },
-             { "tags", { "dark", { { "name", "minimal" } } } } };
+    return {
+        { "id",        "abcdefghijklmnopqrst"                                                },
+        { "name",      "Theme"                                                               },
+        { "skin_data", { { "github", { { "owner", "author" }, { "repo_name", "theme" } } } } },
+        { "downloads", 42                                                                    },
+        { "tags",      { "dark", { { "name", "minimal" } } }                                 }
+    };
 }
 } // namespace
 
 TEST_CASE("Store parses public theme and plugin metadata", "[store][catalog]")
 {
-    const auto themes = head::store::parse_catalog("theme", { { "data", json::array({ theme_detail() }) } });
+    const auto themes = head::store::parse_catalog("theme", {
+                                                                { "data", json::array({ theme_detail() }) }
+    });
     REQUIRE(themes.size() == 1);
     CHECK(themes[0]["owner"] == "author");
     CHECK(themes[0]["repo"] == "theme");
     CHECK(themes[0]["tags"] == json::array({ "dark", "minimal" }));
     CHECK(themes[0]["downloads"] == 42);
     CHECK(themes[0]["official"] == true);
+    CHECK(themes[0]["webUrl"] == "https://steambrew.app/theme?id=abcdefghijklmnopqrst");
     const auto plugin = head::store::parse_detail("plugin", "abcdefghijkl", plugin_detail());
     CHECK(plugin["name"] == "Example");
     CHECK(plugin["pluginName"] == "example");
     CHECK(plugin["author"] == "Author");
     CHECK(plugin["size"] == 1024);
+    CHECK(plugin["webUrl"] == "https://steambrew.app/plugin?id=abcdefghijkl");
 }
 
 TEST_CASE("Store rejects malformed and unsafe catalog responses", "[store][catalog]")
 {
     CHECK_THROWS(head::store::parse_catalog("theme", json::object()));
-    CHECK_THROWS(head::store::parse_catalog("theme", { { "error", "failed" } }));
+    CHECK_THROWS(head::store::parse_catalog("theme", {
+                                                         { "error", "failed" }
+    }));
     CHECK_THROWS(head::store::parse_catalog("plugin", json::array({ "invalid" })));
     CHECK_THROWS(head::store::parse_detail("plugin", "../../etc", plugin_detail()));
     CHECK_THROWS(head::store::parse_detail("plugin", "other", plugin_detail()));
@@ -61,14 +71,13 @@ TEST_CASE("Store rejects malformed and unsafe catalog responses", "[store][catal
 TEST_CASE("Store parses the public v2 theme statistics and commit envelope", "[store][catalog]")
 {
     const json response = {
-        { "name", "BlueArchive" },
-        { "description", "BlueArchive Steam theme" },
-        { "read_me", "# Theme\n<img src=\"https://raw.githubusercontent.com/author/theme/main/cover.png\" width=\"711px\">" },
-        { "header_image", "https://raw.githubusercontent.com/author/theme/main/cover.png" },
-        { "commit_data", { { "oid", "7255a0e4da66cab3845adec6bc1fab999e06afe7" }, { "committedDate", "2026-12-20T19:18:14Z" } } },
-        { "data", { { "id", "1wwKwvHrFuzMs7Kb1Uzu" }, { "download", 39188 }, { "github", { { "owner", "author" }, { "repo", "theme" } } } } },
-        { "skin_data", { { "name", "BlueArchive" }, { "author", "Author" }, { "tags", { "Blue", "Light" } },
-                            { "github", { { "owner", "author" }, { "repo_name", "theme" } } } } }
+        { "name",         "BlueArchive"                                                                                                                                             },
+        { "description",  "BlueArchive Steam theme"                                                                                                                                 },
+        { "read_me",      "# Theme\n<img src=\"https://raw.githubusercontent.com/author/theme/main/cover.png\" width=\"711px\">"                                                    },
+        { "header_image", "https://raw.githubusercontent.com/author/theme/main/cover.png"                                                                                           },
+        { "commit_data",  { { "oid", "7255a0e4da66cab3845adec6bc1fab999e06afe7" }, { "committedDate", "2026-12-20T19:18:14Z" } }                                                    },
+        { "data",         { { "id", "1wwKwvHrFuzMs7Kb1Uzu" }, { "download", 39188 }, { "github", { { "owner", "author" }, { "repo", "theme" } } } }                                 },
+        { "skin_data",    { { "name", "BlueArchive" }, { "author", "Author" }, { "tags", { "Blue", "Light" } }, { "github", { { "owner", "author" }, { "repo_name", "theme" } } } } }
     };
     const auto list = head::store::parse_catalog("theme", json::array({ response }));
     REQUIRE(list.size() == 1);
@@ -95,7 +104,10 @@ TEST_CASE("Store preserves the public plugin repository and full download identi
     response["commitId"] = "latest-commit";
     response["readme"] = "# Example";
     response["downloadUrl"] = "/api/v1/plugins/download/?id=e0c2bd7fc690f0904b458372dff88d00072b4798&n=Custom-buttons.star";
-    catalog data([&](const std::string&) { return response.dump(); });
+    catalog data([&](const std::string&)
+    {
+        return response.dump();
+    });
     const auto item = data.resolve_install("plugin", "abcdefghijkl");
     CHECK(item["owner"] == "author");
     CHECK(item["repo"] == "Custom-buttons");
@@ -110,7 +122,8 @@ TEST_CASE("Store caches results and preserves stale catalog on refresh failure",
 {
     int requests = 0;
     bool fail = false;
-    catalog data([&](const std::string& url) {
+    catalog data([&](const std::string& url)
+    {
         ++requests;
         CHECK(url == "https://steambrew.app/api/v2");
         if (fail) throw std::runtime_error("HTTP 503");
@@ -130,7 +143,8 @@ TEST_CASE("Store caches results and preserves stale catalog on refresh failure",
 TEST_CASE("Store resolves official downloads server side and rejects external URLs", "[store][catalog]")
 {
     auto detail = plugin_detail();
-    catalog data([&](const std::string& url) {
+    catalog data([&](const std::string& url)
+    {
         CHECK(url == "https://steambrew.app/api/v1/plugin/abcdefghijkl");
         return detail.dump();
     });
@@ -147,10 +161,16 @@ TEST_CASE("Store resolves official downloads server side and rejects external UR
 
 TEST_CASE("Store obtains README from fixed GitHub metadata route", "[store][catalog]")
 {
-    catalog data([](const std::string& url) {
+    catalog data([](const std::string& url)
+    {
         if (url == "https://steambrew.app/api/v2/details/abcdefghijklmnopqrst") return theme_detail().dump();
         CHECK(url == "https://api.github.com/repos/author/theme/readme");
-        return json({ { "encoding", "base64" }, { "content", "IyBU\naGVtZQ==\n" }, { "path", "docs/README.md" } }).dump();
+        return json({
+                        { "encoding", "base64"           },
+                        { "content",  "IyBU\naGVtZQ==\n" },
+                        { "path",     "docs/README.md"   }
+        })
+            .dump();
     });
     const auto detail = data.detail("theme", "abcdefghijklmnopqrst");
     CHECK(detail["readme"] == "# Theme");
@@ -160,7 +180,8 @@ TEST_CASE("Store obtains README from fixed GitHub metadata route", "[store][cata
 TEST_CASE("Store uses the official download counter endpoint", "[store][catalog]")
 {
     int requests = 0;
-    catalog data([&](const std::string& url) {
+    catalog data([&](const std::string& url)
+    {
         ++requests;
         CHECK(url == "https://steambrew.app/api/bump/plugin/abcdefghijkl");
         return std::string("{\"success\":true}");
@@ -173,14 +194,22 @@ TEST_CASE("Store uses the official download counter endpoint", "[store][catalog]
 
 TEST_CASE("Store rejects malformed README encoding and oversized responses", "[store][catalog]")
 {
-    catalog data([](const std::string& url) {
+    catalog data([](const std::string& url)
+    {
         if (url.starts_with("https://steambrew.app/")) return theme_detail().dump();
-        return json({ { "encoding", "base64" }, { "content", "====" } }).dump();
+        return json({
+                        { "encoding", "base64" },
+                        { "content",  "===="   }
+        })
+            .dump();
     });
     const auto detail = data.detail("theme", "abcdefghijklmnopqrst");
     CHECK(detail["readme"] == "");
     CHECK(detail.contains("readmeError"));
-    catalog oversized([](const std::string&) { return std::string(8 * 1024 * 1024 + 1, 'x'); });
+    catalog oversized([](const std::string&)
+    {
+        return std::string(8 * 1024 * 1024 + 1, 'x');
+    });
     CHECK(oversized.list("theme")["stale"] == true);
     CHECK(oversized.list("theme")["items"].empty());
 }

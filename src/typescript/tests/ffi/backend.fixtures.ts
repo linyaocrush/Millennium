@@ -33,6 +33,38 @@ import { backend } from '../../frontend/utils/ffi';
 import { ColorType, MillenniumUpdateChannel, OnMillenniumUpdate, OSType } from '../../frontend/types';
 
 export const fixtures: BackendFixtures<typeof backend> = {
+	store: {
+		list: { route: 'Core_StoreList', args: ['theme', false], response: { items: [], stale: false } },
+		detail: {
+			route: 'Core_StoreDetail',
+			args: ['theme', 'test-id', false],
+			response: {
+				id: 'test-id',
+				kind: 'theme',
+				name: 'Example',
+				author: 'Owner',
+				description: 'A theme',
+				downloads: 42,
+				tags: ['minimal'],
+				image: '',
+				owner: 'owner',
+				repo: 'repo',
+				pluginName: '',
+				updatedAt: '2027-01-01',
+				official: true,
+				webUrl: 'https://steambrew.app/theme?id=test-id',
+				githubUrl: 'https://github.com/owner/repo',
+				readme: '# Example',
+				readmeBaseUrl: 'https://raw.githubusercontent.com/owner/repo/main/',
+			},
+		},
+		status: { route: 'Core_StoreStatus', args: [], response: { items: [], operations: [] } },
+		install: { route: 'Core_StoreInstall', args: ['theme', 'test-id'], response: { success: true, started: true, opId: 22 } },
+		addGithub: { route: 'Core_StoreAddGithub', args: ['owner/repo'], response: { success: true, started: true, opId: 23 } },
+		associate: { route: 'Core_StoreAssociate', args: ['plugin', 'example', 'owner/repo'], response: { success: true } },
+		checkUpdates: { route: 'Core_StoreCheckUpdates', args: ['plugin', true], response: { items: [] } },
+		update: { route: 'Core_StoreUpdate', args: ['github:owner/repo'], response: { success: true, started: true, opId: 24 } },
+	},
 	getSteamPath: {
 		route: 'Core_GetSteamPath',
 		args: [],

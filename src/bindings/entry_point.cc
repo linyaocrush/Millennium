@@ -34,6 +34,7 @@
 #include "mep/crash_event_bus.h"
 #include "mep/log_normalize.h"
 #include "head/scan.h"
+#include "head/store.h"
 #include "head/theme_cfg.h"
 #include "head/webkit.h"
 
@@ -86,6 +87,7 @@ void head::millennium_backend::init()
 
     m_theme_webkit_mgr = std::make_shared<theme_webkit_mgr>(m_plugin_manager, m_network_hook_ctl);
     m_theme_config = std::make_shared<theme_config_store>(m_plugin_manager, m_theme_webkit_mgr);
+    m_store = std::make_shared<store::service>(m_plugin_manager, m_updater, m_theme_config);
 
     auto theme_config = m_theme_config;
     m_network_hook_ctl->set_dynamic_css_provider([theme_config]() -> std::pair<std::string, std::string>
@@ -115,6 +117,14 @@ head::millennium_backend::millennium_backend(std::shared_ptr<network_hook_ctl> n
         register_function(Core_GetSteamPath),
         register_function(Core_FindAllThemes),
         register_function(Core_FindAllPlugins),
+        register_function(Core_StoreList, "kind", "force"),
+        register_function(Core_StoreDetail, "kind", "id", "force"),
+        register_function(Core_StoreStatus),
+        register_function(Core_StoreInstall, "kind", "id"),
+        register_function(Core_StoreAddGithub, "input"),
+        register_function(Core_StoreAssociate, "kind", "localName", "input"),
+        register_function(Core_StoreCheckUpdates, "kind", "force"),
+        register_function(Core_StoreUpdate, "id"),
         register_function(Core_GetEnvironmentVar, "variable"),
         register_function(Core_GetBackendConfig),
         register_function(Core_SetBackendConfig, "config", "skipPropagation"),
@@ -315,6 +325,38 @@ builtin_payload head::millennium_backend::Core_GetEnvironmentVar(const builtin_p
 {
     return platform::environment::get(args["variable"]);
 }
+builtin_payload head::millennium_backend::Core_StoreList(const builtin_payload& args)
+{
+    return m_store->list(args.at("kind"), args.value("force", false));
+}
+builtin_payload head::millennium_backend::Core_StoreDetail(const builtin_payload& args)
+{
+    return m_store->detail(args.at("kind"), args.at("id"), args.value("force", false));
+}
+builtin_payload head::millennium_backend::Core_StoreStatus(const builtin_payload&)
+{
+    return m_store->status();
+}
+builtin_payload head::millennium_backend::Core_StoreInstall(const builtin_payload& args)
+{
+    return m_store->install(args.at("kind"), args.at("id"));
+}
+builtin_payload head::millennium_backend::Core_StoreAddGithub(const builtin_payload& args)
+{
+    return m_store->add_github(args.at("input"));
+}
+builtin_payload head::millennium_backend::Core_StoreAssociate(const builtin_payload& args)
+{
+    return m_store->associate(args.at("kind"), args.at("localName"), args.at("input"));
+}
+builtin_payload head::millennium_backend::Core_StoreCheckUpdates(const builtin_payload& args)
+{
+    return m_store->check_updates(args.at("kind"), args.value("force", false));
+}
+builtin_payload head::millennium_backend::Core_StoreUpdate(const builtin_payload& args)
+{
+    return m_store->update(args.at("id"));
+}
 builtin_payload head::millennium_backend::Core_GetBackendConfig(const builtin_payload&)
 {
     auto cfg = CONFIG.get_all();
@@ -415,6 +457,7 @@ builtin_payload head::millennium_backend::Core_InstallTheme(const builtin_payloa
             if (auto theme_updater = theme_updater_weak.lock()) {
                 auto result = theme_updater->install_theme(themeConfig, repo, owner);
                 bool success = result.value("success", false);
+                if (success) updater->invalidate_library();
                 if (!success) {
                     updater->dispatch_progress(result.value("message", "Install failed"), 0, true, false);
                 }
@@ -437,7 +480,17 @@ builtin_payload head::millennium_backend::Core_InstallTheme(const builtin_payloa
 builtin_payload head::millennium_backend::Core_UninstallTheme(const builtin_payload& args)
 {
     if (auto theme_updater = m_updater->get_theme_updater().lock()) {
-        return theme_updater->uninstall_theme(m_theme_config, args["repo"], args["owner"]);
+        auto theme = theme_updater->get_theme_from_github(args["repo"], args["owner"]);
+        auto result = theme_updater->uninstall_theme(m_theme_config, args["repo"], args["owner"]);
+        if (result.value("success", false)) {
+            m_updater->invalidate_library();
+            try {
+                if (theme && theme->contains("native")) m_store->forget("theme", theme->at("native"));
+            } catch (const std::exception& error) {
+                logger.warn("Store source cleanup failed: {}", error.what());
+            }
+        }
+        return result;
     }
 
     LOG_ERROR("Failed to lock theme_updater, it likely shutdown.");
@@ -563,6 +616,7 @@ builtin_payload head::millennium_backend::Core_InstallPlugin(const builtin_paylo
             if (auto plugin_updater = plugin_updater_weak.lock()) {
                 auto result = plugin_updater->install_plugin(download_url, total_size);
                 bool success = result.value("success", false);
+                if (success) updater->invalidate_library();
                 if (!success) {
                     updater->dispatch_progress(result.value("error", "Install failed"), 0, true, false);
                 }
@@ -616,7 +670,16 @@ builtin_payload head::millennium_backend::Core_UninstallPlugin(const builtin_pay
             return false;
         }
 
-        return plugin_updater->uninstall_plugin(plugin_name);
+        const bool success = plugin_updater->uninstall_plugin(plugin_name);
+        if (success) {
+            m_updater->invalidate_library();
+            try {
+                m_store->forget("plugin", plugin_name);
+            } catch (const std::exception& error) {
+                logger.warn("Store source cleanup failed: {}", error.what());
+            }
+        }
+        return success;
     }
 
     LOG_ERROR("Failed to lock plugin_updater, it likely shutdown.");

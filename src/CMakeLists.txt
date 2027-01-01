@@ -75,6 +75,10 @@ set(SOURCE_FILES
     bindings/library_updater.cc
     bindings/plugin_mgr.cc
     bindings/scan.cc
+    bindings/store.cc
+    bindings/store_catalog.cc
+    bindings/store_github.cc
+    bindings/store_state.cc
     bindings/sys_accent_col.cc
     bindings/theme_cfg.cc
     bindings/theme_mgr.cc

@@ -35,6 +35,8 @@
 #include <string>
 #include <tuple>
 #include <atomic>
+#include <cstddef>
+#include <stdexcept>
 
 #define MILLENNIUM_USERAGENT "Millennium/" MILLENNIUM_VERSION
 
@@ -44,6 +46,7 @@ struct DownloadData
     size_t downloaded;
     std::function<void(size_t, size_t)> progressCallback;
     size_t totalSize;
+    size_t maxBytes;
 };
 
 class HttpError : public std::runtime_error
@@ -56,8 +59,8 @@ class HttpError : public std::runtime_error
 
 namespace Http
 {
-std::string Get(const char* url, bool retry = true, const long timeout = 10L, const std::atomic<bool>* cancel = nullptr);
+std::string Get(const char* url, bool retry = true, const long timeout = 10L, const std::atomic<bool>* cancel = nullptr, size_t max_bytes = 16 * 1024 * 1024);
 std::string Post(const char* url, const std::string& postData, bool retry = true);
 void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, const std::filesystem::path& destPath, std::function<void(size_t, size_t)> progressCallback,
-                          const std::atomic<bool>* cancel = nullptr);
+                          const std::atomic<bool>* cancel = nullptr, size_t max_bytes = 512 * 1024 * 1024);
 } // namespace Http

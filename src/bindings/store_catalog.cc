@@ -46,8 +46,7 @@ void check_error(const json& response)
 {
     if (!response.is_object()) return;
     const auto error = response.find("error");
-    if ((error != response.end() && !error->is_null() && *error != false && *error != "") ||
-        (response.contains("success") && response["success"] == false)) {
+    if ((error != response.end() && !error->is_null() && *error != false && *error != "") || (response.contains("success") && response["success"] == false)) {
         throw std::runtime_error("The store returned an error");
     }
 }
@@ -55,7 +54,10 @@ void check_error(const json& response)
 bool safe_git_component(const std::string& value)
 {
     return !value.empty() && value.size() <= 100 && value != "." && value != ".." &&
-           std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isalnum(c) || c == '-' || c == '_' || c == '.'; });
+           std::all_of(value.begin(), value.end(), [](unsigned char c)
+    {
+        return std::isalnum(c) || c == '-' || c == '_' || c == '.';
+    });
 }
 
 bool safe_plugin_name(const std::string& value)
@@ -98,9 +100,7 @@ json normalize(const std::string& kind, const json& raw, const std::string& supp
     if (author.empty()) author = text(object_field(raw, "author"), { "name", "username", "login" });
     auto description = text(raw, { "description", "short_description", "shortDescription" });
     if (description.empty()) description = text(metadata, { "description" });
-    const auto& github = metadata.contains("github") ? object_field(metadata, "github")
-                         : raw.contains("github")  ? object_field(raw, "github")
-                                                    : object_field(statistics, "github");
+    const auto& github = metadata.contains("github") ? object_field(metadata, "github") : raw.contains("github") ? object_field(raw, "github") : object_field(statistics, "github");
     auto owner = text(github, { "owner" }, 100);
     auto repo = text(github, { "repo_name", "repo", "name" }, 100);
     if (owner.empty()) owner = text(raw, { "repoOwner", "github_owner", "githubOwner" }, 100);
@@ -128,29 +128,32 @@ json normalize(const std::string& kind, const json& raw, const std::string& supp
     if (updated_at.empty()) updated_at = text(commit_data, { "committedDate" });
     auto downloads = positive_number(raw, { "downloads", "download_count", "downloadCount" });
     if (downloads == 0) downloads = positive_number(statistics, { "download" });
-    return { { "id", id },
-             { "kind", kind },
-             { "name", name },
-             { "author", author },
-             { "description", description },
-             { "downloads", downloads },
-             { "tags", tags },
-             { "image", image },
-             { "owner", owner },
-             { "repo", repo },
-             { "pluginName", plugin_name },
-             { "updatedAt", updated_at },
-             { "initCommitId", text(raw, { "initCommitId" }, 128) },
-             { "official", true },
-             { "webUrl", kOrigin + (kind == "theme" ? "/themes?theme=" : "/plugins?plugin=") + id },
-             { "githubUrl", owner.empty() ? "" : "https://github.com/" + owner + "/" + repo } };
+    return {
+        { "id", id },
+        { "kind", kind },
+        { "name", name },
+        { "author", author },
+        { "description", description },
+        { "downloads", downloads },
+        { "tags", tags },
+        { "image", image },
+        { "owner", owner },
+        { "repo", repo },
+        { "pluginName", plugin_name },
+        { "updatedAt", updated_at },
+        { "initCommitId", text(raw, { "initCommitId" }, 128) },
+        { "official", true },
+        { "webUrl", kOrigin + (kind == "theme" ? "/theme?id=" : "/plugin?id=") + id },
+        { "githubUrl", owner.empty() ? "" : "https://github.com/" + owner + "/" + repo }
+    };
 }
 
 json read_json(const catalog::transport& get, const std::string& url)
 {
     const auto body = get(url);
     if (body.size() > kMaxResponse) throw std::runtime_error("Store response exceeds size limit");
-    return json::parse(body, [](int depth, json::parse_event_t, json&) {
+    return json::parse(body, [](int depth, json::parse_event_t, json&)
+    {
         if (depth > 64) throw std::runtime_error("Store response nesting exceeds limit");
         return true;
     });
@@ -193,7 +196,10 @@ std::string decode_base64(const std::string& value)
 bool valid_catalog_id(const std::string& id)
 {
     return !id.empty() && id.size() <= 128 &&
-           std::all_of(id.begin(), id.end(), [](unsigned char c) { return std::isalnum(c) || c == '-' || c == '_'; });
+           std::all_of(id.begin(), id.end(), [](unsigned char c)
+    {
+        return std::isalnum(c) || c == '-' || c == '_';
+    });
 }
 
 json parse_catalog(const std::string& kind, const json& response)
@@ -221,7 +227,8 @@ json parse_catalog(const std::string& kind, const json& response)
     }
     if (!entries->is_array() || entries->size() > 10000) throw std::runtime_error("Invalid store catalog response");
     json items = json::array();
-    for (const auto& entry : *entries) items.push_back(normalize(kind, entry));
+    for (const auto& entry : *entries)
+        items.push_back(normalize(kind, entry));
     return items;
 }
 
@@ -248,7 +255,11 @@ json parse_detail(const std::string& kind, const std::string& id, const json& re
 
 catalog::catalog(transport get) : m_get(std::move(get))
 {
-    if (!m_get) m_get = [](const std::string& url) { return Http::Get(url.c_str(), true, 8, nullptr, kMaxResponse); };
+    if (!m_get)
+        m_get = [](const std::string& url)
+        {
+            return Http::Get(url.c_str(), true, 8, nullptr, kMaxResponse);
+        };
 }
 
 json catalog::list(const std::string& kind, bool force)
@@ -258,15 +269,25 @@ json catalog::list(const std::string& kind, bool force)
     const auto key = "list/" + kind;
     const auto cached = m_cache.find(key);
     if (!force && cached != m_cache.end() && std::chrono::steady_clock::now() - cached->second.fetched < kCacheLifetime) {
-        return { { "items", cached->second.value }, { "stale", false } };
+        return {
+            { "items", cached->second.value },
+            { "stale", false                }
+        };
     }
     try {
         const auto url = kOrigin + (kind == "theme" ? "/api/v2" : "/api/v1/plugins");
         auto items = parse_catalog(kind, read_json(m_get, url));
         m_cache[key] = { items, std::chrono::steady_clock::now() };
-        return { { "items", items }, { "stale", false } };
+        return {
+            { "items", items },
+            { "stale", false }
+        };
     } catch (const std::exception& error) {
-        return { { "items", cached == m_cache.end() ? json::array() : cached->second.value }, { "stale", true }, { "error", error.what() } };
+        return {
+            { "items", cached == m_cache.end() ? json::array() : cached->second.value },
+            { "stale", true                                                           },
+            { "error", error.what()                                                   }
+        };
     }
 }
 
@@ -296,7 +317,10 @@ json catalog::detail(const std::string& kind, const std::string& id, bool force)
         }
     }
     if (m_cache.size() >= 34 && cached == m_cache.end()) {
-        const auto oldest = std::min_element(m_cache.begin(), m_cache.end(), [](const auto& left, const auto& right) { return left.second.fetched < right.second.fetched; });
+        const auto oldest = std::min_element(m_cache.begin(), m_cache.end(), [](const auto& left, const auto& right)
+        {
+            return left.second.fetched < right.second.fetched;
+        });
         m_cache.erase(oldest);
     }
     m_cache[key] = { result, std::chrono::steady_clock::now() };

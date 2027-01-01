@@ -28,28 +28,31 @@ export function monitorStoreOperation(opId: number, name: string, update: boolea
 	}
 	const operation = { callbacks: new Set([onSettled]), complete: false };
 	monitored.set(opId, operation);
-	void waitForInstallerComplete(opId, () => {}, 600_000).then(async (success) => {
-		if (!success || alreadyCompleted(opId)) return;
-		try {
-		await settingsManager.whenReady();
-		if (settingsManager.getConfig().general.storeInstallNotifications !== false) {
-			toaster.toast({
-				title: update ? locale.storeUpdateComplete : locale.storeInstallComplete,
-				body: formatString(update ? locale.storeUpdatedBody : locale.storeInstalledBody, name),
-				logo: <IconsModule.Download />,
-				onClick: () => Navigation.Navigate('/millennium/settings/store'),
-			});
-		}
-		} catch {
-			// A failed toast must not prevent a successfully updated package from reloading.
-		}
-		if (update) SteamClient.Browser.RestartJSContext();
-	}).catch(() => {
-		// The persistent backend operation remains visible when a progress subscription times out.
-	}).finally(() => {
-		operation.complete = true;
-		const callbacks = [...operation.callbacks];
-		operation.callbacks.clear();
-		for (const callback of callbacks) callback();
-	});
+	void waitForInstallerComplete(opId, () => {}, 600_000)
+		.then(async (success) => {
+			if (!success || alreadyCompleted(opId)) return;
+			try {
+				await settingsManager.whenReady();
+				if (settingsManager.getConfig().general.storeInstallNotifications !== false) {
+					toaster.toast({
+						title: update ? locale.storeUpdateComplete : locale.storeInstallComplete,
+						body: formatString(update ? locale.storeUpdatedBody : locale.storeInstalledBody, name),
+						logo: <IconsModule.Download />,
+						onClick: () => Navigation.Navigate('/millennium/settings/store'),
+					});
+				}
+			} catch {
+				// A failed toast must not prevent a successfully updated package from reloading.
+			}
+			if (update) SteamClient.Browser.RestartJSContext();
+		})
+		.catch(() => {
+			// The persistent backend operation remains visible when a progress subscription times out.
+		})
+		.finally(() => {
+			operation.complete = true;
+			const callbacks = [...operation.callbacks];
+			operation.callbacks.clear();
+			for (const callback of callbacks) callback();
+		});
 }

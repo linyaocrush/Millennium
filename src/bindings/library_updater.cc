@@ -106,6 +106,13 @@ bool head::library_updater::has_checked_for_updates() const
     return m_has_checked_for_updates;
 }
 
+void head::library_updater::invalidate_library()
+{
+    std::lock_guard lock(m_updates_mutex);
+    ++m_library_revision;
+    cached_updates.reset();
+}
+
 std::optional<json> head::library_updater::fetch_updates_from_network()
 {
     try {

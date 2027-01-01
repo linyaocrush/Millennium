@@ -1,4 +1,11 @@
-const IMAGE_HOSTS = new Set(['raw.githubusercontent.com', 'user-images.githubusercontent.com', 'private-user-images.githubusercontent.com', 'avatars.githubusercontent.com', 'cdn.steambrew.app', 'steambrew.app']);
+const IMAGE_HOSTS = new Set([
+	'raw.githubusercontent.com',
+	'user-images.githubusercontent.com',
+	'private-user-images.githubusercontent.com',
+	'avatars.githubusercontent.com',
+	'cdn.steambrew.app',
+	'steambrew.app',
+]);
 
 export function safeExternalUrl(input: unknown, base?: string): string | undefined {
 	if (typeof input !== 'string' || !input || /[\u0000-\u0020\u007f]/.test(input)) return undefined;
@@ -41,24 +48,27 @@ function imageTokenToMarkdown(token: string, base?: string): string {
 export function normalizeReadmeImages(markdown: string, base?: string): string {
 	let fence = '';
 	let inlineLength = 0;
-	return markdown.split(/\r?\n/).map((line) => {
-		const delimiter = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-		if (delimiter) {
-			if (!fence) fence = delimiter;
-			else if (delimiter[0] === fence[0] && delimiter.length >= fence.length) fence = '';
-			inlineLength = 0;
-			return line;
-		}
-		if (fence) return line;
-		return line.replace(/(`+)|<img\b(?:[^"'<>]|"[^"]*"|'[^']*')*\/?>/gi, (token: string, ticks: string | undefined) => {
-			if (ticks) {
-				if (!inlineLength) inlineLength = ticks.length;
-				else if (ticks.length === inlineLength) inlineLength = 0;
-				return token;
+	return markdown
+		.split(/\r?\n/)
+		.map((line) => {
+			const delimiter = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+			if (delimiter) {
+				if (!fence) fence = delimiter;
+				else if (delimiter[0] === fence[0] && delimiter.length >= fence.length) fence = '';
+				inlineLength = 0;
+				return line;
 			}
-			return inlineLength ? token : imageTokenToMarkdown(token, base);
-		});
-	}).join('\n');
+			if (fence) return line;
+			return line.replace(/(`+)|<img\b(?:[^"'<>]|"[^"]*"|'[^']*')*\/?>/gi, (token: string, ticks: string | undefined) => {
+				if (ticks) {
+					if (!inlineLength) inlineLength = ticks.length;
+					else if (ticks.length === inlineLength) inlineLength = 0;
+					return token;
+				}
+				return inlineLength ? token : imageTokenToMarkdown(token, base);
+			});
+		})
+		.join('\n');
 }
 
 export interface ReadmeMarkdown {

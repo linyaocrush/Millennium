@@ -37,22 +37,41 @@
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <limits>
 #include <stdexcept>
 #include <thread>
 
-static size_t WriteByteCallback(char* ptr, size_t size, size_t nmemb, std::string* data)
+struct ResponseBuffer
 {
-    data->append(ptr, size * nmemb);
-    return size * nmemb;
+    std::string bytes;
+    size_t limit;
+};
+
+static size_t WriteByteCallback(char* ptr, size_t size, size_t nmemb, ResponseBuffer* data) noexcept
+{
+    if (size && nmemb > std::numeric_limits<size_t>::max() / size) return 0;
+    const auto count = size * nmemb;
+    if (count > data->limit - data->bytes.size()) return 0;
+    try {
+        data->bytes.append(ptr, count);
+        return count;
+    } catch (...) {
+        return 0;
+    }
 }
 
-static size_t WriteFileCallback(void* ptr, size_t size, size_t nmemb, void* userdata)
+static size_t WriteFileCallback(void* ptr, size_t size, size_t nmemb, void* userdata) noexcept
 {
     auto* data = static_cast<DownloadData*>(userdata);
-    size_t written = fwrite(ptr, size, nmemb, data->fp);
-    data->downloaded += written * size;
-    if (data->progressCallback) {
-        data->progressCallback(data->downloaded, data->totalSize);
+    if (size && nmemb > std::numeric_limits<size_t>::max() / size) return 0;
+    const auto count = size * nmemb;
+    if (count > data->maxBytes - data->downloaded) return 0;
+    const size_t written = fwrite(ptr, 1, count, data->fp);
+    data->downloaded += written;
+    try {
+        if (data->progressCallback) data->progressCallback(data->downloaded, data->totalSize);
+    } catch (...) {
+        return 0;
     }
     return written;
 }
@@ -111,6 +130,15 @@ long get_http_status(CURL* curl)
 /** Number of times a retryable HTTP request is attempted before giving up. */
 constexpr int kMaxHttpAttempts = 3;
 
+void restrict_protocols(CURL* curl, const std::string& url)
+{
+    const bool secure = url.starts_with("https://");
+    if (!secure && !url.starts_with("http://")) throw HttpError("Unsupported HTTP URL protocol");
+    curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, secure ? "https" : "http,https");
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, secure ? "https" : "http,https");
+    curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
+}
+
 void enable_cancellation(CURL* curl, const std::atomic<bool>* cancel)
 {
     if (!cancel) return;
@@ -132,14 +160,15 @@ bool is_retryable_http_failure(CURLcode res, long http_status)
 namespace Http
 {
 
-std::string Get(const char* url, bool retry, const long timeout, const std::atomic<bool>* cancel)
+std::string Get(const char* url, bool retry, const long timeout, const std::atomic<bool>* cancel, size_t max_bytes)
 {
     CurlHandle curl(curl_easy_init());
     if (!curl) throw HttpError("Failed to initialize curl for GET request");
 
     CURLcode res = CURLE_OK;
     long http_status = 0;
-    std::string response;
+    ResponseBuffer response{ {}, max_bytes };
+    restrict_protocols(curl.get(), url);
 
     curl_easy_setopt(curl.get(), CURLOPT_URL, url);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, WriteByteCallback);
@@ -153,12 +182,12 @@ std::string Get(const char* url, bool retry, const long timeout, const std::atom
     apply_proxy(curl.get());
 
     for (int attempt = 1;; ++attempt) {
-        response.clear();
+        response.bytes.clear();
         res = curl_easy_perform(curl.get());
         http_status = get_http_status(curl.get());
         if (res == CURLE_OK && http_status >= 200 && http_status < 300) break;
 
-        const bool retryable = is_retryable_http_failure(res, http_status);
+        const bool retryable = res != CURLE_WRITE_ERROR && !(cancel && cancel->load()) && is_retryable_http_failure(res, http_status);
         if (!retry || !retryable || attempt >= kMaxHttpAttempts || millennium_lifecycle::get().terminate.flag.load()) {
             if (millennium_lifecycle::get().terminate.flag.load() && retry) {
                 throw HttpError("Thread termination flag is set, aborting HTTP request.");
@@ -173,7 +202,7 @@ std::string Get(const char* url, bool retry, const long timeout, const std::atom
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
-    return response;
+    return response.bytes;
 }
 
 std::string Post(const char* url, const std::string& postData, bool retry)
@@ -183,7 +212,8 @@ std::string Post(const char* url, const std::string& postData, bool retry)
 
     CURLcode res = CURLE_OK;
     long http_status = 0;
-    std::string response;
+    ResponseBuffer response{ {}, 16 * 1024 * 1024 };
+    restrict_protocols(curl.get(), url);
 
     curl_easy_setopt(curl.get(), CURLOPT_URL, url);
     curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
@@ -199,12 +229,12 @@ std::string Post(const char* url, const std::string& postData, bool retry)
     apply_proxy(curl.get());
 
     for (int attempt = 1;; ++attempt) {
-        response.clear();
+        response.bytes.clear();
         res = curl_easy_perform(curl.get());
         http_status = get_http_status(curl.get());
         if (res == CURLE_OK && http_status >= 200 && http_status < 300) break;
 
-        const bool retryable = is_retryable_http_failure(res, http_status);
+        const bool retryable = res != CURLE_WRITE_ERROR && is_retryable_http_failure(res, http_status);
         if (!retry || !retryable || attempt >= kMaxHttpAttempts || millennium_lifecycle::get().terminate.flag.load()) {
             if (millennium_lifecycle::get().terminate.flag.load() && retry) {
                 throw HttpError("Thread termination flag is set, aborting HTTP request.");
@@ -216,28 +246,51 @@ std::string Post(const char* url, const std::string& postData, bool retry)
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
-    return response;
+    return response.bytes;
 }
 
 void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, const std::filesystem::path& destPath, std::function<void(size_t, size_t)> progressCallback,
-                          const std::atomic<bool>* cancel)
+                          const std::atomic<bool>* cancel, size_t max_bytes)
 {
     const auto& [url, expectedSize] = download_info;
+    if (!max_bytes || expectedSize > max_bytes) throw HttpError("Download exceeds the size limit");
 
     CurlHandle curl(curl_easy_init());
     if (!curl) throw std::runtime_error("Failed to initialize curl");
+    restrict_protocols(curl.get(), url);
 
-    FileHandle fp(fopen(destPath.string().c_str(), "wb"));
+#ifdef _WIN32
+    FileHandle fp(_wfopen(destPath.c_str(), L"wb"));
+#else
+    FileHandle fp(fopen(destPath.c_str(), "wb"));
+#endif
     if (!fp) throw std::runtime_error("Failed to open file: " + destPath.string());
+    struct Cleanup
+    {
+        const std::filesystem::path& path;
+        FileHandle& file;
+        bool complete = false;
+        ~Cleanup()
+        {
+            if (!complete) {
+                file.reset();
+                std::error_code ignored;
+                std::filesystem::remove(path, ignored);
+            }
+        }
+    } cleanup{ destPath, fp };
 
     CURLcode res = CURLE_OK;
-    DownloadData downloadData = { fp.get(), 0, progressCallback, expectedSize };
+    DownloadData downloadData = { fp.get(), 0, progressCallback, expectedSize, max_bytes };
 
     curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_LIMIT, 1L);
     curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME, 30L);
+    curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, 300L);
+    curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_MAXFILESIZE_LARGE, static_cast<curl_off_t>(max_bytes));
     enable_cancellation(curl.get(), cancel);
     apply_proxy(curl.get());
 
@@ -285,6 +338,7 @@ void DownloadWithProgress(const std::tuple<std::string, size_t>& download_info, 
     if (progressCallback) {
         progressCallback(downloaded, total_size);
     }
+    cleanup.complete = true;
 }
 
 } // namespace Http

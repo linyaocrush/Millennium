@@ -16,6 +16,14 @@ set(TEST_SOURCES
   plugin_manager_test.cc
   plugin_manager_test_stubs.cc
   release_updater_test.cc
+  store_catalog_test.cc
+  store_github_test.cc
+  store_state_test.cc
+  http_limits_test.cc
+  ${CMAKE_SOURCE_DIR}/src/bindings/store_catalog.cc
+  ${CMAKE_SOURCE_DIR}/src/bindings/store_github.cc
+  ${CMAKE_SOURCE_DIR}/src/bindings/store_state.cc
+  ${CMAKE_SOURCE_DIR}/src/system/http.cc
   ${CMAKE_SOURCE_DIR}/src/engine/auth.cc
   ${CMAKE_SOURCE_DIR}/src/engine/update_release.cc
   ${CMAKE_SOURCE_DIR}/src/system/crypto.cc
@@ -55,6 +63,7 @@ find_package(Threads REQUIRED)
 
 add_executable(millennium_cpp_tests ${TEST_SOURCES})
 target_compile_features(millennium_cpp_tests PRIVATE cxx_std_23)
+target_compile_definitions(millennium_cpp_tests PRIVATE MILLENNIUM_VERSION="test")
 
 # Keep the test-only logger stub ahead of the real logger header.
 target_include_directories(millennium_cpp_tests BEFORE PRIVATE
@@ -85,7 +94,8 @@ else()
 endif()
 
 include(Catch)
-catch_discover_tests(millennium_cpp_tests)
+# Catch2 3.5 exits nonzero when the single discovered case is entirely skipped.
+catch_discover_tests(millennium_cpp_tests PROPERTIES SKIP_REGULAR_EXPRESSION "test cases: 1 . 1 skipped")
 
 add_subdirectory(cdp_shutdown)
 add_subdirectory(config_batch)

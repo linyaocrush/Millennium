@@ -55,6 +55,8 @@ json head::get_default_config()
             { "onMillenniumUpdate", static_cast<int>(updateBehavior) },
             { "millenniumUpdateChannel", "stable" },
             { "shouldShowThemePluginUpdateNotifications", true },
+            { "storeInstallNotifications", true },
+            { "storeIncludePrereleases", false },
             { "accentColor", "DEFAULT_ACCENT_COLOR" }
         } },
         { "misc", {

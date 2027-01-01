@@ -77,6 +77,10 @@ TEST_CASE("web callers can reach plugins but not Millennium's own API", "[ffi_ac
     CHECK(web_allows(message(ipc_method::CALL_FRONTEND_METHOD, "steam-share", "steamShare.getFriends")));
 
     CHECK_FALSE(web_allows(message(ipc_method::CALL_SERVER_METHOD, "core", "Core_InstallPlugin")));
+    for (const char* method : { "Core_StoreList", "Core_StoreDetail", "Core_StoreStatus", "Core_StoreInstall", "Core_StoreAddGithub", "Core_StoreAssociate",
+                                "Core_StoreCheckUpdates", "Core_StoreUpdate" }) {
+        CHECK_FALSE(web_allows(message(ipc_method::CALL_SERVER_METHOD, "core", method)));
+    }
     CHECK_FALSE(web_allows(message(ipc_method::CALL_SERVER_METHOD, "core", "Core_SetBackendConfig")));
     CHECK_FALSE(web_allows(message(ipc_method::CALL_SERVER_METHOD, "core", nullptr)));
     CHECK_FALSE(web_allows(message(ipc_method::PLUGIN_CONFIG, "core", 1)));
