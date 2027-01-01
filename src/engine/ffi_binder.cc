@@ -35,6 +35,7 @@
 #include "mep/ffi_recorder.h"
 #include "mep/sdk_ready_bus.h"
 #include "mep/console_capture.h"
+#include "millennium/startup_trace.h"
 
 #include <chrono>
 
@@ -408,6 +409,14 @@ void ffi_binder::sdk_ready_hdlr(const json& params)
             if (payload.contains("api_missing") && payload["api_missing"].is_array()) {
                 for (const auto& k : payload["api_missing"]) {
                     if (k.is_string()) ev.api_missing.push_back(k.get<std::string>());
+                }
+            }
+            if (startup_trace::enabled()) {
+                try {
+                    startup_trace::mark("sdk_ready_received", { { "trace_context", payload.value("trace_context", 0.0) },
+                                                               { "api_total", ev.api_total }, { "api_missing", ev.api_missing } });
+                } catch (...) {
+                    // Diagnostics must not change SDK notification.
                 }
             }
         } catch (...) {

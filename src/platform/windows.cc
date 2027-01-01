@@ -38,6 +38,7 @@
 #include "millennium/steam_hooks.h"
 #include "millennium/plat_msg.h"
 #include "shared/crash_handler.h"
+#include "millennium/startup_trace.h"
 
 #include <string_view>
 #include <thread>
@@ -316,6 +317,7 @@ static VOID Win32_MigrateLegacyLayout(VOID)
 
 VOID Win32_AttachMillennium(VOID)
 {
+    startup_trace::mark("platform_attach_started");
     Win32_AttachWebHelperHook();
 
     if (!platform::initialize_steam_hooks()) {

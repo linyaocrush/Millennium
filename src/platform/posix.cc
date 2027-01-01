@@ -29,6 +29,7 @@
  */
 
 #include "millennium/steam_hooks.h"
+#include "millennium/startup_trace.h"
 #include <format>
 #include <memory>
 #if defined(__linux__) || defined(__APPLE__)
@@ -63,6 +64,7 @@ DESTRUCTOR void Posix_UnInitializeEnvironment()
 
 void Posix_AttachMillennium()
 {
+    startup_trace::mark("platform_attach_started");
     /** Handle signal interrupts (^C) */
     signal(SIGINT, [](int /** signalCode */)
     {

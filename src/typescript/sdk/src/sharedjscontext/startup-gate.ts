@@ -29,6 +29,7 @@
  */
 
 declare const g_PopupManager: any;
+import { startupTracingEnabled, traceStartup } from './startup-trace';
 
 const DESKTOP_POPUP = 'SP Desktop_uid0';
 const LOGIN_POPUP_PREFIX = 'SP DesktopLoginWindow';
@@ -184,6 +185,13 @@ function finishGate(reason: string) {
 	current.hiddenWindows.clear();
 	current.themedWindows.clear();
 	const elapsed = Math.round(performance.now() - current.started);
+	if (startupTracingEnabled()) {
+		traceStartup('gate_released', {
+			reason,
+			elapsed_ms: performance.now() - current.started,
+			pending_plugins: [...current.expectedPlugins].filter((name) => !current.loadedPlugins.has(name)),
+		});
+	}
 	console.debug('[Millennium] Startup', { reason, elapsed, pluginReadyMs: Object.fromEntries(current.pluginTimes) });
 	try {
 		const key = 'millennium.startup.times';
@@ -229,6 +237,10 @@ function markPluginsReady() {
 	if (!state || state.revealed || state.pluginsReady) return;
 
 	state.pluginsReady = true;
+	if (startupTracingEnabled()) {
+		const current = state;
+		traceStartup('frontends_settled', { pending_plugins: [...current.expectedPlugins].filter((name) => !current.loadedPlugins.has(name)) });
+	}
 	if (state.pluginTimer) {
 		clearTimeout(state.pluginTimer);
 		state.pluginTimer = null;
@@ -308,6 +320,7 @@ export function armStartupGate(expectedPluginNames: string[] = []) {
 		hiddenWindows: new Set(),
 		themedWindows: new Set(),
 	};
+	if (startupTracingEnabled()) traceStartup('gate_armed', { expected_plugins: [...expectedPlugins] });
 
 	state.overallTimer = setTimeout(() => finishGate('startup-timeout'), OVERALL_TIMEOUT_MS);
 
@@ -338,11 +351,13 @@ export function notifyPluginsInjectionStarted() {
 	}
 
 	state.injectionStarted = performance.now();
+	traceStartup('frontends_injection_started');
 	if (state.pluginTimer) clearTimeout(state.pluginTimer);
 	state.pluginTimer = setTimeout(() => {
 		if (!state || state.revealed || state.pluginsReady) return;
 		const current = state;
 		const pending = Array.from(current.expectedPlugins).filter((name) => !current.loadedPlugins.has(name));
+		traceStartup('frontends_timeout', { pending_plugins: pending });
 		console.warn(`[Millennium] Timed out waiting for plugin frontends: ${pending.join(', ')}`);
 		markPluginsReady();
 	}, PLUGIN_LOAD_TIMEOUT_MS);
@@ -353,6 +368,7 @@ export function notifyPluginFrontendLoaded(pluginName: string) {
 	if (!state.expectedPlugins.has(pluginName)) return;
 
 	if (!state.loadedPlugins.has(pluginName)) state.pluginTimes.set(pluginName, Math.round(performance.now() - state.injectionStarted));
+	traceStartup('frontend_loaded', { plugin: pluginName });
 	state.loadedPlugins.add(pluginName);
 	checkAllPluginsLoaded();
 }
@@ -362,12 +378,18 @@ export function notifyPluginScriptFailed(pluginName: string) {
 	if (!state.expectedPlugins.has(pluginName)) return;
 
 	console.warn(`[Millennium] Plugin frontend '${pluginName}' failed to load; continuing startup.`);
+	traceStartup('frontend_failed', { plugin: pluginName });
 	state.loadedPlugins.add(pluginName);
 	checkAllPluginsLoaded();
 }
 
 export function notifyStartupThemeReady(windowRef?: Window) {
 	if (!state || state.revealed) return;
+	if (startupTracingEnabled()) {
+		try {
+			traceStartup('startup_theme_settled', { theme_attribute: getDocument(windowRef)?.documentElement?.getAttribute(THEME_READY_ATTRIBUTE) === 'true' });
+		} catch { /* A torn-down window must not affect the original gate notification. */ }
+	}
 
 	if (windowRef) {
 		state.themedWindows.add(windowRef);

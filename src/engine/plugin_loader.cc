@@ -49,6 +49,7 @@
 #include "millennium/plugin_webkit_store.h"
 #include "millennium/semver.h"
 #include "millennium/auth.h"
+#include "millennium/startup_trace.h"
 
 #include "instrumentation/patch_registry.h"
 
@@ -137,6 +138,7 @@ void plugin_loader::devtools_connection_hdlr(std::shared_ptr<cdp_client> cdp)
     }
 #endif
     m_cdp = cdp;
+    startup_trace::mark("cdp_connected");
     m_socket_con_time = std::chrono::system_clock::now();
 
     m_network_hook_ctl->set_cdp_client(m_cdp);
@@ -217,6 +219,7 @@ void plugin_loader::init()
 }
 void plugin_loader::init_devtools()
 {
+    startup_trace::mark("shared_context_wait_started");
     constexpr auto targetFrame = "SharedJSContext";
     int attempts = 0;
 
@@ -263,6 +266,7 @@ void plugin_loader::init_devtools()
     if (!m_cdp->is_active() || m_cdp->get_shared_js_session_id().empty()) return;
     m_thread_pool->enqueue([this]()
     {
+        startup_trace::mark("shared_context_attached");
         logger.log("Connected to SharedJSContext in {} ms", duration_cast<milliseconds>(system_clock::now() - m_socket_con_time).count());
         const bool should_reload = !m_skip_next_inject_reload.exchange(false, std::memory_order_acq_rel);
         this->inject_frontend_shims(should_reload);
@@ -386,6 +390,7 @@ std::string plugin_loader::cdp_generate_shim_module()
 
 void plugin_loader::inject_frontend_shims(bool reload_frontend)
 {
+    startup_trace::mark("shims_injection_started");
     this->setup_webkit_shims();
     auto self = this->shared_from_this();
 
@@ -526,6 +531,7 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
      */
     const auto insert_millennium = std::make_shared<std::function<void()>>([self, cdp, shared_session]()
     {
+        startup_trace::mark("shims_registration_started");
         cdp->send_host("Page.enable", json::object(), shared_session).get();
 
         if (!self->document_script_id.empty()) {
@@ -544,7 +550,8 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
         }
 
         json params = {
-            { "source", std::string(get_frontend_dispatcher_script()) + "\n" + self->cdp_generate_shim_module() }
+            { "source", (startup_trace::enabled() ? "window.__MILLENNIUM_STARTUP_TRACE__ = true;\n" : "") +
+                            std::string(get_frontend_dispatcher_script()) + "\n" + self->cdp_generate_shim_module() }
         };
 
         auto result = cdp->send_host("Page.addScriptToEvaluateOnNewDocument", params, shared_session).get();
@@ -552,6 +559,7 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
             throw std::runtime_error("Page.addScriptToEvaluateOnNewDocument response missing identifier");
         }
         self->document_script_id = result["identifier"].get<std::string>();
+        startup_trace::mark("shims_registered");
     });
 
     /**

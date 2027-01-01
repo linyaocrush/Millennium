@@ -30,6 +30,7 @@
 
 #include "millennium/life_cycle.h"
 #include "millennium/logger.h"
+#include "millennium/startup_trace.h"
 
 /**
  * Retrieves a comma-separated string of backend plugins that failed to load.
@@ -97,6 +98,13 @@ bool backend_event_dispatcher::are_all_backends_ready()
     if (this->emittedPlugins.size() == pluginCount) {
         const std::string failedBackends = str_get_failed_backends();
         const std::string successfulBackends = str_get_successful_backends();
+        if (startup_trace::enabled()) {
+            try {
+                startup_trace::mark("backends_settled", { { "expected", pluginCount }, { "failed", failedBackends }, { "successful", successfulBackends } });
+            } catch (...) {
+                // Diagnostics must not change backend readiness.
+            }
+        }
 
         constexpr const char* lime_green = "\033[38;2;50;205;50m";
         constexpr const char* orange_red = "\033[38;2;255;69;0m";
@@ -159,6 +167,13 @@ void backend_event_dispatcher::update()
  */
 void backend_event_dispatcher::backend_loaded_event_hdlr(plugin_t plugin)
 {
+    if (startup_trace::enabled()) {
+        try {
+            startup_trace::mark("backend_settled", { { "plugin", plugin.pluginName }, { "success", plugin.event == backend_ready_event::BACKEND_LOAD_SUCCESS } });
+        } catch (...) {
+            // Diagnostics must not change backend readiness.
+        }
+    }
     if (plugin.event == backend_ready_event::BACKEND_LOAD_FAILED) {
         logger.warn("Failed to load '{}'", plugin.pluginName);
     } else if (plugin.event == backend_ready_event::BACKEND_LOAD_SUCCESS) {

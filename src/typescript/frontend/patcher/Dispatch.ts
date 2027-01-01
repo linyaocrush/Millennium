@@ -7,6 +7,12 @@ export { classListMatch } from './window-matcher';
 
 const RESOURCE_LOAD_TIMEOUT_MS = 5000;
 const pendingByDocument = new WeakMap<Document, Set<Promise<void>>>();
+let traceByDocument: WeakMap<Document, Record<string, unknown>> | undefined;
+
+export function setInjectionTraceContext(document: Document, data: Record<string, unknown>) {
+	traceByDocument ??= new WeakMap();
+	traceByDocument.set(document, data);
+}
 
 function registerInjection(document: Document, task: Promise<void>): Promise<void> {
 	const pendingInjections = pendingByDocument.get(document) ?? new Set<Promise<void>>();
@@ -23,12 +29,20 @@ function appendResourceAndWait(document: Document, element: HTMLLinkElement | HT
 	return new Promise((resolve) => {
 		let settled = false;
 		const started = performance.now();
-		const finish = (event?: Event) => {
+		const finish = (event?: Event, appendFailed = false) => {
 			if (settled) return;
 			settled = true;
 			element.removeEventListener('load', finish);
 			element.removeEventListener('error', finish);
 			clearTimeout(timer);
+			try {
+				(window as any).__millennium_startup_mark__?.('theme_resource_settled', {
+					...traceByDocument?.get(document),
+					status: appendFailed ? 'append_error' : event?.type ?? 'timeout',
+					elapsed_ms: performance.now() - started,
+					resource: 'href' in element ? element.href : element.src,
+				});
+			} catch { /* Diagnostics must not affect resource completion. */ }
 			console.debug(
 				'[Millennium] Theme resource',
 				'href' in element ? element.href : element.src,
@@ -46,7 +60,7 @@ function appendResourceAndWait(document: Document, element: HTMLLinkElement | HT
 		try {
 			(document.head ?? document.documentElement).appendChild(element);
 		} catch {
-			finish();
+			finish(undefined, true);
 		}
 	});
 }

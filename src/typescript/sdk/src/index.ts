@@ -12,12 +12,17 @@ declare global {
 
 import { Logger } from './sharedjscontext/logger';
 import { afterStartup, armStartupGate, notifyPluginsInjectionStarted, notifyPluginScriptFailed } from './sharedjscontext/startup-gate';
+import { startupTracingEnabled, traceStartup } from './sharedjscontext/startup-trace';
 
 class Bootstrap {
 	logger!: Logger;
 	millenniumVersionToken: string | undefined = undefined;
 
 	init(versionToken: string) {
+		try {
+			if (startupTracingEnabled()) (window as any).__millennium_startup_mark__ = traceStartup;
+		} catch { /* Diagnostic property access must not affect startup. */ }
+		traceStartup('sdk_bootstrap');
 		this.millenniumVersionToken = versionToken;
 
 		window.MILLENNIUM_FRONTEND_LIB_VERSION = process.env.MILLENNIUM_FRONTEND_LIB_VERSION || 'unknown';
@@ -45,9 +50,11 @@ class Bootstrap {
 			millennium_version: this.millenniumVersionToken,
 			api_total: apiEntries.length,
 			api_missing: apiMissing,
+			...(startupTracingEnabled() ? { trace_context: performance.timeOrigin } : {}),
 		};
 
 		/** send the data through the native CDP binding. */
+		traceStartup('sdk_ready', { api_total: params.api_total, api_missing: apiMissing });
 		window.__millennium_sdk_ready__?.(JSON.stringify(params));
 	}
 
