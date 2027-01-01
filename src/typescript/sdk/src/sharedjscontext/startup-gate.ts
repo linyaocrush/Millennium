@@ -35,7 +35,6 @@ const DESKTOP_POPUP = 'SP Desktop_uid0';
 const LOGIN_POPUP_PREFIX = 'SP DesktopLoginWindow';
 const GATE_CLASS = 'millennium-startup-gate';
 const GATE_STYLE_ID = 'millennium-startup-gate-style';
-const THEME_APPLIED_CLASSES = ['MillenniumWindow_MainSteamWindow', 'MillenniumWindow_DesktopLoginWindow'];
 const THEME_READY_ATTRIBUTE = 'data-millennium-theme-ready';
 const POLL_INTERVAL_MS = 10;
 const PLUGIN_LOAD_TIMEOUT_MS = 8000;
@@ -125,8 +124,8 @@ function hasThemeApplied(document: Document | null): boolean {
 	try {
 		const root = document?.documentElement;
 		if (!root) return false;
-		if (root.getAttribute(THEME_READY_ATTRIBUTE) === 'true') return true;
-		return THEME_APPLIED_CLASSES.some((className) => root.classList.contains(className));
+		// Window breadcrumbs are added before asynchronous CSS/JS injection settles.
+		return root.getAttribute(THEME_READY_ATTRIBUTE) === 'true';
 	} catch {
 		return false;
 	}
