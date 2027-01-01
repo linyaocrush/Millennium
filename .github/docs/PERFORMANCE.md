@@ -213,3 +213,100 @@ ctest --test-dir build-release --output-on-failure --timeout 30
 2. 分开记录冷/热文件缓存场景，交替测试两个版本并排除预热轮；保存系统负载、插件数量、主题数量与每轮原始数据。
 3. 采集现有 SDK 就绪/启动门控耗时、扫描与重建耗时、CPU 与内存峰值；同一主题重复修改条件，并验证插件、颜色、CSS 层叠与阻塞插件行为。
 4. 分别报告中位数/P95 与失败样本，确认局部读取/解析/复制减少是否转化成整体收益；不由本文微基准推算真实启动加速。
+
+## 第三轮：真实采样与局部优化验收（2027-01-01）
+
+本轮接续第二轮结果，以带相同启动埋点的 `2cde3440` 为 A/B 基线，已集成的优化截至 `ce068beb`。没有调整 IPC 协议、启动门控、构建 profile、插件 API 或配置格式。原始构建、测试和采样数据保存在本机 `build-debug/perf-artifacts/`，本轮复核结果集中在其 `acceptance-20270101/` 子目录。
+
+### 已集成的三项局部改动
+
+1. 主题颜色 CSS 的字符串生成迁入 `engine-rs`，C++ 继续负责 CONFIG 和 JSON 适配，按原顺序保留字符串颜色值、空值过滤及输出格式。
+2. 同一颜色请求的 CONFIG 快照由两次减少为一次。它与 Rust 字符串生成一起测量，下面的颜色收益是二者合计，不能分别归因。
+3. SDK 类查找复用已注册的 presence Proxy，保留首次匹配顺序、缺失属性可见性和动态值；每轮 30 个查询额外创建的 Proxy 由 6,489 个降为零。
+
+颜色基准调用真实 CONFIG accessor，包含递归锁、JSON 快照、C ABI 参数整理、Rust 分配、C++ 复制/释放和 JSON 字符串构造；共同的主题名互斥锁/复制未计入。5 次预热后交替测量 31 个批次，以下为集成后复核的中位数/P95（微秒/次，P95 是批次均值的分位数）：
+
+| 保存颜色数 | 原 C++ 路径 | Rust 生成 + 一次快照 |
+| --- | ---: | ---: |
+| 0 | 0.3520 / 0.3661 | 0.2576 / 0.2835 |
+| 8 | 3.5407 / 3.7562 | 1.3518 / 1.3989 |
+| 128 | 46.456 / 47.011 | 16.442 / 17.632 |
+| 1024 | 371.156 / 380.767 | 125.702 / 128.986 |
+
+源码与首轮完整数据见 `scripts/benchmarks/theme-colors.cc` 和 `scripts/benchmarks/results/theme-colors-2027-01-01.txt`；上述集成复核原始值为 `build-debug/perf-artifacts/theme-colors-integrated.txt`。在 Release 构建后运行：
+
+```powershell
+cmake --build build-release --target millennium_theme_colors_benchmark
+./build-release/millennium_theme_colors_benchmark.exe
+bun src/typescript/tests/harness/benchmarks/class-lookup.ts
+```
+
+SDK 使用仓库的 581 个类模块和 30 个真实启动查询，检查返回对象相同后预热 10 次、交替测量 101 轮。独立车道的中位数/P95 为 0.2990 / 1.0458 → 0.1919 / 0.2333 ms；集成复核为 0.4742 / 1.2324 → 0.2348 / 0.3631 ms。两组原始数据分别为 `build-debug/perf-worktrees/frontend/build-debug/class-lookup-samples.txt` 和 `build-debug/perf-artifacts/class-lookup-integrated.txt`。它们是不同运行，不能混合取改前/改后；都排除 CSSOM、类映射初始化和真实 Steam 启动。
+
+### 默认配置合并：评估后不迁移
+
+现有 C++ 默认值合并中位数/P95 为 1.9481 / 2.0248 μs；仅为 JSON ABI 序列化两份输入就需要 3.3909 / 3.4331 μs，还未包括 Rust 解析、合并和返回。因传输下界已超过现实现，保留 C++。这项迁移没有实施，也没有实施后回滚的优化。
+
+### 原安装恢复与 SDK 健康检查
+
+继续工作前先核验 `installed-before.json` 中五个备份的大小、SHA-256 和恢复目标，再执行 `restore-installed.ps1` 正常退出 Steam、恢复原文件并启动。五个安装文件的哈希均回到备份值，配置 SHA-256 仍为 `7f364dab067b1ff255336df67ab6618da7a02c81f105e2ad0667b5ba20246e90`；用户已确认 Steam 与 Millennium 正常。证据为 `acceptance-20270101/initial-restoration.json`。
+
+旧三轮采样均缺少 `ControlsList`，不能作为健康启动。Steam build `1797911173` 的当前 ESM 组件已内联 CSS hash，原查找器依赖的 `ControlsListChild/ControlsListOuterPanel` 属性名不再出现；这属于 SDK 组件发现失效，既不是采样埋点导致，也不是等待时序或健康条件过严。兼容修复 `2ea9101a` 保留旧签名，并用三个布局默认值、preferred-child 导航和 `Children.map` 识别 Steam 的原生组件。本机当前 ESM 源码的顶层函数扫描唯一命中 `chunk~1fa4b8f2ff.js` 中的 `cc`；没有替换组件实现或放宽缺失 API 检查。
+
+报告修正 `f87b75d9` 已无冲突合入：使用前端自身时钟排序，只分析首个门控区间，将同窗口重叠注入报告为最早开始至最晚结束的跨度，并校验采样 PID。后续窗口事件仍保留在原始记录中。16 项报告/埋点测试、57 个断言通过；重放旧三轮仍全部因 SDK 缺失排除，第一轮还保留原 `capture_error`。旧数据重放结果为 `acceptance-20270101/prior-captures-report.json`。
+
+### 真实启动复核：SDK 已恢复，正式 A/B 受既有门控缺口阻塞
+
+A 侧为 `8b8d08c3`（原基线加相同 SDK 兼容修复），B 侧为 `596b515a`（三项优化加相同 SDK 修复与报告修正）。两侧使用既有 Release profile，五个产物均记录大小与 SHA-256，安装后再次核验。Steam build 固定为 `1797911173`，Windows 10.0.26300.0 x64、16 个逻辑处理器，插件目录 5 个、主题目录 2 个；配置哈希始终相同。文件缓存标记为 `uncontrolled`，未清空或验证 OS 缓存。采样期间暂停构建与压力测试。
+
+先后保存 3 次预检启动（A 两次、B 一次），随后固定执行 3 对 A→B 诊断，不按是否成功追加抽样。SDK 在这 9 次启动中的前端检查及原生接收检查均为 `api_missing=[]`；5 次通过完整健康检查，4 次在首门控释放时仍未完成主题注入。固定诊断中 A 为 1/3 通过、B 为 2/3 通过；这只是小样本诊断计数，不能作为总体失败率或版本优劣判断。
+
+| 被排除的启动 | 主窗口最后一次主题完成晚于门控释放 |
+| --- | ---: |
+| B 预检 `171015-837` | 997.5 ms |
+| A 诊断 `171508-811` | 71.0 ms |
+| A 诊断 `171535-987` | 1106.0 ms |
+| B 诊断 `171545-922` | 444.9 ms |
+
+根因在既有 `hasThemeApplied()`：除了真正的 `data-millennium-theme-ready=true`，它也接受启动窗口的 breadcrumb class；但 patcher 在等待 CSS/JS 注入完成之前就添加该 class。最后一个插件先就绪时，门控可能提前以 `ready` 释放。历史 `9cd72434` 已有相同顺序，`2cde3440` 到 `ce068beb` 没有修改这两处逻辑；两侧真实复现也证明该缺口不由本轮报告修正引入。本轮遵守不调整启动门控的约束，保留此行为与失败记录。
+
+报告另以 `e1f11338` 加固逐窗口检查：首门控期间已经开始的每个 `SP Desktop_uid*` / `SP DesktopLoginWindow*` 注入尝试都必须完成，登录窗口或重叠注入的一次完成不能掩盖未完成的主窗口；门控后新开始的窗口和无关菜单不影响首轮验收。这修复了合成反例中的潜在假健康，现有 9 次实采重放仍为 5 次有效、4 次失败。报告与埋点测试合计 21 项、72 个断言通过，没有放宽健康标准。
+
+**正式 7+7 A/B 未开始，端到端加速结论仍然缺失。** 上述 9 次全部标记为预热/诊断并排除在性能比较外，没有挑选健康子集计算中位数或 P95，也没有用颜色或类查找微基准替代启动结论。逐次阶段端点、两版产物指纹、逐窗口完成关系和恢复验证见 [结构化验收记录](../../scripts/benchmarks/results/startup-acceptance-2027-01-01.json)；完整原始数据为 `acceptance-20270101/startup-ab/` 与 `startup-diagnostic/`。
+
+临时采样结束后均已恢复原安装，固定诊断脚本在 `finally` 中执行恢复。最终五个文件的大小、SHA-256 逐一匹配初次恢复记录，配置哈希未变；Steam 进程已加载安装目录中的原 `millennium.dll`，4 个 Lua 宿主进程正常存在。最终核验记录为 `acceptance-20270101/final-installation-verification.json`，最初恢复另有用户明确确认。用户随后手动清理了原始备份目录、清单及恢复脚本，最终复核使用已留存的初次恢复记录，未重建这些已删除文件；后续如需再次临时安装采样，应先重新建立并核验备份与恢复脚本。
+
+### Release MEP 超时根因
+
+原 Release CTest 的 `mep_server: dispatches requests, rejects malformed frames and handles oversized frames` 并非稳定通过：先连续运行 100 次通过，随后重复验证在第 62 次超时；另一次捕获到超过 7 分钟的挂起，最后成功断言是发送 oversized 长度头。主线程阻塞在 WinSock `recv`，接受线程停在 `accept`，已无该连接的服务 worker。
+
+SDK 集成前 `1ed853f1` 与集成后 `ce068beb` 的 MEP C++、Rust 及该测试 Git blob 完全相同。独立、不链接 Rust 或 SDK 的 AF_UNIX WinSock 最小程序也复现：每种 10,000 个连接，服务端 `SD_BOTH + close` 为 61 次接收超时，`SD_SEND + close` 为 58 次，仅 `close` 为 20 次。客户端先排入接收再发送，或发送后先结束发送方向，均为 10,000/10,000 正常 EOF。结合挂起堆栈，根因是本机 Windows AF_UNIX 在对端快速关闭、客户端稍后进入接收时的 EOF 通知竞态，与 SDK 集成没有原生代码回归关系。
+
+修正限于测试客户端：malformed 与 invalid-msgpack 终止请求结束发送方向后，仍严格核对完整错误响应及最终 `recv == 0`；oversized 保持发送方向开放，在发送非法长度头之前预排单字节 overlapped 接收，要求 2 秒内以零字节完成，继续验证服务端不必等客户端 EOF 就立即拒绝。超时必须使测试失败，取消的接收完成后才释放事件与栈缓冲区。生产服务端、协议、shutdown 逻辑和线程模型均未改动。原始超时、堆栈与最小复现保存在 `build-debug/perf-artifacts/mep-timeout/`。
+
+测试修正提交为 `1636833b`。格式化后的 Release 定向测试连续 10,000/10,000 次通过（135.81 秒，每次仍保留 5 秒测试上限），完整 MEP 的 3 个 case、55 个断言重复 100/100 次通过。1,000 轮资源探针的进程句柄为 112 → 112；故意不发送 body 的负面探针在 2354 ms 按预期失败，状态为 `WSA_WAIT_TIMEOUT` / `ERROR_OPERATION_ABORTED`，证明确实执行 deadline 而未把取消或超时计作 EOF。
+
+### 第三轮最终验证
+
+- 集成 SDK、报告与 MEP 测试修正后，Windows Debug 和 Release 的完整构建均通过，全量 CTest 分别为 177/177（8.25 秒）和 177/177（4.79 秒）。两套配置继续使用 `MILLENNIUM_BUILD_TO_STEAM_PATH=OFF`、`MILLENNIUM_RUN_TESTS_ON_BUILD=OFF`，socket 测试在沙箱外单独执行。最终日志为 `acceptance-20270101/final-debug-build.txt`、`debug-ctest.txt`、`final-release-build.txt` 和 `release-ctest.txt`。
+- 原生 Rust workspace 的 `cargo test --workspace --all-targets --all-features --locked --offline` 为 191 项通过、0 失败、两个基准默认忽略；`cargo fmt --all --check` 和 `cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings` 均通过，12 份 ABI 头与 cbindgen 输出一致。原生 profile 继续保留 `panic = "unwind"`，此次接续验收未再变更 ABI。
+- SDK 与前端构建、前端 typecheck 通过；FFI 契约与 SDK 回归为 33 项通过、725 个断言。报告与埋点为 21 项通过、72 个断言，9 次新采样和 3 次旧采样均已重放。`git diff --check` 通过。
+- Starlight 格式检查与 19 项测试通过；Clippy 复核仍有 25 条现存告警，严格零告警验收未通过，保持单独处理，没有混入本轮代码。此机器的 `CC` 使用绝对路径时，依赖 blake3 1.8.5 会误选 GNU 汇编；测试进程将 `CC`、`CC_x86_64_pc_windows_msvc` 和 `CC_x86_64-pc-windows-msvc` 设为同一编译器的短名 `cl.exe` 后通过，未修改依赖或构建 profile。
+
+构建还复现了既有的跨配置生成物复用问题：Debug 与 Release 共用源码目录下的 `virtfs.h`，切换配置时 Ninja 可能复用另一配置生成的文件。Release 首次因此编译失败；最终按下列仓库生成器命令重新生成相应配置资产，再顺序执行两套完整构建与 CTest 后通过。没有手工编辑生成文件，也没有修改 profile 或构建系统。本机后续切换配置时仍需留意这一限制，不应并行构建这两个目录。以下命令用于已有 TS 构建产物的工作树：
+
+```powershell
+cmake -D MILLENNIUM_BASE="$PWD" -D CMAKE_BUILD_TYPE=Debug -P scripts/cmake/generate_virtfs.cmake
+cmake --build build-debug --parallel 8
+ctest --test-dir build-debug --output-on-failure --timeout 30
+cmake -D MILLENNIUM_BASE="$PWD" -D CMAKE_BUILD_TYPE=Release -P scripts/cmake/generate_virtfs.cmake
+cmake --build build-release --parallel 8
+ctest --test-dir build-release --output-on-failure --timeout 30
+```
+
+### 剩余热点与验收边界
+
+- 首先应在另行允许调整门控的任务中修复 breadcrumb 被误当作主题完成的问题，再按固定插件、主题、配置和 Steam build 重新采集完整 A/B；当前不能宣称 Steam 整体启动加速。
+- 继续分解 CDP 连接、SharedJSContext 就绪、SDK 组件发现与主题 CSS/JS 资源等待；同一启动窗口的重叠注入在本次记录中实际出现，应先确认必要性与顺序语义再优化。SDK 类查找微基准没有覆盖这些阶段。
+- 插件/主题冷扫描仍包含目录与文件元数据检查，随条目数增长；热缓存结果不能代替冷启动。默认配置合并的 JSON ABI 成本已高于 C++ 实现，维持不迁移决定。
+- Linux、macOS 和 sanitizer 本轮仍未验证；本机 Windows AF_UNIX 的诊断结果也不能直接推广到其他 Windows 版本。
