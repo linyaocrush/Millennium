@@ -123,7 +123,6 @@ class ffi_binder : public std::enable_shared_from_this<ffi_binder>
 
     void cdp_proxy_call(const std::string& plugin_name, int callback_id, const std::string& method, const json& params, const std::string& session_id, int main_ctx_id,
                         const std::optional<std::string>& target_session);
-    void cdp_proxy_relay(const std::string& plugin_name, int callback_id, const json& result, bool is_error, const std::string& session_id);
     void cdp_event_dispatch(const std::string& method, const json& params);
 
     bool is_valid_request(const json& params);

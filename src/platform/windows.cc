@@ -36,7 +36,6 @@
 #include "millennium/environment.h"
 #include "millennium/encoding.h"
 #include "millennium/steam_hooks.h"
-#include "millennium/plat_msg.h"
 #include "shared/crash_handler.h"
 #include "millennium/startup_trace.h"
 

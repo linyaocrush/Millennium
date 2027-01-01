@@ -470,7 +470,6 @@ const char* Plat_HookedCreateSimpleProcess(const char* cmd, bool* matched = null
 #define SNARE_IMPLEMENTATION
 #include <libsnare.h>
 
-#include "millennium/argp_win32.h"
 #include "millennium/logger.h"
 #include "millennium/plat_msg.h"
 

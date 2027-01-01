@@ -170,7 +170,6 @@ class millennium_logger : public logger_base, public singleton<millennium_logger
     friend class singleton<millennium_logger>;
 
   private:
-    bool m_should_log = false;
     [[maybe_unused]] bool m_bIsConsoleEnabled = false;
 
     std::string get_local_time_stamp();

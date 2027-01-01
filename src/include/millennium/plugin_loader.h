@@ -37,7 +37,6 @@
 #include "millennium/cdp_api.h"
 #include "millennium/backend_mgr.h"
 #include "millennium/cdp_connector.h"
-#include "millennium/http_hooks.h"
 #include "millennium/life_cycle.h"
 #include "millennium/millennium_updater.h"
 #include "millennium/plugin_webkit_world_mgr.h"

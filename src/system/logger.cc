@@ -90,7 +90,6 @@ plugin_logger& get_or_create_plugin_logger(const std::string& pluginName)
 #ifdef _WIN32
 #include "millennium/cmdline_api.h"
 #include <windows.h>
-#include "millennium/argp_win32.h"
 
 void EnableVirtualTerminalProcessing()
 {
@@ -300,8 +299,6 @@ millennium_logger::millennium_logger()
         EnableVirtualTerminalProcessing();
         std::ios::sync_with_stdio(true);
     }
-#elif __linux__
-    this->m_should_log = true;
 #endif
 }
 

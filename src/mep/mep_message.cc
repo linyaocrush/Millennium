@@ -32,7 +32,6 @@
 #include "rust/mep_json_rs.h"
 
 #include <cstdint>
-#include <cstring>
 
 namespace mep
 {

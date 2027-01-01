@@ -72,7 +72,6 @@ class theme_config_store
     json set_condition(const std::string& theme, const json& newData, const std::string& condition);
 
   private:
-    void setup_conditionals();
     std::set<std::string> get_all_imports(const std::filesystem::path& css_path, std::set<std::string> visited = {});
 
     config_manager::listener config_listener_;

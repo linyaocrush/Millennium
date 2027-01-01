@@ -1,6 +1,5 @@
 #include "mep/ffi_recorder.h"
 #include "rust/mep_rs.h"
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>

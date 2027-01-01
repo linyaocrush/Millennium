@@ -1,7 +1,6 @@
 #include "mep/sdk_ready_bus.h"
 #include "rust/mep_rs.h"
 #include <atomic>
-#include <cstring>
 #include <vector>
 
 namespace mep

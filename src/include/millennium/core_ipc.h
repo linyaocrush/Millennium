@@ -115,7 +115,6 @@ class ipc_main
     ordered_json on_front_end_loaded(const json& call);
     ordered_json call_frontend_method(const json& call);
 
-    vm_call_result handle_plugin_server_method(const std::string& pluginName, const json& message);
     vm_call_result handle_core_server_method(const json& call);
 
     ordered_json plugin_config_method(const json& call);

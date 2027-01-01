@@ -45,7 +45,6 @@
 #include "millennium/millennium_updater.h"
 #include "millennium/plugin_api_init.h"
 #include "millennium/plugin_loader.h"
-#include "millennium/logger.h"
 #include "millennium/config.h"
 #include "millennium/crypto.h"
 #include "millennium/file_watcher.h"

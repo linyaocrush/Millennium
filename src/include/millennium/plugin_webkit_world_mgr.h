@@ -80,9 +80,6 @@ class webkit_world_mgr
     std::atomic<bool> m_shutdown{ false };
     std::vector<int> m_listener_tokens;
 
-    /** separate thread pool for attachment operations to avoid deadlock */
-    std::shared_ptr<thread_pool> m_attachment_pool;
-
     /** kick off discovery and attach to existing targets */
     void initialize();
     std::string attach_to_target(const std::string& target_id, const std::string& url);
