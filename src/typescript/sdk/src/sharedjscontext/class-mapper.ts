@@ -124,10 +124,8 @@ function presenceView(module: TableModule): ClassModule {
 	}) as ClassModule;
 }
 
-if (!legacyClassMapList.length) {
-	const virtualModules = table.map((module) => ({ view: presenceView(module), values: module.values }));
-	registerVirtualModules(() => virtualModules);
-}
+const virtualModules = table.map((module) => ({ view: presenceView(module), values: module.values }));
+if (!legacyClassMapList.length) registerVirtualModules(() => virtualModules);
 
 export function findClass(name: string): string | void {
 	if (liveClasses?.has(name)) return name;
@@ -149,7 +147,7 @@ export function findClassModule(filter: (module: any) => boolean): ClassModule |
 		return legacyClassMapList.find((m) => filter(m));
 	}
 
-	return table.find((module) => filter(presenceView(module)))?.values;
+	return virtualModules.find((module) => filter(module.view))?.values;
 }
 
 export function unminifyClass(minifiedClass: string): string | void {
