@@ -360,3 +360,20 @@ Windows Debug / Release 完整构建通过，全量 CTest 分别 177/177（8.70 
 接续独立 worktree 的检查脚本，对原始 666 个去重 URL 完成限流 HTTP 分类：662 个可达、4 个确认 404，其余分类为零。四个失效目标均经多次 GET 和独立客户端复核；修复后 663 个去重 URL 全部可达。初始直连超时保留为网络诊断，复用已有进程代理后完成检查，未因超时或反爬误删链接。工具用法、修复上下文、网络抽查与证据目录见 [外链检查报告](EXTERNAL_LINKS.md)。脚本保留在仓库，没有添加 CI 门禁。
 
 集成后 Windows Debug / Release 完整构建及 CTest 分别 177/177（8.39 s）和 177/177（5.79 s）。原生 Rust 191 项通过、两个基准忽略，Starlight 19/19；Rust fmt / 严格 Clippy、loopback fmt / Clippy、前端 typecheck、FFI 36 项 / 757 断言、启动报告 21 项 / 72 断言通过。外链工具离线回归 8 项 / 23 断言，Prettier 3.4.2 和 `git diff --check` 通过。日志为 `.agent-work/logs/followup-20270101/link-audit/`。本项未启停 Steam；既有 CDP 偶发超时未复现，原因仍未确认。跨平台结果仍待最终代码 SHA 的远端验证。
+
+## 第四轮接续：跨平台验证尝试与阻塞（2027-01-01）
+
+完成前三项集成和逐项验收后，将专用分支 `verify/cross-platform` 快进并推送至 `1dd5164d6fd6f441cedc657ce7966e101cde1bcb`；远端 SHA 已精确复核，未推送或覆盖远端 main。分别请求 `test.yml`（`sanitizer_only=false`）与 `ci.yml`（`release_artifacts=false`、`publish_packages=false`）。截至 2027-01-01 12:15:03 UTC，两次 dispatch 都被 GitHub 以 HTTP 422 拒绝，原文为 `Actions has been disabled for this repository.`，专用分支运行记录为零，没有可核验的 run/job/step。
+
+只读权限接口同时报告 `enabled=true`、`allowed_actions=all`，两个工作流均为 active，当前身份具有 push/admin 权限。因此只能确认 GitHub dispatch 端拒绝，不能据此断言可见仓库开关已关闭，也无法确定更深层原因；本轮未修改任何 Actions 设置。请求输入、精确 SHA 与分类见 [结构化跨平台记录](../../scripts/benchmarks/results/cross-platform-followup-2027-01-01.json)，原始权限和拒绝响应保存在 `.agent-work/artifacts/cross-platform-20270101/`。
+
+| 要求的实际执行 | 本轮结果 |
+| --- | --- |
+| Linux Debug 构建与完整 CTest | **未执行，平台阻塞** |
+| Linux ASan/UBSan C++ 与 Lua 测试 | **未执行，平台阻塞** |
+| macOS arm64 Release 构建与 CTest（macos-26） | **未执行，平台阻塞** |
+| macOS x86_64 Release 构建与 CTest（macos-15-intel） | **未执行，平台阻塞** |
+
+后续需要 GitHub 恢复该仓库的 dispatch 执行能力及相应 Linux/macOS runner，或提供具备工作流依赖的原生 Linux/macOS 环境。重试时仍须核验目标 SHA，并逐项读取 macOS 构建和测试步骤；它们的 `continue-on-error: true` 可能让失败被总状态掩盖。在实际 job 完成前，以上项目均不能标为通过。远端验证分支保留用于重试。
+
+本项另完成 Windows Debug / Release 完整构建，CTest 分别 177/177（8.32 s）和 177/177（4.90 s）；原生 Rust 191 项通过、两个基准忽略，Starlight 19/19，fmt / 严格 Clippy、loopback fmt / Clippy、前端 typecheck、FFI 36 项 / 757 断言、启动报告 21 项 / 72 断言通过，日志在 `.agent-work/logs/followup-20270101/cross-platform-local/`。这些 Windows 结果不能替代跨平台验证。CDP 偶发超时在本轮各项全量 CTest 中均未再现；保留此前一次超时及随后定向 1200/1200 通过、原因未明的记录。所有后续工作均未启停 Steam 或修改安装文件。

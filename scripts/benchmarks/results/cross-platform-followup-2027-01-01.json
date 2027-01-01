@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2027-01-01T12:15:03.5086977Z",
+  "repository": "linyaocrush/Millennium",
+  "validationRef": "verify/cross-platform",
+  "expectedSha": "1dd5164d6fd6f441cedc657ce7966e101cde1bcb",
+  "remoteSha": "1dd5164d6fd6f441cedc657ce7966e101cde1bcb",
+  "mainPushed": false,
+  "dispatchAttempts": [
+    {
+      "workflow": "test.yml",
+      "inputs": { "sanitizer_only": false },
+      "httpStatus": 422,
+      "message": "Actions has been disabled for this repository.",
+      "runId": null
+    },
+    {
+      "workflow": "ci.yml",
+      "inputs": { "release_artifacts": false, "publish_packages": false },
+      "httpStatus": 422,
+      "message": "Actions has been disabled for this repository.",
+      "runId": null
+    }
+  ],
+  "readOnlySettings": {
+    "actionsEnabled": true,
+    "allowedActions": "all",
+    "testWorkflowState": "active",
+    "releaseWorkflowState": "active",
+    "authenticatedUserHasPushPermission": true,
+    "authenticatedUserHasAdminPermission": true,
+    "validationBranchRunCount": 0
+  },
+  "verification": [
+    { "target": "Linux Debug build and CTest", "workflow": "test.yml", "job": "C++ tests (ubuntu-22.04)", "status": "not_run" },
+    { "target": "Linux ASan/UBSan C++ and Lua tests", "workflow": "test.yml", "job": "Linux ASan/UBSan", "status": "not_run" },
+    { "target": "macOS arm64 Release build and CTest", "workflow": "ci.yml", "job": "build-macos (arm64, macos-26)", "continueOnError": true, "status": "not_run" },
+    { "target": "macOS x86_64 Release build and CTest", "workflow": "ci.yml", "job": "build-macos (x86_64, macos-15-intel)", "continueOnError": true, "status": "not_run" }
+  ],
+  "blocker": "GitHub rejected both workflow dispatches with HTTP 422 although read-only repository Actions permissions report enabled=true and both workflows are active. The API responses do not establish the underlying platform-side reason. No repository settings were changed.",
+  "requiredEnvironment": "A GitHub Actions service that accepts dispatches for this repository with eligible Linux and macOS runners, or equivalent native Linux/macOS environments with the dependencies and commands in test.yml and ci.yml. All four job results remain unverified until those jobs actually run against expectedSha."
+}

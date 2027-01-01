@@ -87,5 +87,5 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
 ## CI
 
 - `.github/workflows/test.yml` runs on PRs, pushes to `main`/`next`/`staging`, and manually: Windows and Linux C++ tests (`ctest`, with `MILLENNIUM_RUN_TESTS_ON_BUILD=OFF`), Linux ASan/UBSan runs, the TypeScript build + typecheck + FFI contract suite, and Starlight fmt/clippy/test.
-- `.github/workflows/ci.yml` is the manual (`workflow_dispatch`) release build (`windows-release` into `build-release`, plus Linux x86/x64) using `GITHUB_ACTION_BUILD=ON`. It signs via SignPath only when `SIGNPATH_API_TOKEN` is set.
+- `.github/workflows/ci.yml` is the manual (`workflow_dispatch`) release build (`windows-release` into `build-release`, Linux x86/x64, and macOS arm64/x86_64 Release with CTest) using `GITHUB_ACTION_BUILD=ON`. The macOS jobs use `continue-on-error: true`; inspect their actual build/test steps instead of relying on the workflow's overall conclusion. It signs via SignPath only when `SIGNPATH_API_TOKEN` is set.
 - `i18n-coverage.yml` regenerates the README coverage SVGs on push to `main` (`node scripts/i18n-coverage.ts`).
