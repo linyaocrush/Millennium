@@ -161,11 +161,19 @@ void socket_utils::connect_socket(std::shared_ptr<socket_utils::socket_t> socket
     /** hand off from the drain thread to the real CDP client. */
     stop_pipe_drain();
 
+    auto connection_closed = std::make_shared<std::atomic<bool>>(false);
+
     /** start the read loop on a background thread so messages flow immediately */
-    std::thread read_thread([hRead, cdp, name]()
+    std::thread read_thread([hRead, cdp, name, connection_closed]()
     {
         pipe_read_loop(hRead, cdp);
         logger.log("[{}] CDP pipe read loop exited.", name);
+        auto& terminate = millennium_lifecycle::get().terminate;
+        {
+            std::lock_guard<std::mutex> lk(terminate.mtx);
+            connection_closed->store(true);
+        }
+        terminate.cv.notify_all();
     });
 
     try {
@@ -175,10 +183,21 @@ void socket_utils::connect_socket(std::shared_ptr<socket_utils::socket_t> socket
     }
 
     HANDLE read_thread_handle = read_thread.native_handle();
-    std::thread terminate_watcher([cdp, read_thread_handle]()
+    std::thread terminate_watcher([cdp, read_thread_handle, connection_closed]()
     {
-        millennium_lifecycle::get().terminate.wait();
-        CancelSynchronousIo(read_thread_handle);
+        auto& terminate = millennium_lifecycle::get().terminate;
+        {
+            std::unique_lock<std::mutex> lk(terminate.mtx);
+            terminate.cv.wait(lk, [&]
+            {
+                return terminate.flag.load() || connection_closed->load();
+            });
+            if (connection_closed->load()) return;
+
+            // The reader publishes closure under this lock before it can exit.
+            // Keep its native handle valid through cancellation, even during join.
+            CancelSynchronousIo(read_thread_handle);
+        }
         cdp->shutdown();
     });
 

@@ -12,6 +12,7 @@ set(TEST_SOURCES
   star_parser_test.cc
   rpc_test.cc
   ipc_framing_test.cc
+  cdp_connector_test.cc
   plugin_manager_test.cc
   plugin_manager_test_stubs.cc
   release_updater_test.cc
@@ -38,6 +39,14 @@ set(TEST_SOURCES
   ${CMAKE_SOURCE_DIR}/src/engine/ffi_access.cc
   ${CMAKE_SOURCE_DIR}/src/util/semver.cc
 )
+
+if(WIN32)
+  list(APPEND TEST_SOURCES
+    ${CMAKE_SOURCE_DIR}/src/engine/cdp_connector.cc
+    ${CMAKE_SOURCE_DIR}/src/engine/cdp_api.cc
+    ${CMAKE_SOURCE_DIR}/src/engine/thread_pool.cc
+  )
+endif()
 
 file(GLOB RUST_PARITY_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/rust_parity_*_test.cc")
 list(APPEND TEST_SOURCES ${RUST_PARITY_TEST_SOURCES})
