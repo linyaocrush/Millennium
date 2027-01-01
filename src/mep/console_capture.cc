@@ -29,6 +29,7 @@
  */
 
 #include "mep/console_capture.h"
+#include "millennium/startup_trace.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -67,6 +68,24 @@ static uint64_t now_us()
 
 void console_capture::on_console_event(const nlohmann::json& params)
 {
+    if (startup_trace::enabled()) {
+        try {
+            const auto& args = params.at("args");
+            if (args.is_array() && args.size() == 1 && args[0].contains("value") && args[0]["value"].is_string()) {
+                const auto& message = args[0]["value"].get_ref<const std::string&>();
+                constexpr std::string_view prefix = "[MillenniumStartup] ";
+                if (message.starts_with(prefix) && message.size() <= 16384) {
+                    auto payload = nlohmann::json::parse(message.substr(prefix.size()));
+                    if (payload.is_object() && payload.contains("event") && payload["event"].is_string()) {
+                        payload["cdp_timestamp"] = params.value("timestamp", 0.0);
+                        startup_trace::mark("frontend", payload);
+                    }
+                }
+            }
+        } catch (...) {
+            // Trace capture must not interrupt the existing console pipeline.
+        }
+    }
     console_entry entry;
     entry.plugin = attribute_plugin(params);
     entry.raw = params;

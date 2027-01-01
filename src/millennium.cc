@@ -36,6 +36,7 @@
 #include "millennium/millennium_updater.h"
 #include "millennium/millennium.h"
 #include "mep/mep_hooks.h"
+#include "millennium/startup_trace.h"
 
 #include <system_error>
 
@@ -43,6 +44,7 @@ std::unique_ptr<millennium> g_millennium;
 
 millennium::millennium() : m_mep_server(m_mep_router)
 {
+    startup_trace::mark("engine_init_started");
     m_plugin_manager = std::make_shared<plugin_manager>();
     m_millennium_updater = std::make_shared<millennium_updater>();
     m_plugin_loader = std::make_shared<plugin_loader>(m_plugin_manager, m_millennium_updater);
@@ -51,6 +53,7 @@ millennium::millennium() : m_mep_server(m_mep_router)
 
     m_millennium_updater->win32_update_legacy_shims();
     m_millennium_updater->cleanup();
+    startup_trace::mark("engine_init_finished");
 }
 
 std::shared_ptr<plugin_loader> millennium::get_plugin_loader()
@@ -101,6 +104,7 @@ void millennium::check_for_updates()
  */
 void millennium::entry()
 {
+    startup_trace::mark("engine_entry");
     platform::health::check_health();
 
     try {
@@ -118,7 +122,9 @@ void millennium::entry()
 
     m_startup_check = std::jthread([this] { check_for_updates(); });
     const auto started = std::chrono::steady_clock::now();
+    startup_trace::mark("backends_dispatch_started");
     m_plugin_loader->start_plugin_backends();
+    startup_trace::mark("backends_dispatch_finished");
     logger.log("Plugin backend startup dispatch: {} ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
     m_plugin_loader->start_plugin_frontends();
 

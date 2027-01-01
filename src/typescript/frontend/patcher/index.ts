@@ -1,6 +1,6 @@
 import { notifyStartupThemeReady, pluginSelf } from '@steambrew/sdk';
 import { ConditionalControlFlowType as ModuleType, Patch, ThemeItem } from '../types';
-import { DOMModifier, constructThemePath } from './Dispatch';
+import { DOMModifier, constructThemePath, setInjectionTraceContext } from './Dispatch';
 import { matchesWindow } from './window-matcher';
 import { EvaluateConditions } from './v2/Conditions';
 import { PatchV1, EvaluateStatements } from './v1/Conditions';
@@ -118,7 +118,27 @@ export function addWindowBreadcrumbs(windowContext: any) {
 	}
 }
 
+let traceWindowIds: WeakMap<Window, number> | undefined;
+let nextTraceWindowId = 0;
+
 export async function patchDocumentContext(windowContext: any): Promise<void> {
+	let trace: ((event: string, data: Record<string, unknown>) => void) | undefined;
+	try {
+		const candidate = (window as any).__millennium_startup_mark__;
+		if (typeof candidate === 'function') trace = (event, data) => {
+			try { candidate(event, data); } catch { /* Diagnostics must not affect window patching. */ }
+		};
+	} catch { /* Diagnostic property access must not affect window patching. */ }
+	let traceData: Record<string, unknown> | undefined;
+	if (trace) {
+		try {
+			traceWindowIds ??= new WeakMap();
+			if (!traceWindowIds.has(windowContext.window)) traceWindowIds.set(windowContext.window, ++nextTraceWindowId);
+			traceData = { window_id: traceWindowIds.get(windowContext.window), window_name: windowContext?.m_strName ?? '', title: windowContext?.title ?? '' };
+			setInjectionTraceContext(windowContext.window.document, traceData);
+			trace('theme_injection_started', traceData);
+		} catch { /* Diagnostics must not affect window patching. */ }
+	}
 	windowContext.window.HAS_INJECTED_THEME = true;
 	addWindowBreadcrumbs(windowContext);
 
@@ -136,6 +156,7 @@ export async function patchDocumentContext(windowContext: any): Promise<void> {
 	if (pluginSelf.isDefaultTheme) {
 		await DOMModifier.waitForInjections(document);
 		document.documentElement.setAttribute('data-millennium-theme-ready', 'true');
+		if (trace && traceData) trace('theme_injection_finished', traceData);
 		return;
 	}
 
@@ -161,6 +182,7 @@ export async function patchDocumentContext(windowContext: any): Promise<void> {
 
 	await DOMModifier.waitForInjections(document);
 	document.documentElement.setAttribute('data-millennium-theme-ready', 'true');
+	if (trace && traceData) trace('theme_injection_finished', traceData);
 }
 
 export async function patchMissedDocuments(): Promise<void> {
