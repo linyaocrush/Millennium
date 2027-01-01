@@ -59,7 +59,11 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
 - Changing the Lua plugin API: implement in `src/lua_host/api/*.cc`, update the stub in `src/lua_host/api/types/*.lua`, and add a case in `tests/lua/cases/`.
 - Locales: only official Steam languages may be added. Base the new file on `src/locales/english.json`, name it `<api-language-code>.json`, and register it in `localizationFiles` in `src/typescript/frontend/utils/localization-manager.ts`. English is the only maintained source locale; keep keys, `{0}`-style placeholders, and links intact. Missing keys fall back to English.
 - Generated files: `src/include/millennium/virtfs.h`, `scripts/resources.rc`, `src/typescript/.frontend.bin`, `src/include/rust/*.h`.
-- Formatting: C++ follows `src/.clang-format` (4 spaces, 180 columns); TS follows `src/typescript/.prettierrc` (tabs, single quotes, width 175). There is no repo-wide lint target. Starlight is checked by CI with `cargo fmt --check` and `cargo clippy --all-targets` in `starlight/`.
+- Formatting: C++ follows `src/.clang-format` (4 spaces, 180 columns); TS/JS follows `src/typescript/.prettierrc` (tabs, single quotes, width 175). There is no repo-wide lint target.
+  - Use **clang-format 18.1.8** (`uv tool run --from clang-format==18.1.8 clang-format`); explicitly pass `--style=file:src/.clang-format` for files outside `src/`.
+  - Use **Prettier 3.4.2** (`bun x --package prettier@3.4.2 prettier`); pass `--config src/typescript/.prettierrc` for scripts outside that directory. Do not introduce ESLint without a separate decision.
+  - Use `cargo fmt` for the native workspace, Starlight and loopback. Starlight CI runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`.
+  - Exclude vendored sources, generated files, byte-exact fixtures and compact `src/typescript/sdk/src/sharedjscontext/class-map-data.ts` data from bulk formatting. Git keeps maintained text LF and Windows scripts CRLF; vendored sources and parity fixtures retain their original bytes.
 - Versioning: the root version comes from `scripts/version` (read by CMake); releases use semantic-release (`scripts/.releaserc`; branches `main`, `next` = beta, `staging` = alpha) and update `.github/CHANGELOG.md` and `packages/arch/PKGBUILD`. Starlight has its own version in `starlight/Cargo.toml`, kept in sync with `starlight/npm/package.json`.
 - Docs and README are written in Chinese; code and comments are English. Commit messages are mostly English conventional-commit style (`feat(rust): ...`, `perf(css): ...`), with some Chinese.
 

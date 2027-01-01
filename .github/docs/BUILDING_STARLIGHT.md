@@ -1,5 +1,7 @@
 # 从源码构建
 
+以下构建命令从仓库根目录开始执行。
+
 ## Linux
 
 ### 前置要求
@@ -11,6 +13,8 @@
 ### 构建
 
 ```bash
+$ cd starlight
+
 # 二进制文件位于 target/release/starlight
 $ cargo build --release
 
@@ -26,12 +30,14 @@ $ cargo build
 
 ### 构建
 
-```bash
-# 二进制文件位于 target/release/starlight
-$ cargo build --release
+```powershell
+cd starlight
+
+# 二进制文件位于 target/release/starlight.exe
+cargo build --release
 
 # 构建调试版本
-$ cargo build 
+cargo build
 ```
 
 # 使用 starlight
