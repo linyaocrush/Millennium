@@ -71,6 +71,62 @@ test('frontend clock orders overlapping window attempts despite reversed CDP rec
 	expect(run.frontend_delivery.filter((event) => event.event === 'theme_injection_started').map((event) => event.frontend_epoch_ms)).toEqual([1120, 1130]);
 });
 
+test('completed login injections cannot hide a main window that finishes after the first gate', () => {
+	const rows = complete();
+	for (const row of rows.filter((row) => row.data?.data?.window_name === 'main')) row.data.data = { window_name: 'SP DesktopLoginWindow_uid0', window_id: 1 };
+	rows.push(front('theme_injection_started', 130, { window_name: 'SP Desktop_uid0', window_id: 2 }));
+	rows.push(front('theme_injection_finished', 170, { window_name: 'SP Desktop_uid0', window_id: 2 }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(false);
+	expect(run.issues).toContain('startup_theme_incomplete:SP Desktop_uid0:2');
+	expect(run.theme_windows.find((window) => window.window_id === 2)).toMatchObject({ attempts: 1, completions: 0 });
+	expect(summarize([run])[0].included).toBe(0);
+});
+
+test('overlapping startup window attempts require a completion for every attempt before the gate', () => {
+	const rows = complete();
+	for (const row of rows.filter((row) => row.data?.data?.window_name === 'main')) row.data.data = { window_name: 'SP Desktop_uid0', window_id: 1 };
+	rows.push(front('theme_injection_started', 130, { window_name: 'SP Desktop_uid0', window_id: 1 }));
+	rows.push(front('theme_injection_finished', 170, { window_name: 'SP Desktop_uid0', window_id: 1 }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(false);
+	expect(run.issues).toContain('startup_theme_incomplete:SP Desktop_uid0:1');
+	expect(run.theme_windows[0]).toMatchObject({ attempts: 2, completions: 1 });
+});
+
+test('unfinished menus and startup windows first injected after the gate do not invalidate startup', () => {
+	const rows = complete();
+	for (const row of rows.filter((row) => row.data?.data?.window_name === 'main')) row.data.data = { window_name: 'SP Desktop_uid0', window_id: 1 };
+	rows.push(front('theme_injection_started', 130, { window_name: 'contextmenu_1_uid0', window_id: 2 }));
+	rows.push(front('theme_injection_started', 180, { window_name: 'SP Desktop_uid1', window_id: 3 }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(true);
+	expect(run.theme_windows).toHaveLength(2);
+	expect(run.theme_windows.find((window) => window.window_id === 2)).toMatchObject({ attempts: 1, completions: 0 });
+	expect(run.post_gate_event_count).toBe(1);
+});
+
+test('all login and desktop window attempts completing before the gate remain healthy', () => {
+	const rows = complete();
+	for (const row of rows.filter((row) => row.data?.data?.window_name === 'main')) row.data.data = { window_name: 'SP DesktopLoginWindow_uid0', window_id: 1 };
+	rows.push(front('theme_injection_started', 125, { window_name: 'SP Desktop_uid3', window_id: 2 }));
+	rows.push(front('theme_injection_started', 130, { window_name: 'SP Desktop_uid3', window_id: 2 }));
+	rows.push(front('theme_injection_finished', 145, { window_name: 'SP Desktop_uid3', window_id: 2 }));
+	rows.push(front('theme_injection_finished', 155, { window_name: 'SP Desktop_uid3', window_id: 2 }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(true);
+	expect(run.theme_windows.find((window) => window.window_id === 2)).toMatchObject({ attempts: 2, completions: 2, injection_span_ms: 30 });
+});
+
+test('an unmatched earlier finish cannot complete a later startup window attempt', () => {
+	const rows = complete();
+	rows.push(front('theme_injection_finished', 110, { window_name: 'SP Desktop_uid0', window_id: 2 }));
+	rows.push(front('theme_injection_started', 130, { window_name: 'SP Desktop_uid0', window_id: 2 }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(false);
+	expect(run.issues).toContain('startup_theme_incomplete:SP Desktop_uid0:2');
+});
+
 test('later window errors and injections remain raw but cannot change first-gate startup status', () => {
 	const rows = complete();
 	rows.push(front('theme_injection_started', 180, { window_name: 'later_menu' }));
