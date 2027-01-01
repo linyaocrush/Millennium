@@ -88,7 +88,9 @@ std::string backend_event_dispatcher::str_get_successful_backends()
  */
 bool backend_event_dispatcher::are_all_backends_ready()
 {
-    const std::size_t pluginCount = m_plugin_manager->get_enabled_backends().size();
+    const auto plugin_state = m_plugin_manager->get_runtime_snapshot();
+    if (plugin_state->backend_error) std::rethrow_exception(plugin_state->backend_error);
+    const std::size_t pluginCount = plugin_state->backends.size();
 
     logger.log("\033[1;35mEnabled Plugins: {}, Loaded Plugins : {}\033[0m", pluginCount, emittedPlugins.size());
 

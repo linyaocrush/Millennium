@@ -127,6 +127,7 @@ class cdp_client : public std::enable_shared_from_this<cdp_client>
      * blocks if the incoming queue is full (backpressure).
      */
     void handle_message(const std::string& payload);
+    void handle_message(std::string&& payload);
 
     /** gracefully shut down all threads and fail pending requests */
     void shutdown();

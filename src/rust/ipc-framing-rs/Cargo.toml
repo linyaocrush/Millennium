@@ -1,0 +1,20 @@
+[package]
+name = "ipc-framing-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "ipc_framing_rs"
+path = "src/lib.rs"
+crate-type = ["staticlib", "rlib"]
+
+[features]
+bench-metrics = []
+
+[dependencies]
+m-ffi.workspace = true
+
+[[example]]
+name = "framing_bench"
+required-features = ["bench-metrics"]

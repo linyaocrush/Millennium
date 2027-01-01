@@ -202,7 +202,7 @@ bool backend_manager::is_any_backend_running(std::string plugin_name)
     return it != m_processes.end() && it->second->is_alive();
 }
 
-bool backend_manager::spawn_plugin(plugin_manager::plugin_t& plugin)
+bool backend_manager::spawn_plugin(const plugin_manager::plugin_t& plugin)
 {
     logger.log("Spawning child process for plugin '{}'", plugin.plugin_name);
 

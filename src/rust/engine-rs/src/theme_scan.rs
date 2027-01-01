@@ -31,13 +31,23 @@ struct Fingerprint {
     stamp: Option<FileStamp>,
 }
 
-struct CachedTheme {
+pub(crate) struct CachedTheme {
     fingerprint: Fingerprint,
     json: Option<Vec<u8>>,
     changed: bool,
+    revision: u64,
 }
 
 impl CachedTheme {
+    pub(crate) fn name(&self) -> &str {
+        &self.fingerprint.name
+    }
+    pub(crate) fn json(&self) -> Option<&[u8]> {
+        self.json.as_deref()
+    }
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
+    }
     fn can_reuse(&self, fingerprint: &Fingerprint) -> bool {
         self.fingerprint == *fingerprint
             // Metadata may succeed while reading temporarily fails. Retry
@@ -47,10 +57,12 @@ impl CachedTheme {
 }
 
 #[derive(Default)]
-struct ThemeScanner {
+pub(crate) struct ThemeScanner {
     root: Option<PathBuf>,
     entries: Vec<CachedTheme>,
     view: Vec<MThemeScanEntry>,
+    revision: u64,
+    runtime: crate::theme_runtime::ThemeRuntime,
     #[cfg(test)]
     files_read: usize,
 }
@@ -99,7 +111,32 @@ fn compare_names(left: &str, right: &str) -> Ordering {
 }
 
 impl ThemeScanner {
-    fn refresh(&mut self, root: &Path) -> Result<bool, MError> {
+    #[cfg(test)]
+    pub(crate) fn test_counts(&self) -> (usize, usize, usize) {
+        (
+            self.files_read,
+            self.runtime.definition_parses,
+            self.runtime.css_reads,
+        )
+    }
+    pub(crate) fn plan(
+        &mut self,
+        settings: &serde_json::Value,
+        active: &str,
+        colors_revision: u64,
+    ) -> Result<serde_json::Value, MError> {
+        self.runtime.plan(
+            self.root
+                .as_deref()
+                .ok_or_else(|| MError::invalid_input("theme scanner has no snapshot"))?,
+            &self.entries,
+            settings,
+            active,
+            colors_revision,
+        )
+    }
+
+    pub(crate) fn refresh(&mut self, root: &Path) -> Result<bool, MError> {
         let fingerprints = fingerprint(root)?;
         let same_root = self.root.as_deref() == Some(root);
         if same_root
@@ -112,6 +149,7 @@ impl ThemeScanner {
             return Ok(false);
         }
 
+        self.revision = self.revision.wrapping_add(1).max(1);
         let mut previous = std::mem::take(&mut self.entries).into_iter().peekable();
         let mut entries = Vec::with_capacity(fingerprints.len());
         for fingerprint in fingerprints {
@@ -131,21 +169,26 @@ impl ThemeScanner {
             };
             let unchanged =
                 same_root && old.as_ref().is_some_and(|old| old.can_reuse(&fingerprint));
-            let json = if unchanged {
-                old.and_then(|old| old.json)
+            let (json, revision) = if unchanged {
+                let old = old.expect("unchanged theme has a previous entry");
+                (old.json, old.revision)
             } else if fingerprint.stamp.is_some() {
                 #[cfg(test)]
                 {
                     self.files_read += 1;
                 }
-                fs::read(root.join(&fingerprint.name).join("skin.json")).ok()
+                (
+                    fs::read(root.join(&fingerprint.name).join("skin.json")).ok(),
+                    self.revision,
+                )
             } else {
-                None
+                (None, self.revision)
             };
             entries.push(CachedTheme {
                 fingerprint,
                 json,
                 changed: !unchanged,
+                revision,
             });
         }
 
@@ -171,7 +214,7 @@ impl ThemeScanner {
 // IgnoredAny checks JSON syntax without building a Value tree and uses an
 // iterative stack for nested objects/arrays. It intentionally ignores Unicode
 // surrogate validity and numeric overflow, so validate those scalar cases too.
-fn valid_json(bytes: &[u8]) -> bool {
+pub(crate) fn valid_json(bytes: &[u8]) -> bool {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let Ok(text) = std::str::from_utf8(bytes) else {
         return false;

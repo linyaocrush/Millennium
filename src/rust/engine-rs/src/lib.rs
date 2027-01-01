@@ -2,6 +2,9 @@
 //!
 //! - [`auth`]: CSPRNG-backed authentication tokens and constant-time compares.
 //! - [`cmdline`]: platform-specific command-line argument queries.
+//! - [`plugin_scan`]: incremental loose/STAR plugin discovery.
+//! - [`theme_scan`] and [`theme_runtime`]: theme snapshots, configuration plans
+//!   and incremental RootColors parsing.
 //!
 //! The crate compiles as a `staticlib` (`engine_rs`) and exposes a C ABI that
 //! the C++ facades in `src/engine/auth.cc` and `src/engine/cmdline_api.cc`
@@ -10,13 +13,17 @@
 
 mod auth;
 mod cmdline;
+mod plugin_scan;
 mod pool;
+mod theme_runtime;
 mod theme_scan;
 mod webkit_store;
 
 pub use auth::*;
 pub use cmdline::*;
+pub use plugin_scan::*;
 pub use pool::*;
+pub use theme_runtime::*;
 pub use theme_scan::*;
 pub use webkit_store::*;
 

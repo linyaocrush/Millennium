@@ -1,4 +1,4 @@
-import { Millennium } from './millennium-api';
+import { ffi } from './millennium-api';
 
 function waitForDocument(): Promise<Document> {
 	return new Promise((resolve) => {
@@ -27,10 +27,10 @@ function addStyleSheetFromText(document: Document, innerStyle: string, id?: stri
 	document.head.appendChild(style);
 }
 type SystemColors = Record<string, string>;
+const getSystemColors = ffi<[], SystemColors>('core', 'Core_GetSystemColors');
+const loadQuickCss = ffi<[], string>('core', 'Core_LoadQuickCss');
 
-export async function appendAccentColor() {
-	const systemColors: SystemColors = JSON.parse(await Millennium.callServerMethod('core', 'Core_GetSystemColors'));
-
+async function applyAccentColor(systemColors: SystemColors) {
 	const entries = Object.entries(systemColors)
 		.map(([key, value]) => {
 			const formattedKey = formatCssVarKey(key);
@@ -41,11 +41,35 @@ export async function appendAccentColor() {
 	addStyleSheetFromText(await waitForDocument(), `:root {\n${entries}\n}`, 'SystemAccentColorInject');
 }
 
+export async function appendAccentColor() {
+	await applyAccentColor(await getSystemColors());
+}
+
+async function applyQuickCss(quickCss: string) {
+	addStyleSheetFromText(await waitForDocument(), quickCss, 'MillenniumQuickCss');
+}
+
 export async function appendQuickCss() {
 	try {
-		const quickCss: string = JSON.parse(await Millennium.callServerMethod('core', 'Core_LoadQuickCss'));
-		addStyleSheetFromText(await waitForDocument(), quickCss, 'MillenniumQuickCss');
+		await applyQuickCss(await loadQuickCss());
 	} catch {}
+}
+
+export async function appendBrowserStyles() {
+	const colors = getSystemColors();
+	// Handle Quick CSS failures immediately, even while colors or the document
+	// are pending. Its optional failure must not reject browser initialization.
+	const quickCss = loadQuickCss().then(
+		(value) => ({ success: true, value }) as const,
+		() => ({ success: false }) as const,
+	);
+	await applyAccentColor(await colors);
+	const result = await quickCss;
+	if (result.success) {
+		try {
+			await applyQuickCss(result.value);
+		} catch {}
+	}
 }
 
 export async function addPluginDOMBreadCrumbs(enabledPlugins: string[] = []) {

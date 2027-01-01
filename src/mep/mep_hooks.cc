@@ -67,12 +67,9 @@ json plugin_to_json(plugin_manager& pm, backend_manager& bm, const plugin_manage
     };
 }
 
-const plugin_manager::plugin_t* find_plugin(const std::vector<plugin_manager::plugin_t>& plugins, const std::string& name)
+const plugin_manager::plugin_t* find_plugin(const plugin_manager::plugin_snapshot& plugins, const std::string& name)
 {
-    for (const auto& p : plugins) {
-        if (p.plugin_name == name) return &p;
-    }
-    return nullptr;
+    return plugins.find(name);
 }
 
 std::optional<std::string> require_string(const request_t& req, const std::string& key)
@@ -111,7 +108,8 @@ void register_mep_handlers(router& router, std::shared_ptr<plugin_loader> loader
         auto pm = loader->get_plugin_manager();
         auto bm = loader->get_backend_manager();
         json list = json::array();
-        for (const auto& p : pm->get_all_plugins()) {
+        const auto snapshot = pm->get_plugin_snapshot();
+        for (const auto& p : *snapshot) {
             if (!p.is_internal) list.push_back(plugin_to_json(*pm, *bm, p));
         }
         return response_t::ok(req.id, list);
@@ -124,8 +122,8 @@ void register_mep_handlers(router& router, std::shared_ptr<plugin_loader> loader
 
         auto pm = loader->get_plugin_manager();
         auto bm = loader->get_backend_manager();
-        const auto plugins = pm->get_all_plugins();
-        const auto* p = find_plugin(plugins, *name);
+        const auto plugins = pm->get_plugin_snapshot();
+        const auto* p = find_plugin(*plugins, *name);
         if (!p) return response_t::err(req.id, "plugin not found: " + *name);
 
         return response_t::ok(req.id, plugin_to_json(*pm, *bm, *p));
@@ -214,8 +212,8 @@ void register_mep_handlers(router& router, std::shared_ptr<plugin_loader> loader
 
         auto pm = loader->get_plugin_manager();
         auto bm = loader->get_backend_manager();
-        const auto plugins = pm->get_all_plugins();
-        const auto* p = find_plugin(plugins, *name);
+        const auto plugins = pm->get_plugin_snapshot();
+        const auto* p = find_plugin(*plugins, *name);
         if (!p) return response_t::err(req.id, "plugin not found: " + *name);
 
         const json result = {
@@ -404,10 +402,10 @@ void register_mep_handlers(router& router, std::shared_ptr<plugin_loader> loader
         auto pm = loader->get_plugin_manager();
         auto bm = loader->get_backend_manager();
 
-        const auto all = pm->get_all_plugins();
+        const auto all = pm->get_plugin_snapshot();
         int total = 0, enabled_count = 0, running_count = 0;
 
-        for (const auto& p : all) {
+        for (const auto& p : *all) {
             if (p.is_internal) continue;
             ++total;
             if (pm->is_enabled(p.plugin_name)) ++enabled_count;
@@ -429,8 +427,8 @@ void register_mep_handlers(router& router, std::shared_ptr<plugin_loader> loader
 
         if (name) {
             auto pm = loader->get_plugin_manager();
-            const auto plugins = pm->get_all_plugins();
-            const auto* p = find_plugin(plugins, *name);
+            const auto plugins = pm->get_plugin_snapshot();
+            const auto* p = find_plugin(*plugins, *name);
             if (!p) return response_t::err(req.id, "plugin not found: " + *name);
 
             auto metrics = bm->get_plugin_metrics(*name);
@@ -447,7 +445,8 @@ void register_mep_handlers(router& router, std::shared_ptr<plugin_loader> loader
         auto pm = loader->get_plugin_manager();
         json list = json::array();
 
-        for (const auto& p : pm->get_all_plugins()) {
+        const auto snapshot = pm->get_plugin_snapshot();
+        for (const auto& p : *snapshot) {
             if (p.is_internal) continue;
             size_t rss = 0;
             size_t heap = 0;

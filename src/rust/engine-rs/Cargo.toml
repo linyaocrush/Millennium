@@ -13,6 +13,8 @@ crate-type = ["staticlib", "rlib"]
 m-ffi.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+star-codec = { path = "../star-codec" }
+css-parser-rs = { path = "../css-parser-rs" }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

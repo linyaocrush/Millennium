@@ -456,6 +456,12 @@ void cdp_client::off_all(const std::string& event)
  */
 void cdp_client::handle_message(const std::string& payload)
 {
+    if (m_shutdown.load(std::memory_order_acquire)) return;
+    handle_message(std::string(payload));
+}
+
+void cdp_client::handle_message(std::string&& payload)
+{
     if (m_shutdown.load(std::memory_order_acquire)) {
         return;
     }
@@ -471,7 +477,7 @@ void cdp_client::handle_message(const std::string& payload)
         return;
     }
 
-    m_incoming_queue.emplace_back(payload);
+    m_incoming_queue.emplace_back(std::move(payload));
     m_incoming_cv.notify_one();
 }
 

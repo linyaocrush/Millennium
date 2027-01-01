@@ -30,6 +30,38 @@
 
 #include "millennium/cdp_connector.h"
 #include "millennium/logger.h"
+#include "rust/ipc_framing_rs.h"
+#include <memory>
+
+namespace
+{
+class cdp_frames
+{
+    std::unique_ptr<void, decltype(&m_ipc_nul_destroy)> m_framer{ m_ipc_nul_create(), &m_ipc_nul_destroy };
+
+  public:
+    bool consume(const char* bytes, size_t count, const std::shared_ptr<cdp_client>& cdp)
+    {
+        if (!m_framer || m_ipc_nul_push(m_framer.get(), reinterpret_cast<const uint8_t*>(bytes), count) != 0) {
+            LOG_ERROR("CDP frame buffer allocation failed");
+            return false;
+        }
+        for (;;) {
+            const uint8_t* data = nullptr;
+            size_t length = 0;
+            const auto result = m_ipc_nul_next(m_framer.get(), &data, &length);
+            if (result == 0) return true;
+            if (result < 0) {
+                LOG_ERROR("CDP frame extraction failed");
+                return false;
+            }
+            // Materialize the borrowed frame once, then transfer it to the queue
+            // before the next framer operation can invalidate the view.
+            cdp->handle_message(std::string(reinterpret_cast<const char*>(data), length));
+        }
+    }
+};
+} // namespace
 
 #ifdef _WIN32
 #include <windows.h>
@@ -67,7 +99,7 @@ static bool pipe_send(HANDLE hWrite, const std::string& payload)
 
 static void pipe_read_loop(HANDLE hRead, std::shared_ptr<cdp_client> cdp)
 {
-    std::string buffer;
+    cdp_frames frames;
     char chunk[4096];
 
     while (cdp->is_active()) {
@@ -88,18 +120,7 @@ static void pipe_read_loop(HANDLE hRead, std::shared_ptr<cdp_client> cdp)
             continue;
         }
 
-        buffer.append(chunk, bytesRead);
-
-        /** extract null-terminated messages */
-        size_t pos;
-        while ((pos = buffer.find('\0')) != std::string::npos) {
-            std::string message = buffer.substr(0, pos);
-            buffer.erase(0, pos + 1);
-
-            if (!message.empty()) {
-                cdp->handle_message(message);
-            }
-        }
+        if (!frames.consume(chunk, bytesRead, cdp)) break;
     }
 }
 
@@ -213,7 +234,7 @@ static bool pipe_send(int fd, const std::string& payload)
 
 static void pipe_read_loop(int data_fd, int cancel_fd, int pipe_change_fd, std::shared_ptr<cdp_client> cdp)
 {
-    std::string buffer;
+    cdp_frames frames;
     char chunk[4096];
 
     struct pollfd pfds[3] = {
@@ -261,16 +282,7 @@ static void pipe_read_loop(int data_fd, int cancel_fd, int pipe_change_fd, std::
             break;
         }
 
-        buffer.append(chunk, static_cast<size_t>(n));
-
-        size_t pos;
-        while ((pos = buffer.find('\0')) != std::string::npos) {
-            std::string message = buffer.substr(0, pos);
-            buffer.erase(0, pos + 1);
-            if (!message.empty()) {
-                cdp->handle_message(message);
-            }
-        }
+        if (!frames.consume(chunk, static_cast<size_t>(n), cdp)) break;
     }
 }
 
@@ -451,18 +463,13 @@ void serve_loopback_socket(int listen_fd, int stop_fd)
 // Read NUL-delimited CDP frames until the browser disconnects or the stop pipe fires.
 void read_cdp(int conn, int stop_fd, const std::shared_ptr<cdp_client>& cdp)
 {
-    std::string buffer;
+    cdp_frames frames;
     char chunk[8192];
     while (cdp->is_active() && wait_readable(conn, stop_fd)) {
         const auto count = read(conn, chunk, sizeof(chunk));
         if (count < 0 && errno == EINTR) continue;
         if (count <= 0) break;
-        buffer.append(chunk, static_cast<size_t>(count));
-        size_t offset = 0;
-        for (size_t end; (end = buffer.find('\0', offset)) != std::string::npos; offset = end + 1) {
-            if (end > offset) cdp->handle_message(buffer.substr(offset, end - offset));
-        }
-        buffer.erase(0, offset);
+        if (!frames.consume(chunk, static_cast<size_t>(count), cdp)) break;
     }
 }
 

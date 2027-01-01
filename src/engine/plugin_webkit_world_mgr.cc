@@ -254,7 +254,8 @@ import('{1}')
 
     const std::string m_ftp_url = m_network_hook_ctl->get_ftp_url();
     const std::vector<plugin_webkit_store::item> webkit_items = m_plugin_webkit_store->get();
-    const std::vector<plugin_manager::plugin_t> plist = m_plugin_manager->get_enabled_plugins();
+    const auto state = m_plugin_manager->get_runtime_snapshot();
+    const auto& plist = state->enabled;
 
     const std::string modules = std::accumulate(webkit_items.begin(), webkit_items.end(), std::string{}, [m_ftp_url](auto acc, const auto& item)
     {

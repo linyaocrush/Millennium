@@ -20,4 +20,5 @@ url-policy-rs = { path = "../url-policy-rs" }
 update-release-rs = { path = "../update-release-rs" }
 zip-path-rs = { path = "../zip-path-rs" }
 engine-rs = { path = "../engine-rs" }
+ipc-framing-rs = { path = "../ipc-framing-rs" }
 mep-rs = { path = "../mep-rs" }

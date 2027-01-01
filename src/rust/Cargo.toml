@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "class-remapper-rs", "cmdline-parser-rs", "css-parser-rs",
-    "engine-rs", "m-ffi", "m-json", "m-luavm", "m-native", "m-semver", "mep-json",
+    "engine-rs", "ipc-framing-rs", "m-ffi", "m-json", "m-luavm", "m-native", "m-semver", "mep-json",
     "mep-rs", "plugin-resolver-rs", "star-codec", "update-release-rs", "url-policy-rs", "zip-path-rs",
 ]
 

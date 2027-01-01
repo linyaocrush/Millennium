@@ -68,6 +68,17 @@ mod color;
 mod parser;
 mod util;
 
+// Native services share these Rust APIs instead of crossing the C ABI and
+// reparsing data through the host for every color conversion.
+pub use color::convert_from_hex;
+pub use util::CssError;
+
+pub fn root_color_metadata(content: &[u8]) -> Result<Vec<u8>, CssError> {
+    let block = parser::extract_root_block(content);
+    let (properties, metadata) = parser::parse_properties(&block);
+    parser::generate_color_metadata(&properties, &metadata)
+}
+
 use core::ffi::{c_char, c_void};
 use core::ptr;
 use m_ffi::{guard_ffi, MError};

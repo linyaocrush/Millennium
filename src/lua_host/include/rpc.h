@@ -69,6 +69,7 @@ class rpc_client
     void resume_coroutine(lua_State* co);
 
     plugin_ipc::socket_fd m_fd;
+    plugin_ipc::frame_buffer m_receive_buffer;
     std::atomic<bool> m_connected{ true };
     std::atomic<int> m_next_id{ 1 };
     std::mutex m_write_mutex;

@@ -29,6 +29,8 @@
  */
 
 #include "head/webkit.h"
+#include "rust/engine_rs.h"
+#include <stdexcept>
 #include "millennium/config.h"
 #include "millennium/filesystem.h"
 #include "millennium/http_hooks.h"
@@ -56,75 +58,21 @@ void head::theme_webkit_mgr::set_theme_hooks(std::vector<network_hook_ctl::hook_
 
 std::vector<head::theme_webkit_mgr::webkit_item> head::theme_webkit_mgr::parse_conditional_data(const nlohmann::json& conditional_patches, const std::string& theme_name)
 {
-    std::vector<theme_webkit_mgr::webkit_item> webkit_items;
-
-    nlohmann::json theme_conditions = CONFIG.get({ "themes", "conditions", theme_name }, nlohmann::json::object());
-
-    if (conditional_patches.contains("Conditions")) {
-        for (auto& [item, condition] : conditional_patches["Conditions"].items()) {
-            if (!theme_conditions.contains(item)) continue;
-            if (!theme_conditions[item].is_string()) {
-                logger.warn("Skipping condition '{}' for theme '{}' because stored value is not a string.", item, theme_name);
-                continue;
-            }
-
-            std::string current_value = theme_conditions[item].get<std::string>();
-
-            if (condition.contains("values") && condition["values"].is_object()) {
-                auto values = condition["values"];
-                if (values.contains(current_value) && values[current_value].is_object()) {
-                    for (auto& [value_key, control_flow] : values[current_value].items()) {
-                        if (!control_flow.is_object()) continue;
-
-                        if (control_flow.contains("affects") && control_flow["affects"].is_array()) {
-                            for (auto& match_string : control_flow["affects"]) {
-                                if (!match_string.is_string()) continue;
-
-                                if (!control_flow.contains("src") || !control_flow["src"].is_string()) {
-                                    continue;
-                                }
-
-                                std::string target_path = control_flow["src"].get<std::string>();
-                                webkit_items.push_back({ match_string.get<std::string>(), target_path, value_key });
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (conditional_patches.contains("Patches") && conditional_patches["Patches"].is_array()) {
-        for (auto& patch : conditional_patches["Patches"]) {
-            if (!patch.contains("MatchRegexString")) continue;
-            std::string regex = patch["MatchRegexString"].get<std::string>();
-
-            for (auto& inject_type : { "TargetCss", "TargetJs" }) {
-                if (patch.contains(inject_type)) {
-                    nlohmann::json targets = patch[inject_type];
-                    if (targets.is_string()) {
-                        targets = nlohmann::json::array({ targets });
-                    }
-                    for (auto& target : targets) {
-                        if (!target.is_string()) continue;
-                        webkit_items.push_back({ regex, target.get<std::string>(), inject_type });
-                    }
-                }
-            }
-        }
-    }
-
-    std::unordered_set<std::string> seen;
-    std::vector<theme_webkit_mgr::webkit_item> unique_items;
-
-    for (auto& item : webkit_items) {
-        std::string identifier = item.match_pattern + "|" + item.path;
-        if (seen.insert(identifier).second) {
-            unique_items.push_back(item);
-        }
-    }
-
-    return unique_items;
+    const auto definition = conditional_patches.dump();
+    const auto saved = CONFIG.get({ "themes", "conditions", theme_name }, nlohmann::json::object()).dump();
+    uint8_t* output = nullptr;
+    size_t length = 0;
+    char error[512]{};
+    const int status = m_theme_select_patches(reinterpret_cast<const uint8_t*>(definition.data()), definition.size(),
+                                              reinterpret_cast<const uint8_t*>(saved.data()), saved.size(), &output, &length, error, sizeof(error));
+    const auto free_output = [length](uint8_t* ptr) { m_engine_free(ptr, length); };
+    std::unique_ptr<uint8_t, decltype(free_output)> owned(output, free_output);
+    if (status < 0) throw std::runtime_error(error);
+    const auto patches = nlohmann::json::parse(output, output + length);
+    std::vector<webkit_item> result;
+    result.reserve(patches.size());
+    for (const auto& patch : patches) result.push_back({ patch["match_pattern"], patch["path"], patch["fileType"] });
+    return result;
 }
 
 unsigned long long head::theme_webkit_mgr::add_browser_hook(const std::string& path, const std::string& regex, network_hook_ctl::TagTypes type)
@@ -151,16 +99,26 @@ bool head::theme_webkit_mgr::remove_browser_hook(unsigned long long hookId)
 void head::theme_webkit_mgr::add_conditional_data(const nlohmann::json& data, const std::string& theme_name, std::vector<network_hook_ctl::hook_t>& hooks)
 {
     try {
-        auto parsed_patches = this->parse_conditional_data(data, theme_name);
+        const auto patches = parse_conditional_data(data, theme_name);
+        nlohmann::json selected = nlohmann::json::array();
+        for (const auto& patch : patches) selected.push_back({ { "path", patch.path }, { "match_pattern", patch.match_pattern }, { "fileType", patch.fileType } });
+        add_selected_patches(selected, theme_name, hooks);
+    } catch (const std::exception& e) {
+        LOG_ERROR("Error adding conditional data: {}", e.what());
+    }
+}
 
-        for (auto& patch : parsed_patches) {
-            if (patch.path.empty() || patch.match_pattern.empty()) continue;
-            std::string full_path = platform::path_to_utf8(platform::path_from_utf8(theme_name) / platform::path_from_utf8(patch.path));
-            if (patch.fileType == "TargetCss") {
-                hooks.push_back({ full_path, std::regex(patch.match_pattern), network_hook_ctl::TagTypes::STYLESHEET });
-            } else if (patch.fileType == "TargetJs") {
-                hooks.push_back({ full_path, std::regex(patch.match_pattern), network_hook_ctl::TagTypes::JAVASCRIPT });
-            }
+void head::theme_webkit_mgr::add_selected_patches(const nlohmann::json& patches, const std::string& theme_name, std::vector<network_hook_ctl::hook_t>& hooks)
+{
+    try {
+        for (const auto& patch : patches) {
+            const auto path = patch["path"].get<std::string>();
+            const auto pattern = patch["match_pattern"].get<std::string>();
+            const auto kind = patch["fileType"].get<std::string>();
+            if (path.empty() || pattern.empty()) continue;
+            const auto full_path = platform::path_to_utf8(platform::path_from_utf8(theme_name) / platform::path_from_utf8(path));
+            if (kind == "TargetCss") hooks.push_back({ full_path, std::regex(pattern), network_hook_ctl::TagTypes::STYLESHEET });
+            else if (kind == "TargetJs") hooks.push_back({ full_path, std::regex(pattern), network_hook_ctl::TagTypes::JAVASCRIPT });
         }
     } catch (const std::exception& e) {
         LOG_ERROR("Error adding conditional data: {}", e.what());

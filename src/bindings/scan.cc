@@ -33,6 +33,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <stdexcept>
 #include "head/scan.h"
 #include "mep/crash_event_bus.h"
 #include "rust/engine_rs.h"
@@ -43,10 +44,10 @@
 nlohmann::json head::Plugins::FindAllPlugins(std::shared_ptr<plugin_manager> plugin_manager)
 {
     nlohmann::json result = nlohmann::json::array();
-    const auto foundPlugins = plugin_manager->get_all_plugins();
+    const auto foundPlugins = plugin_manager->get_plugin_snapshot();
     const auto pending_crashes = mep::crash_event_bus::instance().get_pending_crashes();
 
-    for (const auto& plugin : foundPlugins) {
+    for (const auto& plugin : *foundPlugins) {
         const bool enabled = plugin_manager->is_enabled(plugin.plugin_name);
 
         /* Determine runtime status: disabled / running / crashed */
@@ -115,14 +116,18 @@ struct theme_scan_cache
     std::unique_ptr<void, decltype(&m_theme_scan_destroy)> scanner{ m_theme_scan_create(), &m_theme_scan_destroy };
     std::string root;
     nlohmann::ordered_json themes = nlohmann::ordered_json::array();
+    bool force_colors = true;
 };
-} // namespace
 
-nlohmann::ordered_json head::Themes::FindAllThemes()
+theme_scan_cache& theme_cache()
 {
     static theme_scan_cache cache;
+    return cache;
+}
+
+bool refresh_themes(theme_scan_cache& cache)
+{
     auto root = platform::path_to_utf8(platform::get_millennium_path() / "themes");
-    std::lock_guard lock(cache.mutex);
 
     const MThemeScanEntry* entries = nullptr;
     size_t count = 0;
@@ -130,9 +135,9 @@ nlohmann::ordered_json head::Themes::FindAllThemes()
     const int status = m_theme_scan_refresh(cache.scanner.get(), reinterpret_cast<const uint8_t*>(root.data()), root.size(), &entries, &count, error, sizeof(error));
     if (status < 0) {
         logger.log("Filesystem error scanning themes: {}", error);
-        return cache.root == root ? cache.themes : nlohmann::ordered_json::array();
+        return cache.root == root;
     }
-    if (status == 0) return cache.themes;
+    if (status == 0) return true;
 
     // Rust owns discovery and raw bytes. Keep the ordered_json cache here:
     // unchanged scans do not cross the ABI with JSON, and changed snapshots
@@ -178,7 +183,58 @@ nlohmann::ordered_json head::Themes::FindAllThemes()
         // Rust has advanced its snapshot. Force a complete refresh after a
         // failed C++ parse/allocation rather than retaining mismatched caches.
         cache.scanner.reset(m_theme_scan_create());
+        cache.force_colors = true;
         throw;
     }
+    return true;
+}
+
+nlohmann::ordered_json cached_theme(const theme_scan_cache& cache, const std::string& name)
+{
+    for (const auto& theme : cache.themes) {
+        if (theme["native"] == name) return theme;
+    }
+    return { { "failed", true } };
+}
+} // namespace
+
+nlohmann::ordered_json head::Themes::FindAllThemes()
+{
+    auto& cache = theme_cache();
+    std::lock_guard lock(cache.mutex);
+    if (!refresh_themes(cache)) return nlohmann::ordered_json::array();
     return cache.themes;
+}
+
+nlohmann::ordered_json head::Themes::GetThemeFromName(const std::string& name)
+{
+    auto& cache = theme_cache();
+    std::lock_guard lock(cache.mutex);
+    if (!refresh_themes(cache)) return { { "failed", true } };
+    return cached_theme(cache, name);
+}
+
+head::Themes::ThemePlan head::Themes::BuildThemePlan(const nlohmann::json& settings, const std::string& active, uint64_t known_colors)
+{
+    auto& cache = theme_cache();
+    std::lock_guard lock(cache.mutex);
+    if (!refresh_themes(cache)) throw std::runtime_error("Theme directory snapshot unavailable");
+    ThemePlan result{ active, cached_theme(cache, active), {} };
+    if (active != "default" && result.active_theme.contains("failed")) {
+        result.active_name = "default";
+        result.active_theme = cached_theme(cache, result.active_name);
+    }
+    const auto input = settings.dump();
+    uint8_t* output = nullptr;
+    size_t length = 0;
+    char error[512]{};
+    const int status = m_theme_scan_plan(cache.scanner.get(), reinterpret_cast<const uint8_t*>(input.data()), input.size(),
+                                         reinterpret_cast<const uint8_t*>(result.active_name.data()), result.active_name.size(),
+                                         cache.force_colors ? 0 : known_colors, &output, &length, error, sizeof(error));
+    const auto free_output = [length](uint8_t* ptr) { m_engine_free(ptr, length); };
+    std::unique_ptr<uint8_t, decltype(free_output)> owned(output, free_output);
+    if (status < 0) throw std::runtime_error(error);
+    result.config = nlohmann::json::parse(output, output + length);
+    cache.force_colors = false;
+    return result;
 }

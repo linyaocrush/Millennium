@@ -33,6 +33,7 @@
 #include "nlohmann/json.hpp"
 #include "nlohmann/json_fwd.hpp"
 #include <optional>
+#include <cstdint>
 
 namespace head
 {
@@ -53,5 +54,13 @@ namespace Themes
 {
 bool IsValid(const std::string& theme_native_name);
 nlohmann::ordered_json FindAllThemes();
+struct ThemePlan
+{
+    std::string active_name;
+    nlohmann::ordered_json active_theme;
+    nlohmann::json config;
+};
+ThemePlan BuildThemePlan(const nlohmann::json& settings, const std::string& active, uint64_t known_colors);
+nlohmann::ordered_json GetThemeFromName(const std::string& name);
 } // namespace Themes
 } // namespace head

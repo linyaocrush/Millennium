@@ -31,6 +31,7 @@
 #pragma once
 #include "nlohmann/json.hpp" // IWYU pragma: keep
 #include "millennium/types.h"
+#include "millennium/plugin_deps.h"
 #include <atomic>
 #include <filesystem>
 #include <memory>
@@ -39,6 +40,9 @@
 #include <shared_mutex>
 #include <string>
 #include <unordered_set>
+#include <unordered_map>
+#include <iterator>
+#include <exception>
 #include <vector>
 
 class plugin_manager
@@ -69,6 +73,63 @@ class plugin_manager
         std::string backend_entry;
     };
 
+    /** Immutable plugin entries can be shared across revisions without cloning JSON. */
+    struct plugin_list
+    {
+        std::vector<std::shared_ptr<const plugin_t>> entries;
+        struct const_iterator
+        {
+            using base_iterator = decltype(entries)::const_iterator;
+            using iterator_category = std::forward_iterator_tag;
+            using value_type = plugin_t;
+            using difference_type = std::ptrdiff_t;
+            using pointer = const plugin_t*;
+            using reference = const plugin_t&;
+            base_iterator it;
+            reference operator*() const { return **it; }
+            pointer operator->() const { return it->get(); }
+            const_iterator& operator++() { ++it; return *this; }
+            const_iterator operator++(int) { auto previous = *this; ++it; return previous; }
+            bool operator==(const const_iterator&) const = default;
+        };
+        const_iterator begin() const { return { entries.begin() }; }
+        const_iterator end() const { return { entries.end() }; }
+        size_t size() const { return entries.size(); }
+        bool empty() const { return entries.empty(); }
+        const plugin_t& operator[](size_t index) const { return *entries[index]; }
+    };
+
+    struct plugin_snapshot : plugin_list
+    {
+        std::uint64_t metadata_revision = 0;
+        std::unordered_map<std::string, size_t> first_by_name;
+        std::unordered_map<std::string, std::shared_ptr<const plugin_t>> sources;
+        std::vector<plugin_deps::runtime_plugin> runtime;
+        std::vector<size_t> load_order;
+        const plugin_t* find(const std::string& name) const
+        {
+            const auto found = first_by_name.find(name);
+            return found == first_by_name.end() ? nullptr : entries[found->second].get();
+        }
+    };
+
+    struct runtime_snapshot
+    {
+        std::shared_ptr<const plugin_snapshot> metadata;
+        std::shared_ptr<const std::unordered_set<std::string>> enabled_names;
+        std::uint64_t enabled_revision = 0;
+        plugin_list enabled, runnable, backends;
+        std::set<std::string> deferred;
+        std::vector<plugin_deps::runtime_plugin> runtime;
+        mutable std::mutex query_mutex;
+        std::exception_ptr backend_error;
+        mutable std::unordered_map<std::string, std::vector<std::string>> unmet_cache, dependent_cache;
+    };
+
+    /** Refreshes discovery; unchanged files and parsed plugin entries are reused. */
+    std::shared_ptr<const plugin_snapshot> get_plugin_snapshot();
+    std::shared_ptr<const runtime_snapshot> get_runtime_snapshot(std::shared_ptr<const plugin_snapshot> snapshot = {});
+
     std::vector<plugin_t> get_all_plugins();
     std::vector<plugin_t> get_enabled_backends();
     std::vector<plugin_t> get_enabled_plugins();
@@ -92,12 +153,12 @@ class plugin_manager
      * @brief Names of the plugin's required dependencies that are not installed or not enabled.
      * Soft dependencies ("dependencies") are never reported here, only hard ones ("requires").
      */
-    std::vector<std::string> get_unmet_requirements(const std::string& plugin_name);
+    std::vector<std::string> get_unmet_requirements(const std::string& plugin_name, std::shared_ptr<const plugin_snapshot> snapshot = {});
 
     /**
      * @brief Names of the enabled plugins that require the given plugin, directly or through another dependent.
      */
-    std::vector<std::string> get_enabled_dependents(const std::string& plugin_name);
+    std::vector<std::string> get_enabled_dependents(const std::string& plugin_name, std::shared_ptr<const plugin_snapshot> snapshot = {});
 
     bool is_enabled(const std::string& pluginName);
     bool set_plugin_enabled(std::string pluginName, bool enabled);
@@ -106,20 +167,25 @@ class plugin_manager
     /** Monotonic revision bumped whenever the cached plugin list or enabled set is refreshed. */
     std::uint64_t plugins_revision() const
     {
-        return m_plugins_revision.load(std::memory_order_acquire);
+        return m_enabled_cache->combined_revision.load(std::memory_order_acquire);
     }
+    std::uint64_t enabled_revision() const { return m_enabled_cache->revision.load(std::memory_order_acquire); }
 
     plugin_manager();
+    ~plugin_manager();
 
   private:
     struct enabled_plugin_cache
     {
         mutable std::shared_mutex mutex;
-        std::unordered_set<std::string> names;
+        std::shared_ptr<const std::unordered_set<std::string>> names = std::make_shared<const std::unordered_set<std::string>>();
+        std::atomic<std::uint64_t> revision{ 0 }, combined_revision{ 0 };
+        void update(std::unordered_set<std::string> updated);
     };
 
-    void lint_plugin(json json, std::string pluginName);
-    plugin_t get_plugin_internal_metadata(json json, std::filesystem::directory_entry entry);
+    void lint_plugin(const json& json, const std::string& pluginName);
+    plugin_t get_plugin_internal_metadata(json json, const std::filesystem::path& path);
+    std::vector<size_t> dependency_order(const std::vector<plugin_deps::runtime_plugin>& metadata);
 
     void refresh_enabled_plugins();
     std::unordered_set<std::string> enabled_names_snapshot() const;
@@ -132,10 +198,11 @@ class plugin_manager
     /** Cached enabled plugin names, synced from config changes. */
     std::shared_ptr<enabled_plugin_cache> m_enabled_cache;
 
-    /** Cached plugin metadata, invalidated by a filesystem fingerprint (names + mtimes/sizes). */
+    /** Scanner and publication are serialized, including consumption of borrowed Rust rows. */
     mutable std::mutex m_plugin_cache_mutex;
-    std::vector<plugin_t> m_plugin_cache;
-    std::string m_plugin_cache_fingerprint;
-    bool m_plugin_cache_ready = false;
-    std::atomic<std::uint64_t> m_plugins_revision{ 0 };
+    void* m_plugin_scanner = nullptr;
+    std::string m_plugin_root;
+    std::shared_ptr<const plugin_snapshot> m_plugin_cache;
+    std::shared_ptr<const runtime_snapshot> m_runtime_cache;
+    std::uint64_t m_metadata_revision = 0;
 };

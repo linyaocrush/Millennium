@@ -39,6 +39,7 @@
 #include "millennium/logger.h"
 
 #include <format>
+#include <fstream>
 #include <regex>
 #include <sstream>
 
@@ -48,7 +49,10 @@ head::theme_config_store::theme_config_store(std::shared_ptr<plugin_manager> plu
     themes_path = platform::get_millennium_path() / "themes";
 
     migrate_old_config();
-    on_config_change_hdlr();
+    m_theme_webkit_mgr->unregister_plugin_hooks();
+    setup_theme_hooks(false);
+    // Persist migration and all default repairs together once at startup.
+    CONFIG.save_to_disk();
 
     config_listener_ = [this](const std::string&, const nlohmann::json&, const nlohmann::json&)
     {
@@ -65,7 +69,9 @@ head::theme_config_store::~theme_config_store()
 void head::theme_config_store::on_config_change_hdlr()
 {
     m_theme_webkit_mgr->unregister_plugin_hooks();
-    setup_theme_hooks();
+    // The notifying setter already schedules persistence after this callback.
+    // Avoid acquiring the save lock while its caller holds CONFIG's data lock.
+    setup_theme_hooks(false);
 }
 
 void head::theme_config_store::migrate_old_config()
@@ -155,9 +161,8 @@ void head::theme_config_store::change_theme(const std::string& theme_name)
     /** a theme that requires plugins can't be applied without them, the same way a plugin
         that requires others can't be enabled. the UI checks first; this is the backstop. */
     try {
-        std::ifstream file(themes_path / platform::path_from_utf8(theme_name) / "skin.json");
-        nlohmann::json skin_json;
-        file >> skin_json;
+        const auto theme = head::Themes::GetThemeFromName(theme_name);
+        const nlohmann::json skin_json = theme.value("data", nlohmann::ordered_json::object());
 
         if (m_plugin_manager && skin_json.contains("requires") && skin_json["requires"].is_array()) {
             std::vector<std::string> specs;
@@ -185,54 +190,55 @@ nlohmann::json head::theme_config_store::get_accent_color()
 
 nlohmann::ordered_json head::theme_config_store::get_active_theme()
 {
-    std::string active = CONFIG.get_string({ "themes", "activeTheme" }, "default");
-    std::filesystem::path path = themes_path / platform::path_from_utf8(active) / "skin.json";
-
-    try {
-        std::ifstream file(path);
-        nlohmann::ordered_json data;
-        file >> data;
-        return {
-            { "native", active },
-            { "data",   data   }
-        };
-    } catch (...) {
-        return {
-            { "failed", true }
-        };
-    }
+    return head::Themes::GetThemeFromName(CONFIG.get_string({ "themes", "activeTheme" }, "default"));
 }
 
-void head::theme_config_store::setup_theme_hooks()
+void head::theme_config_store::setup_theme_hooks(bool persist)
 {
-    uint64_t rebuild;
+    uint64_t rebuild, known_colors;
     {
         std::lock_guard<std::mutex> lock(m_state_mutex);
         rebuild = ++m_last_rebuild;
+        known_colors = m_colors_revision;
     }
-
-    validate_theme();
-    setup_conditionals();
-
-    nlohmann::json theme = get_active_theme();
-    std::string name = theme.contains("native") ? theme["native"].get<std::string>() : CONFIG.get_string({ "themes", "activeTheme" }, "default");
-    auto hooks = get_webkit_hooks(theme, name);
-
+    // Compare the full subtree before repairing defaults to retain concurrent edits.
+    head::Themes::ThemePlan planned;
+    bool changed = false;
+    for (;;) {
+        const auto snapshot = CONFIG.get({ "themes" });
+        const auto settings = snapshot.is_object() ? snapshot : nlohmann::json::object();
+        const auto active = settings.contains("activeTheme") && settings["activeTheme"].is_string() ? settings["activeTheme"].get<std::string>() : "default";
+        planned = head::Themes::BuildThemePlan(settings, active, known_colors);
+        auto desired = settings;
+        desired["activeTheme"] = planned.active_name;
+        desired["conditions"] = planned.config["conditions"];
+        desired["themeColors"] = planned.config["themeColors"];
+        const auto applied = CONFIG.compare_exchange({ "themes" }, snapshot, desired, true);
+        if (applied == config_manager::compare_result::conflict) continue;
+        changed = applied == config_manager::compare_result::updated;
+        break;
+    }
+    if (planned.config["patchError"].is_string()) LOG_ERROR("Error adding conditional data: {}", planned.config["patchError"].get<std::string>());
+    auto hooks = get_webkit_hooks(planned.active_theme, planned.active_name, &planned.config["patches"]);
+    std::optional<std::map<std::string, nlohmann::json>> next_colors;
+    if (planned.config["colors"].is_object()) next_colors = planned.config["colors"].get<std::map<std::string, nlohmann::json>>();
     {
         std::lock_guard<std::mutex> lock(m_state_mutex);
-        /** a rebuild that started later has read a newer config, don't replace its result with this one */
-        if (rebuild > m_applied_rebuild) {
+        // A rebuild that started later has read a newer config.
+        if (rebuild == m_last_rebuild && rebuild > m_applied_rebuild) {
             m_applied_rebuild = rebuild;
-            theme_data = std::move(theme);
-            active_theme_name = std::move(name);
+            theme_data = std::move(planned.active_theme);
+            active_theme_name = std::move(planned.active_name);
+            slider_styles = planned.config["sliderCss"].get<std::string>();
+            if (next_colors) colors = std::move(*next_colors);
+            m_colors_revision = planned.config["colorRevision"].get<uint64_t>();
             m_theme_webkit_mgr->set_theme_hooks(std::move(hooks));
         }
     }
-
-    setup_colors();
+    if (persist && changed) CONFIG.save_to_disk();
 }
 
-std::vector<network_hook_ctl::hook_t> head::theme_config_store::get_webkit_hooks(const nlohmann::json& theme, const std::string& name)
+std::vector<network_hook_ctl::hook_t> head::theme_config_store::get_webkit_hooks(const nlohmann::json& theme, const std::string& name, const nlohmann::json* selected_patches)
 {
     std::vector<network_hook_ctl::hook_t> hooks;
     if (theme.contains("failed")) return hooks;
@@ -253,66 +259,14 @@ std::vector<network_hook_ctl::hook_t> head::theme_config_store::get_webkit_hooks
         hooks.push_back({ platform::path_to_utf8(theme_folder / platform::path_from_utf8(theme["data"]["webkitJS"].get<std::string>())), std::regex(".*"), network_hook_ctl::TagTypes::JAVASCRIPT });
     }
 
-    m_theme_webkit_mgr->add_conditional_data(theme["data"], name, hooks);
+    if (selected_patches) m_theme_webkit_mgr->add_selected_patches(*selected_patches, name, hooks);
+    else m_theme_webkit_mgr->add_conditional_data(theme["data"], name, hooks);
     return hooks;
 }
 
 void head::theme_config_store::setup_colors()
 {
-    nlohmann::json all_themes = head::Themes::FindAllThemes();
-    std::map<std::string, nlohmann::json> all_colors;
-
-    for (auto& theme : all_themes) {
-        if (theme.contains("failed") || !theme.contains("data") || !theme["data"].contains("RootColors")) {
-            continue;
-        }
-
-        std::string nativeName = theme["native"].get<std::string>();
-        std::string rootFile = theme["data"]["RootColors"].get<std::string>();
-        const auto colorsPath = platform::get_millennium_path() / "themes" / platform::path_from_utf8(nativeName) / platform::path_from_utf8(rootFile);
-
-        all_colors[nativeName] = head::css_parser::parse_root_colors(colorsPath);
-
-        if (CONFIG.get({ "themes", "themeColors" }, nullptr).is_null()) CONFIG.set({ "themes", "themeColors" }, nlohmann::json::object(), /*skipPropagation=*/true);
-
-        if (CONFIG.get({ "themes", "themeColors", nativeName }, nullptr).is_null())
-            CONFIG.set({ "themes", "themeColors", nativeName }, nlohmann::json::object(), /*skipPropagation=*/true);
-
-        for (auto& color : all_colors[nativeName]) {
-            if (!color.contains("color") || !color["color"].is_string()) {
-                continue;
-            }
-
-            if (!color.contains("defaultColor") || !color["defaultColor"].is_string()) {
-                continue;
-            }
-
-            if (!color.contains("type") || !color["type"].is_number_integer()) {
-                continue;
-            }
-
-            const std::string colorName = color["color"].get<std::string>();
-            const std::string defaultHex = color["defaultColor"].get<std::string>();
-            const int typeEnum = color["type"].get<int>();
-
-            auto colorValue = head::css_parser::convert_from_hex(defaultHex, static_cast<head::color_type>(typeEnum));
-            if (!colorValue.has_value()) {
-                continue;
-            }
-
-            const auto existing = CONFIG.get({ "themes", "themeColors", nativeName, colorName }, nullptr);
-            if (!existing.is_string()) {
-                CONFIG.set({ "themes", "themeColors", nativeName, colorName }, colorValue.value(), /*skipPropagation=*/true);
-            }
-        }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(m_state_mutex);
-        colors = std::move(all_colors);
-    }
-
-    CONFIG.save_to_disk();
+    setup_theme_hooks();
 }
 
 nlohmann::json head::theme_config_store::get_colors()
@@ -396,91 +350,20 @@ void head::theme_config_store::reset_accent_color()
     CONFIG.set({ "general", "accentColor" }, "DEFAULT_ACCENT_COLOR");
 }
 
-void head::theme_config_store::setup_conditionals()
-{
-    if (!CONFIG.get({ "themes", "conditions" }, nlohmann::json::object()).is_object()) CONFIG.set({ "themes", "conditions" }, nlohmann::json::object());
-
-    nlohmann::json themes = head::Themes::FindAllThemes();
-
-    for (auto& theme : themes) {
-        if (!theme.contains("data") || theme.contains("failed")) {
-            logger.log("Skipping invalid or failed theme.");
-            continue;
-        }
-
-        const auto& conditions = theme["data"].value("Conditions", nlohmann::json::object());
-        if (!conditions.is_object()) continue;
-
-        std::string theme_name = theme.value("native", "");
-
-        for (auto& [condition_name, condition_value] : conditions.items()) {
-            const bool is_slider = condition_value.contains("slider") && condition_value["slider"].is_object();
-            const bool has_values = condition_value.contains("values") && condition_value["values"].is_object() && !condition_value["values"].empty();
-
-            if (!is_slider && !has_values) {
-                logger.log("Skipping invalid condition: " + condition_name);
-                continue;
-            }
-
-            nlohmann::json current_conditions = CONFIG.get({ "themes", "conditions", theme_name }, nlohmann::json::object());
-
-            if (is_slider) {
-                const auto& slider = condition_value["slider"];
-                std::string default_value;
-
-                if (condition_value.contains("default") && condition_value["default"].is_string()) {
-                    default_value = condition_value["default"].get<std::string>();
-                } else if (condition_value.contains("default") && condition_value["default"].is_number()) {
-                    default_value = std::to_string(condition_value["default"].get<int>());
-                } else if (slider.contains("min")) {
-                    default_value = std::to_string(slider["min"].get<int>());
-                } else {
-                    default_value = "0";
-                }
-
-                if (!current_conditions.contains(condition_name) || !current_conditions[condition_name].is_string()) {
-                    CONFIG.set({ "themes", "conditions", theme_name, condition_name }, default_value);
-                }
-                continue;
-            }
-
-            const auto& values = condition_value["values"];
-            std::string default_value;
-
-            if (condition_value.contains("default") && condition_value["default"].is_string()) {
-                default_value = condition_value["default"].get<std::string>();
-            } else {
-                default_value = values.begin().key();
-            }
-
-            if (!values.contains(default_value)) {
-                default_value = values.begin().key();
-            }
-
-            if (!current_conditions.contains(condition_name) || !current_conditions[condition_name].is_string()) {
-                CONFIG.set({ "themes", "conditions", theme_name, condition_name }, default_value);
-                continue;
-            }
-
-            const std::string current_value = current_conditions[condition_name].get<std::string>();
-            if (!values.contains(current_value)) {
-                CONFIG.set({ "themes", "conditions", theme_name, condition_name }, default_value);
-            }
-        }
-    }
-
-    CONFIG.save_to_disk();
-}
-
 nlohmann::json head::theme_config_store::set_condition(const std::string& theme, const nlohmann::json& newData, const std::string& condition)
 {
     CONFIG.set({ "themes", "conditions", theme, condition }, newData, true);
-    CONFIG.save_to_disk();
 
     /** the store and community pages are styled by hooks that were picked for the old value, so set them up again.
         done here and not through propagation, which would hold the config lock while the themes are read from disk.
         hooks added by plugins are left alone, nothing would add them back */
-    setup_theme_hooks();
+    try {
+        setup_theme_hooks(false);
+    } catch (...) {
+        CONFIG.save_to_disk();
+        throw;
+    }
+    CONFIG.save_to_disk();
 
     return {
         { "success", true }  /** just assume it worked, too laze to impl :) */
@@ -496,40 +379,8 @@ std::string head::theme_config_store::get_theme_conditionals()
 
 std::string head::theme_config_store::get_slider_css()
 {
-    std::string theme_name;
-    nlohmann::json theme;
-    {
-        std::lock_guard<std::mutex> lock(m_state_mutex);
-        theme_name = active_theme_name;
-        theme = theme_data;
-    }
-
-    if (theme.contains("failed") || !theme.contains("data")) return ":root {}";
-
-    const auto& conditions = theme["data"].value("Conditions", nlohmann::json::object());
-    if (!conditions.is_object() || conditions.empty()) return ":root {}";
-
-    const auto saved = CONFIG.get({ "themes", "conditions", theme_name }, nlohmann::json::object());
-    if (!saved.is_object()) return ":root {}";
-
-    std::string root = ":root {";
-
-    for (const auto& [name, def] : conditions.items()) {
-        if (!def.contains("slider") || !def["slider"].is_object()) continue;
-        if (!saved.contains(name) || !saved[name].is_string()) continue;
-
-        const auto& slider = def["slider"];
-        if (!slider.contains("cssVariable") || !slider["cssVariable"].is_string()) continue;
-
-        const std::string css_var = slider["cssVariable"].get<std::string>();
-        const std::string unit = slider.value("unit", "");
-        const std::string value = saved[name].get<std::string>();
-
-        root += std::format(" {}: {}{};", css_var, value, unit);
-    }
-
-    root += " }";
-    return root;
+    std::lock_guard<std::mutex> lock(m_state_mutex);
+    return slider_styles;
 }
 
 std::set<std::string> head::theme_config_store::get_all_imports(const std::filesystem::path& css_path, std::set<std::string> visited)

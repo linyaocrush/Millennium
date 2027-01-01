@@ -63,22 +63,32 @@ impl TableData {
     }
 
     pub(crate) fn from_parsed(parsed: ParsedTable, live: HashSet<Vec<u8>>) -> Self {
-        if live.is_empty() {
+        let targets: HashSet<&[u8]> = parsed.map.values().map(Vec::as_slice).collect();
+        let present = targets
+            .iter()
+            .filter(|target| live.contains(**target))
+            .count();
+        let target_count = targets.len();
+        Self::from_coverage(parsed, !live.is_empty(), present, target_count)
+    }
+
+    pub(crate) fn from_coverage(
+        parsed: ParsedTable,
+        has_live: bool,
+        present: usize,
+        target_count: usize,
+    ) -> Self {
+        if !has_live {
             return Self::inactive(
                 "inactive, this Steam UI does not use the module build".to_string(),
             );
         }
 
-        let targets: HashSet<Vec<u8>> = parsed.map.values().cloned().collect();
-        if targets.is_empty() {
+        if target_count == 0 {
             return Self::inactive("inactive, the class table is empty".to_string());
         }
 
-        let present = targets
-            .iter()
-            .filter(|target| live.contains(*target))
-            .count();
-        let ratio = present as f64 / targets.len() as f64;
+        let ratio = present as f64 / target_count as f64;
         let suffix = if ratio < K_OUTDATED_TABLE_PRESENCE {
             ", the table is out of date for this Steam UI"
         } else {
@@ -86,10 +96,7 @@ impl TableData {
         };
         let status = format!(
             "active for table build {} ({}/{} mapped classes present{})",
-            parsed.build,
-            present,
-            targets.len(),
-            suffix
+            parsed.build, present, target_count, suffix
         );
         Self {
             map: parsed.map,
@@ -1008,6 +1015,13 @@ impl TableData {
 
 pub(crate) fn scan_class_tokens(css: &[u8]) -> Vec<Vec<u8>> {
     let mut found: std::collections::BTreeSet<Vec<u8>> = std::collections::BTreeSet::new();
+    visit_class_tokens(css, |token| {
+        found.insert(token.to_vec());
+    });
+    found.into_iter().collect()
+}
+
+pub(crate) fn visit_class_tokens(css: &[u8], mut visit: impl FnMut(&[u8])) {
     let mut i = 0;
     while i < css.len() {
         let c = css[i];
@@ -1028,13 +1042,12 @@ pub(crate) fn scan_class_tokens(css: &[u8]) -> Vec<Vec<u8>> {
             while j < css.len() && is_class_char(css[j]) {
                 j += 1;
             }
-            found.insert(css[i + 1..j].to_vec());
+            visit(&css[i + 1..j]);
             i = j;
             continue;
         }
         i += 1;
     }
-    found.into_iter().collect()
 }
 
 fn error_message(buffer: &[u8]) -> String {
@@ -1105,15 +1118,22 @@ pub(crate) struct Remapper {
         *mut core::ffi::c_char,
         usize,
     ) -> i32,
-    pub live_loader: unsafe extern "C" fn(
-        *mut core::ffi::c_void,
-        *mut *const *const core::ffi::c_char,
-        *mut usize,
-        *mut core::ffi::c_char,
-        usize,
-    ) -> i32,
+    pub live_source: LiveSource,
     pub ctx: *mut core::ffi::c_void,
     pub cell: OnceLock<TableData>,
+}
+
+pub(crate) enum LiveSource {
+    Callback(
+        unsafe extern "C" fn(
+            *mut core::ffi::c_void,
+            *mut *const *const core::ffi::c_char,
+            *mut usize,
+            *mut core::ffi::c_char,
+            usize,
+        ) -> i32,
+    ),
+    SteamUi(std::path::PathBuf),
 }
 
 // SAFETY: callers share a handle across threads. `OnceLock` serializes
@@ -1163,12 +1183,27 @@ impl Remapper {
                 Ok(parsed) => parsed,
                 Err(message) => return TableData::inactive(format!("inactive, failed to load the class table: {message}")),
             };
-            let live = match unsafe { read_live_classes(self.live_loader, self.ctx) }
-            {
-                Ok(live) => live,
-                Err(message) => return TableData::inactive(format!("inactive, failed to load the class table: {message}")),
-            };
-            TableData::from_parsed(parsed, live)
+            match &self.live_source {
+                LiveSource::Callback(loader) => {
+                    let live = match unsafe { read_live_classes(*loader, self.ctx) } {
+                        Ok(live) => live,
+                        Err(message) => return TableData::inactive(format!("inactive, failed to load the class table: {message}")),
+                    };
+                    TableData::from_parsed(parsed, live)
+                }
+                LiveSource::SteamUi(root) => {
+                    let targets: HashSet<&[u8]> = parsed.map.values().map(Vec::as_slice).collect();
+                    let mut present = HashSet::new();
+                    let mut has_live = false;
+                    crate::scan::visit_steam_ui(root, |token| {
+                        has_live = true;
+                        if let Some(target) = targets.get(token) { present.insert(*target); }
+                    });
+                    let target_count = targets.len();
+                    let count = present.len();
+                    TableData::from_coverage(parsed, has_live, count, target_count)
+                }
+            }
         })
     }
 }

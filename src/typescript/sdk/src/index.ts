@@ -143,8 +143,7 @@ class Bootstrap {
 		window.MILLENNIUM_API = { ...millenniumApiModule, ...localizationModule };
 
 		const browserUtils = await import('./browser-init');
-		await browserUtils.appendAccentColor();
-		await browserUtils.appendQuickCss();
+		await browserUtils.appendBrowserStyles();
 		await browserUtils.addPluginDOMBreadCrumbs(enabledPlugins);
 
 		/** Inject the JavaScript shims into the DOM */

@@ -138,6 +138,32 @@ void config_manager::set(std::initializer_list<std::string> segments, const nloh
     }
 }
 
+config_manager::compare_result config_manager::compare_exchange(std::initializer_list<std::string> segments, const json& expected, const json& desired, bool skipPropagation)
+{
+    std::lock_guard<std::recursive_mutex> lock(_mutex);
+    const auto* current = find_config_segment(_data, segments);
+    const json old_value = current ? *current : json(nullptr);
+    if (old_value != expected) return compare_result::conflict;
+    if (old_value == desired) return compare_result::unchanged;
+    if (segments.size() == 0) return compare_result::conflict;
+    // Stage potentially throwing copies before publishing the subtree.
+    json replacement = desired;
+    json* parent = &_data;
+    const auto last = std::prev(segments.end());
+    for (auto it = segments.begin(); it != last; ++it) {
+        if (!parent->is_object()) *parent = json::object();
+        if (!parent->contains(*it) || !(*parent)[*it].is_object()) (*parent)[*it] = json::object();
+        parent = &(*parent)[*it];
+    }
+    if (!parent->is_object()) *parent = json::object();
+    (*parent)[*last] = std::move(replacement);
+    if (!skipPropagation) {
+        notify_listeners(join_segments(segments), old_value, desired);
+        schedule_save();
+    }
+    return compare_result::updated;
+}
+
 void config_manager::register_listener(listener listener)
 {
     std::lock_guard<std::recursive_mutex> lock(_mutex);
@@ -355,6 +381,9 @@ nlohmann::json config_manager::set_all(const nlohmann::json& newConfig, bool ski
         if (!skipPropagation) {
             for (auto& [k, v] : newConfig.items()) {
                 notify_listeners(k, old_data.value(k, nlohmann::json(nullptr)), v);
+            }
+            for (auto& [k, v] : old_data.items()) {
+                if (!newConfig.contains(k)) notify_listeners(k, v, nullptr);
             }
         }
 

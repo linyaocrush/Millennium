@@ -46,7 +46,7 @@ rpc_client::~rpc_client()
 
 bool rpc_client::read_message(json& out)
 {
-    if (!plugin_ipc::read_msg(m_fd, out)) {
+    if (!plugin_ipc::read_msg(m_fd, out, m_receive_buffer)) {
         m_connected.store(false);
         return false;
     }

@@ -37,6 +37,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -229,6 +230,34 @@ TEST_CASE("plugin_manager: enable/disable persists and init repairs bad config",
     CHECK(CONFIG.get({ "plugins", "enabledPlugins" }, nlohmann::json()).empty());
 }
 
+TEST_CASE("plugin enabled cache keeps the latest value after a reentrant config listener", "[plugin_manager][snapshot]")
+{
+    temp_plugin_env env;
+    reset_enabled_plugins();
+    const auto reentered = std::make_shared<bool>(false);
+    const std::weak_ptr<bool> weak_reentered = reentered;
+    CONFIG.register_listener([weak_reentered](const std::string& key, const nlohmann::json&, const nlohmann::json& updated)
+    {
+        const auto state = weak_reentered.lock();
+        if (!state || *state || key != "plugins.enabledPlugins" || updated != nlohmann::json::array({ "alpha" })) return;
+        *state = true;
+        CONFIG.set({ "plugins", "enabledPlugins" }, nlohmann::json::array({ "beta" }));
+    });
+
+    plugin_manager manager;
+    const auto initial_revision = manager.enabled_revision();
+    CONFIG.set({ "plugins", "enabledPlugins" }, nlohmann::json::array({ "alpha" }));
+
+    CHECK(*reentered);
+    CHECK(CONFIG.get({ "plugins", "enabledPlugins" }) == nlohmann::json::array({ "beta" }));
+    CHECK(manager.is_enabled("beta"));
+    CHECK_FALSE(manager.is_enabled("alpha"));
+    CHECK(manager.enabled_revision() == initial_revision + 1);
+    const auto runtime = manager.get_runtime_snapshot();
+    CHECK(*runtime->enabled_names == std::unordered_set<std::string>{ "beta" });
+    CHECK(runtime->enabled_revision == manager.enabled_revision());
+}
+
 TEST_CASE("plugin_manager: resolves star plugin dependencies and reports unmet specs", "[plugin_manager]")
 {
     temp_plugin_env env;
@@ -314,4 +343,177 @@ TEST_CASE("plugin_manager: remove_unrunnable cascades when a dependency is unava
     REQUIRE(all.size() == 1);
     CHECK(all[0].plugin_name == "base");
     CHECK(manager.get_enabled_backends().empty());
+}
+
+TEST_CASE("plugin snapshots reuse unchanged entries while old generations remain readable", "[plugin_manager][snapshot]")
+{
+    temp_plugin_env env;
+    reset_enabled_plugins();
+    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" }, { "version", "1" } });
+    write_loose_plugin(env.root(), "beta", { { "name", "beta" }, { "version", "1" } });
+    plugin_manager manager;
+    const auto first = manager.get_plugin_snapshot();
+    REQUIRE(first->size() == 2);
+    CHECK(manager.get_plugin_snapshot() == first);
+    const auto* old_alpha = first->find("alpha");
+    const auto* old_beta = first->find("beta");
+    write_loose_plugin(env.root(), "beta", { { "name", "beta" }, { "version", "changed-and-longer" } });
+    const auto second = manager.get_plugin_snapshot();
+    REQUIRE(second != first);
+    CHECK(second->metadata_revision > first->metadata_revision);
+    CHECK(second->find("alpha") == old_alpha);
+    CHECK(second->find("beta") != old_beta);
+    CHECK(old_beta->plugin_json["version"] == "1");
+    CHECK(second->find("beta")->plugin_json["version"] == "changed-and-longer");
+    auto legacy_copy = manager.get_all_plugins();
+    legacy_copy.front().plugin_json["version"] = "caller mutation";
+    CHECK(manager.get_plugin_snapshot() == second);
+    fs::remove_all(env.root() / "alpha");
+    const auto third = manager.get_plugin_snapshot();
+    CHECK(third->size() == 1);
+    CHECK(third->find("alpha") == nullptr);
+    CHECK(third->find("beta") == second->find("beta"));
+    CHECK(old_alpha->plugin_name == "alpha");
+}
+
+TEST_CASE("plugin revisions track effective external enabled changes exactly once", "[plugin_manager][snapshot]")
+{
+    temp_plugin_env env;
+    reset_enabled_plugins();
+    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" }, { "backendType", "lua" } });
+    plugin_manager manager;
+    const auto metadata = manager.get_plugin_snapshot();
+    const auto first = manager.get_runtime_snapshot(metadata);
+    const auto initial_revision = manager.plugins_revision();
+    CHECK(first->enabled.empty());
+    CHECK(manager.get_runtime_snapshot(metadata) == first);
+    CONFIG.set({ "plugins", "enabledPlugins" }, nlohmann::json::array({ "alpha" }));
+    CHECK(manager.plugins_revision() == initial_revision + 1);
+    const auto enabled = manager.get_runtime_snapshot(metadata);
+    CHECK(enabled != first);
+    CHECK(enabled->metadata == metadata);
+    CHECK(enabled->enabled.size() == 1);
+    CHECK(enabled->backends.size() == 1);
+    CHECK(first->enabled.empty());
+    const auto revision = manager.plugins_revision();
+    const auto enabled_revision = manager.enabled_revision();
+    manager.set_plugin_enabled("alpha", true);
+    CHECK(manager.plugins_revision() == revision);
+    CHECK(manager.enabled_revision() == enabled_revision);
+    CHECK(manager.get_runtime_snapshot(metadata) == enabled);
+    CONFIG.set({ "plugins" }, { { "enabledPlugins", nlohmann::json::array() } });
+    CHECK_FALSE(manager.is_enabled("alpha"));
+    CHECK(manager.plugins_revision() == revision + 1);
+    CHECK(manager.get_plugin_snapshot() == metadata);
+}
+
+TEST_CASE("plugin snapshot root failures preserve only the matching roots data", "[plugin_manager][snapshot]")
+{
+    temp_plugin_env env;
+    reset_enabled_plugins();
+    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" } });
+    plugin_manager manager;
+    const auto first = manager.get_plugin_snapshot();
+    const auto bad_root = env.root() / "a-file";
+    { std::ofstream file(bad_root); file << "not a directory"; }
+    temp_plugin_env::set_env("MILLENNIUM__PLUGINS_PATH", bad_root.string());
+    CHECK(manager.get_plugin_snapshot()->empty());
+    temp_plugin_env::set_env("MILLENNIUM__PLUGINS_PATH", env.root().string());
+    CHECK(manager.get_plugin_snapshot() == first);
+    const auto moved = env.root().parent_path() / (env.root().filename().string() + "-moved");
+    fs::rename(env.root(), moved);
+    { std::ofstream file(env.root()); file << "temporarily inaccessible root"; }
+    CHECK(manager.get_plugin_snapshot() == first);
+    fs::remove(env.root());
+    fs::rename(moved, env.root());
+    CHECK(manager.get_plugin_snapshot() == first);
+}
+
+TEST_CASE("runtime snapshot caches preserve subset ordering and invalid backend behavior", "[plugin_manager][snapshot]")
+{
+    temp_plugin_env env;
+    reset_enabled_plugins();
+    write_star_plugin(env.root(), "base.star", { { "id", "base" }, { "name", "Base" }, { "version", "1.0.0" }, { "entry", "main.lua" } });
+    write_star_plugin(env.root(), "leaf.star", { { "id", "leaf" }, { "name", "Leaf" }, { "entry", "main.lua" }, { "requires", { "base" } } });
+    plugin_manager manager;
+    manager.set_plugin_enabled("leaf", true);
+    const auto metadata = manager.get_plugin_snapshot();
+    const auto first = manager.get_runtime_snapshot(metadata);
+    CHECK(manager.get_unmet_requirements("leaf", metadata) == std::vector<std::string>{ "base" });
+    CHECK(manager.get_unmet_requirements("leaf", metadata) == std::vector<std::string>{ "base" });
+    CHECK(first->unmet_cache.size() == 1);
+    manager.set_plugin_enabled("base", true);
+    const auto second = manager.get_runtime_snapshot(metadata);
+    REQUIRE(second->backends.size() == 2);
+    CHECK(second->backends[0].plugin_name == "base");
+    CHECK(second->backends[1].plugin_name == "leaf");
+    CHECK(manager.get_unmet_requirements("leaf", metadata).empty());
+    std::vector<plugin_manager::plugin_t> subset{ *metadata->find("leaf") };
+    manager.sort_by_dependencies(subset);
+    REQUIRE(subset.size() == 1);
+    CHECK(subset.front().plugin_name == "leaf");
+    manager.remove_unrunnable(subset);
+    CHECK(subset.empty());
+    write_loose_plugin(env.root(), "broken", { { "name", "broken" }, { "useBackend", "invalid bool" } });
+    manager.set_plugin_enabled("broken", true);
+    CHECK_NOTHROW(manager.get_enabled_plugin_names());
+    CHECK_THROWS(manager.get_enabled_backends());
+}
+
+TEST_CASE("offline plugin snapshot and dependency benchmark", "[.benchmark][plugin_benchmark]")
+{
+    constexpr size_t samples = 31;
+    const auto report = [](const char* label, std::vector<double> values)
+    {
+        std::sort(values.begin(), values.end());
+        std::cout << label << " median_us=" << values[values.size() / 2] << " p95_us=" << values[(values.size() * 95 + 99) / 100 - 1] << "\n";
+    };
+    for (const size_t count : { 10u, 100u, 1000u }) {
+        temp_plugin_env env;
+        reset_enabled_plugins();
+        std::vector<std::string> enabled;
+        for (size_t index = 0; index < count; ++index) {
+            const auto name = "plugin-" + std::to_string(index);
+            enabled.push_back(name);
+            if (index % 2 == 0) write_loose_plugin(env.root(), name, { { "name", name }, { "backendType", "lua" }, { "description", std::string(1024, 'x') } });
+            else write_star_plugin(env.root(), name + ".star", { { "id", name }, { "name", name }, { "entry", "main.lua" }, { "requires", { enabled[index - 1] } } });
+        }
+        CONFIG.set({ "plugins", "enabledPlugins" }, enabled);
+        plugin_manager manager;
+        const auto initial = manager.get_plugin_snapshot();
+        manager.get_runtime_snapshot(initial);
+        size_t reused = 0, entry_reused = 0;
+        std::vector<double> warm, legacy, runtime, changed, enabled_changes;
+        for (size_t sample = 0; sample < samples; ++sample) {
+            auto start = std::chrono::steady_clock::now();
+            reused += manager.get_plugin_snapshot() == initial;
+            warm.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
+            start = std::chrono::steady_clock::now();
+            const auto copy = manager.get_all_plugins();
+            legacy.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
+            REQUIRE(copy.size() == count);
+            start = std::chrono::steady_clock::now();
+            manager.get_runtime_snapshot(initial);
+            runtime.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
+        }
+        auto previous = initial;
+        for (size_t sample = 0; sample < samples; ++sample) {
+            write_loose_plugin(env.root(), "plugin-0", { { "name", "plugin-0" }, { "backendType", "lua" }, { "version", std::string(sample + 2, 'v') } });
+            auto start = std::chrono::steady_clock::now();
+            const auto next = manager.get_plugin_snapshot();
+            changed.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
+            for (const auto& plugin : *previous) if (next->find(plugin.plugin_name) == &plugin) ++entry_reused;
+            previous = next;
+            manager.set_plugin_enabled("plugin-0", sample % 2 == 0);
+            start = std::chrono::steady_clock::now();
+            manager.get_runtime_snapshot(next);
+            enabled_changes.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
+        }
+        std::cout << "layer=C++ plugin snapshots, 50% loose/STAR, plugins=" << count << " samples=" << samples << " no Steam\n";
+        report("snapshot_warm", warm); report("vector_compat_copy", legacy); report("derived_cache_hit", runtime);
+        report("single_manifest_change", changed); report("enabled_derived_rebuild", enabled_changes);
+        std::cout << "snapshot_reuse=" << reused << "/" << samples << " unchanged_entry_reuse=" << entry_reused << "/" << samples * (count - 1) << "\n";
+        CHECK(reused == samples);
+        CHECK(entry_reused == samples * (count - 1));
+    }
 }

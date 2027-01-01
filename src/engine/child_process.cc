@@ -400,9 +400,10 @@ void PluginProcess::handle_child_notification(const std::string& method, const n
 
 void PluginProcess::reader_thread_fn()
 {
+    plugin_ipc::frame_buffer receive_buffer;
     while (m_running.load()) {
         nlohmann::json msg;
-        if (!plugin_ipc::read_msg(m_client_fd, msg)) {
+        if (!plugin_ipc::read_msg(m_client_fd, msg, receive_buffer)) {
             m_running.store(false);
             break;
         }

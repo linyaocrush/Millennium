@@ -104,7 +104,8 @@ typedef struct MepSdkReadyEvent {
 // Listener callback invoked for SDK readiness events.
 typedef void (*MepSdkReadyInvokeFn)(void *userdata, const struct MepSdkReadyEvent *event);
 
-// Emit a complete response payload produced by the C++ dispatch callback.
+// Synchronously send a complete response payload produced by the C++ dispatch
+// callback. The payload is borrowed only for the emit call and is not retained.
 typedef void (*MepEmitFn)(void *ctx, const uint8_t *data, size_t len);
 
 // Dispatch one decoded request to the C++ router.

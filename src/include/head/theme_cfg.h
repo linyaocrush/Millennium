@@ -32,6 +32,7 @@
 #include "filesystem"
 #include <cstdint>
 #include <mutex>
+#include <map>
 #include <set>
 
 #include "head/webkit.h"
@@ -55,8 +56,8 @@ class theme_config_store
     json get_accent_color();
     ordered_json get_active_theme();
 
-    void setup_theme_hooks();
-    std::vector<network_hook_ctl::hook_t> get_webkit_hooks(const json& theme, const std::string& name);
+    void setup_theme_hooks(bool persist = true);
+    std::vector<network_hook_ctl::hook_t> get_webkit_hooks(const json& theme, const std::string& name, const json* selected_patches = nullptr);
 
     void setup_colors();
     json get_colors();
@@ -81,7 +82,9 @@ class theme_config_store
     std::mutex m_state_mutex;
     std::string active_theme_name;
     json theme_data;
+    std::string slider_styles = ":root {}";
     std::map<std::string, json> colors;
+    uint64_t m_colors_revision = 0;
     uint64_t m_last_rebuild = 0;
     uint64_t m_applied_rebuild = 0;
 

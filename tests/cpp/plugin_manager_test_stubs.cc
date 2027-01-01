@@ -18,7 +18,11 @@ config_manager::config_manager()
 
 config_manager::~config_manager() = default;
 
-void config_manager::register_listener(config_manager::listener) {}
+void config_manager::register_listener(config_manager::listener listener)
+{
+    std::lock_guard<std::recursive_mutex> lock(_mutex);
+    _listeners.push_back(std::move(listener));
+}
 void config_manager::unregister_listener(config_manager::listener) {}
 
 nlohmann::json config_manager::get(std::initializer_list<std::string> segments, const nlohmann::json& def)
@@ -35,7 +39,7 @@ nlohmann::json config_manager::get(std::initializer_list<std::string> segments, 
     return def;
 }
 
-void config_manager::set(std::initializer_list<std::string> segments, const nlohmann::json& value, bool)
+void config_manager::set(std::initializer_list<std::string> segments, const nlohmann::json& value, bool skip_propagation)
 {
     std::lock_guard<std::recursive_mutex> lock(_mutex);
     nlohmann::json* current = &_data;
@@ -48,11 +52,31 @@ void config_manager::set(std::initializer_list<std::string> segments, const nloh
         current = &(*current)[*it];
     }
     if (!current->is_object()) *current = nlohmann::json::object();
+    const auto old_value = current->contains(*last) ? (*current)[*last] : nlohmann::json(nullptr);
     (*current)[*last] = value;
+    if (!skip_propagation && old_value != value) {
+        std::string key;
+        for (const auto& segment : segments) {
+            if (!key.empty()) key += ".";
+            key += segment;
+        }
+        for (const auto& callback : _listeners) callback(key, old_value, value);
+    }
 }
 
 namespace platform
 {
+std::filesystem::path path_from_utf8(const std::string& text)
+{
+    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
+}
+
+std::string path_to_utf8(const std::filesystem::path& path)
+{
+    const auto text = path.generic_u8string();
+    return { reinterpret_cast<const char*>(text.data()), text.size() };
+}
+
 std::string environment::get(std::string key)
 {
     const char* value = std::getenv(key.c_str());

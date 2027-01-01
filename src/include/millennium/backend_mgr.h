@@ -47,7 +47,7 @@ class backend_manager
 
     void shutdown();
 
-    bool spawn_plugin(plugin_manager::plugin_t& plugin);
+    bool spawn_plugin(const plugin_manager::plugin_t& plugin);
     bool destroy_plugin(const std::string& pluginName, bool isShuttingDown = false);
 
     /** stop all plugin child processes. */

@@ -339,6 +339,27 @@ TEST_CASE("scan_steam_ui is empty without an index", "[theme_class_remapper]")
     CHECK(theme_class_remapper::scan_steam_ui("/nonexistent/steamui").empty());
 }
 
+TEST_CASE("path remapper initializes lazily and preserves the callback snapshot", "[theme_class_remapper]")
+{
+    const auto root = make_steam_ui("millennium_remap_native_lazy", "<script defer></script>");
+    size_t calls = 0;
+    auto native = theme_class_remapper([&]() { ++calls; return table_json(); }, root);
+    CHECK(calls == 0);
+    // The filesystem must be observed on first use, not construction.
+    std::ofstream(root / "index.html") << "<script type=\"module\"></script>";
+    const auto expected = theme_class_remapper([]() { return table_json(); }, [root]() { return theme_class_remapper::scan_steam_ui(root); });
+    REQUIRE(native.active());
+    CHECK(native.status() == expected.status());
+    CHECK(native.rewrite("." + k_stable_a + " .Solo {}") == expected.rewrite("." + k_stable_a + " .Solo {}"));
+    CHECK(calls == 1);
+    std::filesystem::remove_all(root);
+    CHECK(native.active());
+    CHECK(native.status() == expected.status());
+    CHECK(calls == 1);
+    const auto fresh = theme_class_remapper([]() { return table_json(); }, root);
+    CHECK_FALSE(fresh.active());
+}
+
 TEST_CASE("rewrite_script leaves member access inside template expressions alone", "[theme_class_remapper]")
 {
     auto remapper = make(beta_live());

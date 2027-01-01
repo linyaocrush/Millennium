@@ -17,6 +17,7 @@ class theme_class_remapper
     };
 
     theme_class_remapper(std::function<std::string()> table_loader, std::function<std::unordered_set<std::string>()> live_class_loader);
+    theme_class_remapper(std::function<std::string()> table_loader, const std::filesystem::path& steam_ui);
     ~theme_class_remapper();
 
     theme_class_remapper(const theme_class_remapper&) = delete;

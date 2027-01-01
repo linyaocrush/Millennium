@@ -9,6 +9,24 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+typedef struct MPluginScanEntry {
+  const uint8_t *native_data;
+  size_t native_len;
+  const uint8_t *json_data;
+  size_t json_len;
+  const uint8_t *error_data;
+  size_t error_len;
+  // Zero for loose plugin.json bytes, one for normalized STAR metadata JSON.
+  uint32_t format;
+  uint8_t changed;
+} MPluginScanEntry;
+
+typedef struct MPluginScanStats {
+  uint64_t refreshes;
+  uint64_t files_read;
+  uint64_t star_parses;
+} MPluginScanStats;
+
 // Task callback invoked on a worker thread.
 typedef void (*MThreadPoolTaskFn)(void *userdata);
 
@@ -89,6 +107,37 @@ uint8_t m_auth_constant_time_equals(const uint8_t *lhs,
 // `target` must point to `target_len` readable bytes (may be null when 0).
 int32_t m_cmdline_has_argument(const uint8_t *target, size_t target_len);
 
+// Create a plugin scanner. Its calls must be externally serialized.
+void *m_plugin_scan_create(void);
+
+// Refresh plugin discovery. Returns 1 for changed data, 0 for a cache hit or a
+// negative error. Cache hits return null/zero output without reading metadata
+// files. Errors retain the previous scanner snapshot and are retried.
+//
+// # Safety
+// handle must be a live, exclusively borrowed scanner. root_data is readable
+// UTF-8 for root_len bytes. Outputs must be writable. Rows and all their bytes
+// remain borrowed until the next refresh/destroy; copy them under the same lock.
+int32_t m_plugin_scan_refresh(void *handle,
+                              const uint8_t *root_data,
+                              size_t root_len,
+                              const struct MPluginScanEntry **out_rows,
+                              size_t *out_count,
+                              char *err_buf,
+                              size_t err_cap);
+
+// Read cumulative discovery work counters without resetting the scanner.
+//
+// # Safety
+// handle must be live and externally serialized; out_stats must be writable.
+uint8_t m_plugin_scan_stats(const void *handle, struct MPluginScanStats *out_stats);
+
+// Destroy a scanner, invalidating all borrowed rows. Null is allowed.
+//
+// # Safety
+// handle is null or an unfreed scanner with no concurrent users.
+void m_plugin_scan_destroy(void *handle);
+
 // Create a thread pool with `thread_count` workers. Returns null if any
 // worker thread could not be spawned.
 void *m_thread_pool_create(size_t thread_count);
@@ -119,6 +168,36 @@ void m_thread_pool_shutdown(void *handle);
 //
 // `handle` must be null or an unfreed pointer from m_thread_pool_create.
 void m_thread_pool_destroy(void *handle);
+
+// Build a theme configuration plan from the scanner's current snapshot.
+// No skin files are reread; only changed RootColors files are read/parsed.
+//
+// # Safety
+// Handle is a live, exclusively borrowed scanner. Inputs are readable for
+// their lengths; outputs and the optional error buffer are writable.
+int32_t m_theme_scan_plan(void *handle,
+                          const uint8_t *settings_data,
+                          size_t settings_len,
+                          const uint8_t *active_data,
+                          size_t active_len,
+                          uint64_t known_colors,
+                          uint8_t **out_data,
+                          size_t *out_len,
+                          char *err_buf,
+                          size_t err_cap);
+
+// Select conditional and legacy theme patches without regex compilation.
+//
+// # Safety
+// Inputs are readable for their lengths; outputs and optional error buffer writable.
+int32_t m_theme_select_patches(const uint8_t *definition_data,
+                               size_t definition_len,
+                               const uint8_t *saved_data,
+                               size_t saved_len,
+                               uint8_t **out_data,
+                               size_t *out_len,
+                               char *err_buf,
+                               size_t err_cap);
 
 // Create a scanner. Its calls must be externally serialized.
 void *m_theme_scan_create(void);

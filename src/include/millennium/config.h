@@ -66,6 +66,10 @@ class config_manager : public singleton<config_manager>
     bool get_bool(std::initializer_list<std::string> segments, bool def = false);
     std::int64_t get_int(std::initializer_list<std::string> segments, std::int64_t def = 0);
     void set(std::initializer_list<std::string> segments, const json& value, bool skipPropagation = false);
+    enum class compare_result { conflict, unchanged, updated };
+    /** Atomically update one subtree if its snapshot is still current.
+     * skipPropagation has the same notification/save semantics as set(). */
+    compare_result compare_exchange(std::initializer_list<std::string> segments, const json& expected, const json& desired, bool skipPropagation = false);
 
     config_manager();
     ~config_manager();

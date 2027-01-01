@@ -41,9 +41,11 @@
 #endif
 
 #include <nlohmann/json.hpp>
+#include "rust/ipc_framing_rs.h"
 
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #ifndef _WIN32
@@ -172,6 +174,30 @@ inline bool write_frame(socket_fd fd, const std::vector<uint8_t>& payload)
 }
 
 /* convenience wrappers so callers don't have to think about serialization */
+class frame_buffer
+{
+    std::unique_ptr<void, decltype(&m_ipc_frame_buffer_destroy)> m_buffer{ m_ipc_frame_buffer_create(MAX_FRAME_SIZE), &m_ipc_frame_buffer_destroy };
+
+  public:
+    bool read_msg(socket_fd fd, nlohmann::json& out)
+    {
+        uint8_t header[4]{};
+        if (!m_buffer || !recv_all(fd, header, sizeof(header))) return false;
+        uint8_t* data = nullptr;
+        size_t length = 0;
+        if (m_ipc_frame_buffer_prepare(m_buffer.get(), header, sizeof(header), &data, &length) != 0 || !recv_all(fd, data, length)) return false;
+        // JSON owns its strings/containers before dispatch, so a nested RPC can
+        // reuse this buffer without invalidating an outer request or response.
+        out = nlohmann::json::from_msgpack(data, data + length, true, false);
+        return !out.is_discarded();
+    }
+};
+
+inline bool read_msg(socket_fd fd, nlohmann::json& out, frame_buffer& buffer)
+{
+    return buffer.read_msg(fd, out);
+}
+
 inline bool read_msg(socket_fd fd, nlohmann::json& out)
 {
     std::vector<uint8_t> buf;

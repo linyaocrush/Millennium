@@ -36,6 +36,7 @@
 #include "millennium/plugin_deps.h"
 #include "millennium/semver.h"
 #include "millennium/star_parser.h"
+#include "rust/engine_rs.h"
 #include <algorithm>
 #include <format>
 #ifdef _WIN32
@@ -59,51 +60,18 @@ std::unordered_set<std::string> read_enabled_plugin_names()
     return names;
 }
 
-std::string compute_plugin_fingerprint(const std::filesystem::path& plugin_path)
+std::vector<plugin_manager::plugin_t> copy_plugins(const plugin_manager::plugin_list& plugins)
 {
-    std::string fingerprint = plugin_path.generic_string();
-    fingerprint.push_back('\n');
-
-    std::error_code ec;
-    std::vector<std::string> entries;
-    std::filesystem::directory_iterator it(plugin_path, std::filesystem::directory_options::skip_permission_denied, ec);
-    if (ec) return fingerprint;
-
-    for (const auto& end = std::filesystem::directory_iterator{}; it != end; it.increment(ec)) {
-        if (ec) break;
-
-        std::error_code stat_ec;
-        std::string description = it->path().filename().string();
-        if (it->is_regular_file(stat_ec) && it->path().extension() == ".star") {
-            const auto size = it->file_size(stat_ec);
-            const auto mtime = std::filesystem::last_write_time(it->path(), stat_ec).time_since_epoch().count();
-            description += "|star|" + std::to_string(size) + "|" + std::to_string(mtime);
-        } else if (it->is_directory(stat_ec)) {
-            const auto plugin_config = it->path() / plugin_manager::plugin_config_file;
-            std::error_code config_ec;
-            if (std::filesystem::exists(plugin_config, config_ec)) {
-                const auto size = std::filesystem::file_size(plugin_config, config_ec);
-                const auto mtime = std::filesystem::last_write_time(plugin_config, config_ec).time_since_epoch().count();
-                description += "|dir|" + std::to_string(size) + "|" + std::to_string(mtime);
-            } else {
-                description += "|dir|none";
-            }
-        } else {
-            continue;
-        }
-        entries.push_back(std::move(description));
-    }
-
-    std::sort(entries.begin(), entries.end());
-    for (const auto& entry : entries) {
-        fingerprint += entry;
-        fingerprint.push_back('\n');
-    }
-    return fingerprint;
+    return { plugins.begin(), plugins.end() };
 }
+
 } // namespace
 
-plugin_manager::plugin_manager() : m_enabled_cache(std::make_shared<enabled_plugin_cache>())
+static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins,
+                                                              const std::unordered_set<std::string>& enabled_names = {});
+static plugin_deps::runtime_plugin runtime_metadata(const plugin_manager::plugin_t& plugin, bool enabled = false);
+
+plugin_manager::plugin_manager() : m_enabled_cache(std::make_shared<enabled_plugin_cache>()), m_plugin_scanner(m_plugin_scan_create())
 {
     refresh_enabled_plugins();
 
@@ -112,19 +80,33 @@ plugin_manager::plugin_manager() : m_enabled_cache(std::make_shared<enabled_plug
     {
         if (key != "plugins.enabledPlugins" && key != "plugins") return;
         if (auto cache = weak_cache.lock()) {
+            // An earlier listener may have synchronously published a newer value.
+            // Read CONFIG before taking the enabled-cache lock so the older event
+            // cannot restore stale names after a reentrant set().
             auto names = read_enabled_plugin_names();
-            std::unique_lock<std::shared_mutex> lock(cache->mutex);
-            cache->names = std::move(names);
+            cache->update(std::move(names));
         }
     });
+}
+
+plugin_manager::~plugin_manager()
+{
+    m_plugin_scan_destroy(m_plugin_scanner);
+}
+
+void plugin_manager::enabled_plugin_cache::update(std::unordered_set<std::string> updated)
+{
+    std::unique_lock lock(mutex);
+    if (*names == updated) return;
+    names = std::make_shared<const std::unordered_set<std::string>>(std::move(updated));
+    revision.fetch_add(1, std::memory_order_acq_rel);
+    combined_revision.fetch_add(1, std::memory_order_acq_rel);
 }
 
 void plugin_manager::refresh_enabled_plugins()
 {
     auto names = read_enabled_plugin_names();
-    std::unique_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
-    m_enabled_cache->names = std::move(names);
-    m_plugins_revision.fetch_add(1, std::memory_order_acq_rel);
+    m_enabled_cache->update(std::move(names));
 }
 
 nlohmann::json reset_enabled_plugins()
@@ -187,14 +169,9 @@ bool plugin_manager::set_plugin_enabled(std::string pluginName, bool enabled)
 
     CONFIG.set({ "plugins", "enabledPlugins" }, enabledPlugins);
 
-    /* Config listeners refresh the cache in production, but sync directly as well so
-       stubs/tests without listener dispatch stay consistent. */
-    {
-        std::unordered_set<std::string> names(enabledPlugins.begin(), enabledPlugins.end());
-        std::unique_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
-        m_enabled_cache->names = std::move(names);
-        m_plugins_revision.fetch_add(1, std::memory_order_acq_rel);
-    }
+    // Config dispatch updates the shared enabled snapshot synchronously. Do not
+    // publish this local copy again after set(): another writer may already have
+    // committed a newer enabled set by then.
     return true;
 }
 
@@ -205,13 +182,13 @@ bool plugin_manager::set_plugin_enabled(std::string pluginName, bool enabled)
 bool plugin_manager::is_enabled(const std::string& plugin_name)
 {
     std::shared_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
-    return m_enabled_cache->names.find(plugin_name) != m_enabled_cache->names.end();
+    return m_enabled_cache->names->contains(plugin_name);
 }
 
 std::unordered_set<std::string> plugin_manager::enabled_names_snapshot() const
 {
     std::shared_lock<std::shared_mutex> lock(m_enabled_cache->mutex);
-    return m_enabled_cache->names;
+    return *m_enabled_cache->names;
 }
 
 /**
@@ -220,7 +197,7 @@ std::unordered_set<std::string> plugin_manager::enabled_names_snapshot() const
  * @param json The JSON object to lint.
  * @param pluginName The name of the plugin.
  */
-void plugin_manager::lint_plugin(nlohmann::json json, std::string pluginName)
+void plugin_manager::lint_plugin(const nlohmann::json& json, const std::string& pluginName)
 {
     /** Find a total list of all plugin.json keys in `./plugin-schema.json` */
     const std::map<std::string, bool> pluginFields = {
@@ -249,88 +226,102 @@ void plugin_manager::lint_plugin(nlohmann::json json, std::string pluginName)
  * @param entry The directory entry for the plugin.
  * @return SettingsStore::PluginTypeSchema The plugin data.
  */
-plugin_manager::plugin_t plugin_manager::get_plugin_internal_metadata(nlohmann::json json, std::filesystem::directory_entry entry)
+plugin_manager::plugin_t plugin_manager::get_plugin_internal_metadata(nlohmann::json json, const std::filesystem::path& path)
 {
     /** Check if the plugin json contains all the required fields */
-    lint_plugin(json, entry.path().filename().string());
+    lint_plugin(json, platform::path_to_utf8(path.filename()));
 
     plugin_manager::plugin_t plugin;
-    plugin.plugin_json = json;
     plugin.format = plugin_manager::plugin_format::loose_files;
     plugin.plugin_name = json["name"];
-    plugin.plugin_base_dir = entry.path();
-    plugin.plugin_backend_dir = entry.path() / json.value("backend", "backend") / "main.lua";
-    plugin.plugin_frontend_dir = entry.path() / ".millennium" / "Dist" / "index.js";
-    plugin.plugin_webkit_path = entry.path() / ".millennium" / "Dist" / "webkit.js";
+    plugin.plugin_base_dir = path;
+    plugin.plugin_backend_dir = path / platform::path_from_utf8(json.value("backend", "backend")) / "main.lua";
+    plugin.plugin_frontend_dir = path / ".millennium" / "Dist" / "index.js";
+    plugin.plugin_webkit_path = path / ".millennium" / "Dist" / "webkit.js";
+    plugin.plugin_json = std::move(json);
     return plugin;
 }
 
 std::vector<plugin_manager::plugin_t> plugin_manager::get_all_plugins()
 {
-    const auto plugin_path = std::filesystem::path(platform::environment::get("MILLENNIUM__PLUGINS_PATH"));
+    return copy_plugins(*get_plugin_snapshot());
+}
+
+std::shared_ptr<const plugin_manager::plugin_snapshot> plugin_manager::get_plugin_snapshot()
+{
+    const auto root = platform::environment::get("MILLENNIUM__PLUGINS_PATH");
+    const auto plugin_path = platform::path_from_utf8(root);
+    std::lock_guard lock(m_plugin_cache_mutex);
+    const MPluginScanEntry* rows = nullptr;
+    size_t count = 0;
+    char error[512]{};
+    const auto status = m_plugin_scan_refresh(m_plugin_scanner, reinterpret_cast<const uint8_t*>(root.data()), root.size(), &rows, &count, error, sizeof(error));
+    if (status < 0) {
+        LOG_ERROR("Plugin discovery failed: {}", error);
+        return m_plugin_cache && m_plugin_root == root ? m_plugin_cache : std::make_shared<const plugin_snapshot>();
+    }
+    if (status == 0 && m_plugin_cache && m_plugin_root == root) return m_plugin_cache;
 
     try {
-        /** Create the plugins folder if it doesn't exist. */
-        std::filesystem::create_directories(plugin_path);
-    } catch (const std::exception& exception) {
-        LOG_ERROR("An error occurred creating plugin directories -> {}", exception.what());
-    }
-
-    const std::string fingerprint = compute_plugin_fingerprint(plugin_path);
-    {
-        std::lock_guard<std::mutex> lock(m_plugin_cache_mutex);
-        if (m_plugin_cache_ready && m_plugin_cache_fingerprint == fingerprint) {
-            return m_plugin_cache;
-        }
-    }
-
-    std::vector<plugin_manager::plugin_t> plugins;
-
-    /** Find the remaining plugins from the user plugins folder. */
-    try {
-        for (const auto& entry : std::filesystem::directory_iterator(plugin_path)) {
-            /* v2 plugins */
-            if (entry.is_regular_file() && entry.path().extension() == ".star") {
-                auto result = parse_star_file(entry.path());
-                if (result.has_value()) {
-                    plugins.push_back(std::move(*result));
+        auto next = std::make_shared<plugin_snapshot>();
+        next->entries.reserve(count);
+        for (size_t index = 0; index < count; ++index) {
+            const auto& row = rows[index];
+            const std::string source(reinterpret_cast<const char*>(row.native_data), row.native_len);
+            if (row.error_len != 0) {
+                LOG_ERROR("Failed reading plugin '{}': {}", source, std::string(reinterpret_cast<const char*>(row.error_data), row.error_len));
+                continue;
+            }
+            std::shared_ptr<const plugin_t> plugin;
+            if (!row.changed && m_plugin_cache && m_plugin_root == root) {
+                const auto found = m_plugin_cache->sources.find(source);
+                if (found != m_plugin_cache->sources.end()) plugin = found->second;
+                // A previously invalid loose manifest remains excluded until it changes.
+                else continue;
+            }
+            if (!plugin) {
+                try {
+                    auto data = nlohmann::json::parse(row.json_data, row.json_data + row.json_len);
+                    const auto path = plugin_path / platform::path_from_utf8(source);
+                    if (row.format == 0) {
+                        plugin = std::make_shared<const plugin_t>(get_plugin_internal_metadata(std::move(data), path));
+                    } else {
+                        plugin_t parsed;
+                        parsed.plugin_name = data.at("plugin_name").get<std::string>();
+                        parsed.plugin_json = std::move(data.at("plugin_json"));
+                        parsed.plugin_base_dir = path;
+                        parsed.format = plugin_format::star;
+                        parsed.is_trusted = data.at("is_trusted").get<bool>();
+                        parsed.has_frontend_js = data.at("has_frontend_js").get<bool>();
+                        parsed.has_webkit_js = data.at("has_webkit_js").get<bool>();
+                        parsed.backend_entry = data.at("backend_entry").get<std::string>();
+                        plugin = std::make_shared<const plugin_t>(std::move(parsed));
+                    }
+                } catch (const std::bad_alloc&) {
+                    throw;
+                } catch (const std::exception& exception) {
+                    LOG_ERROR("Failed parsing plugin '{}': {}", source, exception.what());
+                    continue;
                 }
-                continue;
             }
-
-            /* v1 plugins */
-            if (!entry.is_directory()) {
-                continue;
-            }
-
-            const auto pluginConfiguration = entry.path() / plugin_manager::plugin_config_file;
-
-            if (!std::filesystem::exists(pluginConfiguration)) {
-                continue;
-            }
-
-            try {
-                const auto pluginJson = platform::read_file_json(pluginConfiguration.string());
-                const auto pluginData = get_plugin_internal_metadata(pluginJson, entry);
-
-                plugins.push_back(pluginData);
-            } catch (platform::file_exception& exception) {
-                LOG_ERROR("An error occurred reading plugin '{}', exception: {}", entry.path().string(), exception.what());
-            } catch (std::exception& exception) {
-                LOG_ERROR("An error occurred parsing plugin '{}', exception: {}", entry.path().string(), exception.what());
-            }
+            next->first_by_name.try_emplace(plugin->plugin_name, next->entries.size());
+            next->sources.emplace(source, plugin);
+            next->runtime.push_back(runtime_metadata(*plugin));
+            next->entries.push_back(std::move(plugin));
         }
-    } catch (const std::exception& ex) {
-        LOG_ERROR("Fall back exception caught trying to parse plugins. {}", ex.what());
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(m_plugin_cache_mutex);
-        m_plugin_cache = plugins;
-        m_plugin_cache_fingerprint = fingerprint;
-        m_plugin_cache_ready = true;
-        m_plugins_revision.fetch_add(1, std::memory_order_acq_rel);
-        return plugins;
+        if (m_plugin_cache && m_plugin_root == root && m_plugin_cache->entries == next->entries) return m_plugin_cache;
+        next->load_order = dependency_order(next->runtime);
+        next->metadata_revision = ++m_metadata_revision;
+        m_plugin_root = root;
+        m_plugin_cache = std::move(next);
+        m_runtime_cache.reset();
+        m_enabled_cache->combined_revision.fetch_add(1, std::memory_order_acq_rel);
+        return m_plugin_cache;
+    } catch (...) {
+        // Rust has advanced its cache; rebuild it if C++ allocation/adaptation fails.
+        m_plugin_scan_destroy(m_plugin_scanner);
+        m_plugin_scanner = m_plugin_scan_create();
+        throw;
     }
 }
 
@@ -339,18 +330,7 @@ std::vector<plugin_manager::plugin_t> plugin_manager::get_all_plugins()
  */
 std::vector<plugin_manager::plugin_t> plugin_manager::get_enabled_plugins()
 {
-    const auto allPlugins = this->get_all_plugins();
-    const auto enabled_names = enabled_names_snapshot();
-    std::vector<plugin_manager::plugin_t> enabledPlugins;
-    enabledPlugins.reserve(allPlugins.size());
-
-    for (auto& plugin : allPlugins) {
-        if (enabled_names.contains(plugin.plugin_name)) {
-            enabledPlugins.push_back(plugin);
-        }
-    }
-
-    return enabledPlugins;
+    return copy_plugins(get_runtime_snapshot()->enabled);
 }
 
 /**
@@ -359,12 +339,9 @@ std::vector<plugin_manager::plugin_t> plugin_manager::get_enabled_plugins()
 std::vector<std::string> plugin_manager::get_enabled_plugin_names()
 {
     std::vector<std::string> enabledPlugins;
-    const auto plugins = this->get_all_plugins();
-    const auto enabled_names = enabled_names_snapshot();
-    enabledPlugins.reserve(plugins.size());
-    for (const auto& plugin : plugins) {
-        if (enabled_names.contains(plugin.plugin_name)) enabledPlugins.push_back(plugin.plugin_name);
-    }
+    const auto snapshot = get_runtime_snapshot();
+    enabledPlugins.reserve(snapshot->enabled.size());
+    for (const auto& plugin : snapshot->enabled) enabledPlugins.push_back(plugin.plugin_name);
     return enabledPlugins;
 }
 
@@ -405,29 +382,24 @@ static std::vector<std::string> read_dependency_field(const plugin_manager::plug
  * "requires" are hard dependencies the plugin cannot run without, "dependencies"
  * are soft ones. Both take part in load ordering.
  */
-static std::vector<std::string> read_dependency_specs(const plugin_manager::plugin_t& plugin)
-{
-    auto specs = read_dependency_field(plugin, "requires");
-    const auto soft = read_dependency_field(plugin, "dependencies");
-
-    specs.insert(specs.end(), soft.begin(), soft.end());
-    return specs;
-}
-
 static std::string read_plugin_version(const plugin_manager::plugin_t& plugin);
 
 static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins,
-                                                              const std::unordered_set<std::string>& enabled_names = {})
+                                                              const std::unordered_set<std::string>& enabled_names)
 {
     std::vector<plugin_deps::runtime_plugin> metadata;
     metadata.reserve(plugins.size());
     for (const auto& plugin : plugins) {
-        const auto startup = plugin.plugin_json.find("startup");
-        const bool can_defer = startup != plugin.plugin_json.end() && startup->is_object() && startup->contains("blocking") && startup->at("blocking") == false;
-        metadata.push_back({ plugin.plugin_name, read_plugin_version(plugin), read_dependency_field(plugin, "requires"), read_dependency_field(plugin, "dependencies"),
-                             enabled_names.contains(plugin.plugin_name), can_defer });
+        metadata.push_back(runtime_metadata(plugin, enabled_names.contains(plugin.plugin_name)));
     }
     return metadata;
+}
+
+static plugin_deps::runtime_plugin runtime_metadata(const plugin_manager::plugin_t& plugin, bool enabled)
+{
+    const auto startup = plugin.plugin_json.find("startup");
+    const bool can_defer = startup != plugin.plugin_json.end() && startup->is_object() && startup->contains("blocking") && startup->at("blocking") == false;
+    return { plugin.plugin_name, read_plugin_version(plugin), read_dependency_field(plugin, "requires"), read_dependency_field(plugin, "dependencies"), enabled, can_defer };
 }
 
 std::set<std::string> plugin_manager::deferred_frontends(const std::vector<plugin_t>& plugins)
@@ -456,19 +428,31 @@ static std::string read_plugin_version(const plugin_manager::plugin_t& plugin)
  */
 void plugin_manager::sort_by_dependencies(std::vector<plugin_t>& plugins)
 {
+    const auto order = dependency_order(runtime_plugins(plugins));
+    std::vector<plugin_t> sorted;
+    sorted.reserve(plugins.size());
+    for (const auto index : order) sorted.push_back(std::move(plugins[index]));
+    plugins = std::move(sorted);
+}
+
+std::vector<size_t> plugin_manager::dependency_order(const std::vector<plugin_deps::runtime_plugin>& metadata)
+{
     bool hasDependencies = false;
     std::vector<std::pair<std::string, std::vector<std::string>>> dependencyGraph;
-    dependencyGraph.reserve(plugins.size());
+    dependencyGraph.reserve(metadata.size());
 
-    for (const auto& plugin : plugins) {
-        auto dependencies = read_dependency_specs(plugin);
+    for (const auto& plugin : metadata) {
+        auto dependencies = plugin.required;
+        dependencies.insert(dependencies.end(), plugin.optional.begin(), plugin.optional.end());
 
         hasDependencies = hasDependencies || !dependencies.empty();
-        dependencyGraph.emplace_back(plugin.plugin_name, std::move(dependencies));
+        dependencyGraph.emplace_back(plugin.name, std::move(dependencies));
     }
 
     if (!hasDependencies) {
-        return;
+        std::vector<size_t> order(metadata.size());
+        for (size_t index = 0; index < order.size(); ++index) order[index] = index;
+        return order;
     }
 
     /** The plugin list is rebuilt on every scan, so warn once per distinct problem
@@ -495,7 +479,7 @@ void plugin_manager::sort_by_dependencies(std::vector<plugin_t>& plugins)
                 continue;
             }
 
-            const auto installedVersion = read_plugin_version(plugins[it->second]);
+            const auto& installedVersion = metadata[it->second].version;
 
             if (!range.empty() && !semver::satisfies(installedVersion, range)) {
                 warn_once(std::format("version:{}:{}", pluginName, spec), "plugin '{}' wants '{}' version {}, but {} is installed", pluginName, dependencyName, range,
@@ -515,13 +499,7 @@ void plugin_manager::sort_by_dependencies(std::vector<plugin_t>& plugins)
         warn_once(std::format("cycle:{}", cycleNames), "plugins could not be dependency-ordered because of a cycle: {}", cycleNames);
     }
 
-    std::vector<plugin_t> sorted;
-    sorted.reserve(plugins.size());
-
-    for (const auto index : order) {
-        sorted.push_back(std::move(plugins[index]));
-    }
-    plugins = std::move(sorted);
+    return order;
 }
 
 bool plugin_manager::should_log_once(const std::string& key)
@@ -533,34 +511,95 @@ bool plugin_manager::should_log_once(const std::string& key)
 std::vector<std::string> plugin_manager::get_unmet_specs(const std::vector<std::string>& specs)
 {
     if (specs.empty()) return {};
-    const auto plugins = this->get_all_plugins();
-    return plugin_deps::unmet_specs(runtime_plugins(plugins, enabled_names_snapshot()), specs);
+    return plugin_deps::unmet_specs(get_runtime_snapshot()->runtime, specs);
 }
 
-std::vector<std::string> plugin_manager::get_unmet_requirements(const std::string& plugin_name)
+std::shared_ptr<const plugin_manager::runtime_snapshot> plugin_manager::get_runtime_snapshot(std::shared_ptr<const plugin_snapshot> snapshot)
 {
-    const auto plugins = this->get_all_plugins();
-
-    const auto plugin = std::find_if(plugins.begin(), plugins.end(), [&](const auto& candidate)
+    if (!snapshot) snapshot = get_plugin_snapshot();
+    std::shared_ptr<const std::unordered_set<std::string>> enabled;
+    std::uint64_t revision;
     {
-        return candidate.plugin_name == plugin_name;
-    });
-
-    if (plugin == plugins.end()) {
-        return {};
+        std::shared_lock lock(m_enabled_cache->mutex);
+        enabled = m_enabled_cache->names;
+        revision = m_enabled_cache->revision.load(std::memory_order_relaxed);
     }
-    const auto specs = read_dependency_field(*plugin, "requires");
-    if (specs.empty()) return {};
-    return plugin_deps::unmet_specs(runtime_plugins(plugins, enabled_names_snapshot()), specs);
+    std::lock_guard lock(m_plugin_cache_mutex);
+    if (m_runtime_cache && m_runtime_cache->metadata == snapshot && m_runtime_cache->enabled_revision == revision) return m_runtime_cache;
+    auto result = std::make_shared<runtime_snapshot>();
+    result->metadata = std::move(snapshot);
+    result->enabled_names = enabled;
+    result->enabled_revision = revision;
+    result->runtime = result->metadata->runtime;
+    for (size_t index = 0; index < result->runtime.size(); ++index) {
+        auto& metadata = result->runtime[index];
+        metadata.enabled = enabled->contains(metadata.name);
+        if (metadata.enabled) result->enabled.entries.push_back(result->metadata->entries[index]);
+    }
+    std::vector<plugin_deps::runtime_plugin> sorted;
+    sorted.reserve(result->runtime.size());
+    for (const auto index : result->metadata->load_order) sorted.push_back(result->runtime[index]);
+    std::vector<bool> removed(sorted.size(), false);
+    for (const auto& removal : plugin_deps::prune_unrunnable(sorted)) {
+        removed[removal.index] = true;
+        const auto& plugin = sorted[removal.index];
+        if (should_log_once(std::format("unrunnable:{}", plugin.name))) {
+            std::string missing;
+            for (const auto& name : removal.unmet) missing += (missing.empty() ? "" : ", ") + name;
+            logger.warn("not loading plugin '{}': it requires {}, which is not enabled or not in the required version range", plugin.name, missing);
+        }
+    }
+    std::vector<plugin_deps::runtime_plugin> runnable;
+    for (size_t index = 0; index < sorted.size(); ++index) {
+        if (removed[index]) continue;
+        const auto& plugin = result->metadata->entries[result->metadata->load_order[index]];
+        result->runnable.entries.push_back(plugin);
+        runnable.push_back(std::move(sorted[index]));
+        if (!enabled->contains(plugin->plugin_name)) continue;
+        // Invalid backend settings used to fail get_enabled_backends(), but must
+        // not make unrelated metadata/requirements queries fail.
+        try {
+            if (!plugin->plugin_json.value("useBackend", true)) continue;
+            if (plugin->plugin_json.value("backendType", "") != "lua") {
+                logger.warn("skipping backend for '{}': backendType is not 'lua' (got '{}'). Python backends are no longer supported.", plugin->plugin_name,
+                            plugin->plugin_json.value("backendType", "<unset>"));
+                continue;
+            }
+            result->backends.entries.push_back(plugin);
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (...) {
+            result->backend_error = std::current_exception();
+        }
+    }
+    for (const auto index : plugin_deps::deferred_frontends(runnable)) result->deferred.insert(result->runnable[index].plugin_name);
+    m_runtime_cache = result;
+    return result;
 }
 
-std::vector<std::string> plugin_manager::get_enabled_dependents(const std::string& plugin_name)
+std::vector<std::string> plugin_manager::get_unmet_requirements(const std::string& plugin_name, std::shared_ptr<const plugin_snapshot> snapshot)
 {
-    const auto plugins = this->get_all_plugins();
+    const auto state = get_runtime_snapshot(std::move(snapshot));
+    std::lock_guard lock(state->query_mutex);
+    const auto cached = state->unmet_cache.find(plugin_name);
+    if (cached != state->unmet_cache.end()) return cached->second;
+    const auto found = state->metadata->first_by_name.find(plugin_name);
+    if (found == state->metadata->first_by_name.end()) return {};
+    const auto& required = state->runtime[found->second].required;
+    auto result = required.empty() ? std::vector<std::string>{} : plugin_deps::unmet_specs(state->runtime, required);
+    state->unmet_cache.emplace(plugin_name, result);
+    return result;
+}
 
+std::vector<std::string> plugin_manager::get_enabled_dependents(const std::string& plugin_name, std::shared_ptr<const plugin_snapshot> snapshot)
+{
+    const auto state = get_runtime_snapshot(std::move(snapshot));
+    std::lock_guard lock(state->query_mutex);
+    const auto cached = state->dependent_cache.find(plugin_name);
+    if (cached != state->dependent_cache.end()) return cached->second;
     std::vector<std::string> dependents;
-    for (const auto index : plugin_deps::enabled_dependents(runtime_plugins(plugins, enabled_names_snapshot()), plugin_name))
-        dependents.push_back(plugins.at(index).plugin_name);
+    for (const auto index : plugin_deps::enabled_dependents(state->runtime, plugin_name)) dependents.push_back(state->metadata->entries.at(index)->plugin_name);
+    if (!dependents.empty() || state->metadata->first_by_name.contains(plugin_name)) state->dependent_cache.emplace(plugin_name, dependents);
     return dependents;
 }
 
@@ -598,22 +637,7 @@ void plugin_manager::remove_unrunnable(std::vector<plugin_t>& plugins)
  */
 std::vector<plugin_manager::plugin_t> plugin_manager::get_enabled_backends()
 {
-    auto allPlugins = this->get_all_plugins();
-    this->sort_by_dependencies(allPlugins);
-    this->remove_unrunnable(allPlugins);
-
-    std::vector<plugin_manager::plugin_t> enabledBackends;
-
-    for (auto& plugin : allPlugins) {
-        if (!this->is_enabled(plugin.plugin_name)) continue;
-        if (!plugin.plugin_json.value("useBackend", true)) continue;
-        if (plugin.plugin_json.value("backendType", "") != "lua") {
-            logger.warn("skipping backend for '{}': backendType is not 'lua' (got '{}'). Python backends are no longer supported.", plugin.plugin_name,
-                        plugin.plugin_json.value("backendType", "<unset>"));
-            continue;
-        }
-        enabledBackends.push_back(plugin);
-    }
-
-    return enabledBackends;
+    const auto state = get_runtime_snapshot();
+    if (state->backend_error) std::rethrow_exception(state->backend_error);
+    return copy_plugins(state->backends);
 }

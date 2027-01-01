@@ -54,6 +54,7 @@ class theme_webkit_mgr
     void unregister_plugin_hooks();
     void set_theme_hooks(std::vector<network_hook_ctl::hook_t> hooks);
     void add_conditional_data(const nlohmann::json& data, const std::string& theme_name, std::vector<network_hook_ctl::hook_t>& hooks);
+    void add_selected_patches(const nlohmann::json& patches, const std::string& theme_name, std::vector<network_hook_ctl::hook_t>& hooks);
     unsigned long long add_browser_hook(const std::string& path, const std::string& regex = ".*", network_hook_ctl::TagTypes type = network_hook_ctl::STYLESHEET);
     bool remove_browser_hook(unsigned long long hookId);
     std::vector<webkit_item> parse_conditional_data(const nlohmann::json& conditional_patches, const std::string& theme_name);

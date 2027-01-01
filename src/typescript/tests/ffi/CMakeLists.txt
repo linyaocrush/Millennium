@@ -15,7 +15,7 @@ add_test(NAME ffi_install
 set_tests_properties(ffi_install PROPERTIES FIXTURES_SETUP ffi_deps)
 
 add_test(NAME ffi_contract
-  COMMAND "${BUN_EXECUTABLE}" test
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMAND "${BUN_EXECUTABLE}" test --preload "${_ffi_workspace_root}/tests/harness/setup.ts" "${CMAKE_CURRENT_SOURCE_DIR}"
+  WORKING_DIRECTORY "${_ffi_workspace_root}"
 )
 set_tests_properties(ffi_contract PROPERTIES FIXTURES_REQUIRED ffi_deps)

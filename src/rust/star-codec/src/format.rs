@@ -267,62 +267,71 @@ fn extract_primary_entry(entries: &[SubEntry], preferred_name: &[u8]) -> Vec<u8>
     Vec::new()
 }
 
-fn load_bounded(path: &Path) -> Option<LoadedStar> {
-    let mut f = File::open(path).ok()?;
+fn load_bounded(path: &Path) -> Result<LoadedStar, MError> {
+    let io_error = |error: std::io::Error| MError::io(error.to_string());
+    let invalid = || MError::invalid_input("failed bounded load");
+    let mut f = File::open(path).map_err(io_error)?;
 
-    f.seek(SeekFrom::End(0)).ok()?;
-    let file_size = f.stream_position().ok()? as usize;
+    f.seek(SeekFrom::End(0)).map_err(io_error)?;
+    let file_size = f.stream_position().map_err(io_error)? as usize;
 
     if file_size < 8 {
-        return None;
+        return Err(invalid());
     }
 
-    f.seek(SeekFrom::Start(0)).ok()?;
+    f.seek(SeekFrom::Start(0)).map_err(io_error)?;
     let mut prefix = [0u8; 4];
-    f.read_exact(&mut prefix).ok()?;
+    f.read_exact(&mut prefix).map_err(io_error)?;
 
     let star_start: usize;
     if prefix != STAR_MAGIC {
         let shim_len = read_u32_le(&prefix);
         if shim_len > MAX_SHIM_SIZE || 4usize.saturating_add(shim_len as usize) > file_size {
-            return None;
+            return Err(invalid());
         }
         star_start = 4 + shim_len as usize;
-        f.seek(SeekFrom::Start(star_start as u64)).ok()?;
+        f.seek(SeekFrom::Start(star_start as u64))
+            .map_err(io_error)?;
     } else {
         star_start = 0;
-        f.seek(SeekFrom::Start(0)).ok()?;
+        f.seek(SeekFrom::Start(0)).map_err(io_error)?;
     }
 
-    if star_start.checked_add(STAR_HEADER_SIZE)? > file_size {
-        return None;
+    if star_start
+        .checked_add(STAR_HEADER_SIZE)
+        .ok_or_else(invalid)?
+        > file_size
+    {
+        return Err(invalid());
     }
 
     let mut hdr = [0u8; STAR_HEADER_SIZE];
-    f.read_exact(&mut hdr).ok()?;
+    f.read_exact(&mut hdr).map_err(io_error)?;
     if hdr[0..4] != STAR_MAGIC {
-        return None;
+        return Err(invalid());
     }
     if hdr[4] != FORMAT_VERSION {
-        return None;
+        return Err(invalid());
     }
 
     let section_count = hdr[6];
     if section_count > MAX_SECTIONS {
-        return None;
+        return Err(invalid());
     }
 
     let table_bytes = usize::from(section_count) * STAR_ENTRY_SIZE;
     if star_start
-        .checked_add(STAR_HEADER_SIZE)?
-        .checked_add(table_bytes)?
+        .checked_add(STAR_HEADER_SIZE)
+        .ok_or_else(invalid)?
+        .checked_add(table_bytes)
+        .ok_or_else(invalid)?
         > file_size
     {
-        return None;
+        return Err(invalid());
     }
 
     let mut table = vec![0u8; table_bytes];
-    f.read_exact(&mut table).ok()?;
+    f.read_exact(&mut table).map_err(io_error)?;
 
     let mut sections = Vec::with_capacity(usize::from(section_count));
     let mut max_eager_end: u64 = 0;
@@ -344,14 +353,14 @@ fn load_bounded(path: &Path) -> Option<LoadedStar> {
                 SEC_METADATA | SEC_BACKEND | SEC_FRONTEND | SEC_WEBKIT | SEC_ASSETS
             )
         {
-            return None;
+            return Err(invalid());
         }
 
         sections.push(s);
 
         if (s.meta_flags & META_FLAG_DEFERRED) == 0 {
             if s.length > MAX_SECTION_SIZE {
-                return None;
+                return Err(invalid());
             }
             let end = s.offset.wrapping_add(s.length);
             if end > max_eager_end {
@@ -365,11 +374,11 @@ fn load_bounded(path: &Path) -> Option<LoadedStar> {
         .wrapping_add(max_eager_end as usize)
         .wrapping_add(64);
     let read_limit = core::cmp::min(file_size, read_limit_calc);
-    f.seek(SeekFrom::Start(0)).ok()?;
+    f.seek(SeekFrom::Start(0)).map_err(io_error)?;
     let mut file_data = vec![0u8; read_limit];
-    f.read_exact(&mut file_data).ok()?;
+    f.read_exact(&mut file_data).map_err(io_error)?;
 
-    Some(LoadedStar {
+    Ok(LoadedStar {
         star_start,
         sections,
         file_data,
@@ -377,7 +386,7 @@ fn load_bounded(path: &Path) -> Option<LoadedStar> {
 }
 
 pub(crate) fn read_javascript(path: &Path, target_id: u8) -> Result<Vec<u8>, MError> {
-    let Some(loaded) = load_bounded(path) else {
+    let Ok(loaded) = load_bounded(path) else {
         return Ok(Vec::new());
     };
 
@@ -463,7 +472,7 @@ fn metadata_string(metadata: &serde_json::Map<String, Value>, key: &str) -> Stri
 }
 
 pub(crate) fn parse_plugin(path: &Path) -> Result<Value, MError> {
-    let loaded = load_bounded(path).ok_or_else(|| MError::invalid_input("failed bounded load"))?;
+    let loaded = load_bounded(path)?;
     let star_start = loaded.star_start;
     if loaded.file_data.len() < star_start + STAR_HEADER_SIZE {
         return Err(MError::invalid_input("truncated STAR header"));

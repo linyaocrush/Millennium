@@ -100,7 +100,8 @@ std::shared_ptr<const std::vector<exception_capture::plugin_path_entry>> excepti
     }
 
     auto index = std::make_shared<std::vector<plugin_path_entry>>();
-    for (const auto& p : m_pm->get_all_plugins()) {
+    const auto snapshot = m_pm->get_plugin_snapshot();
+    for (const auto& p : *snapshot) {
         if (p.is_internal) continue;
         std::string base = p.plugin_base_dir.generic_string();
         if (!base.empty()) {

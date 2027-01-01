@@ -203,12 +203,12 @@ builtin_payload head::millennium_backend::Core_GetStartConfig(const builtin_payl
     nlohmann::json pending_crashes_json = nlohmann::json::array();
     {
         const auto crashes = mep::crash_event_bus::instance().get_pending_crashes();
-        const auto all_plugins = m_plugin_manager->get_all_plugins();
+        const auto all_plugins = m_plugin_manager->get_plugin_snapshot();
 
         for (const auto& ev : crashes) {
             std::string display_name = ev.display_name;
             if (display_name.empty()) {
-                for (const auto& p : all_plugins) {
+                for (const auto& p : *all_plugins) {
                     if (p.plugin_name == ev.plugin_name) {
                         display_name = p.plugin_json.value("common_name", ev.plugin_name);
                         break;
@@ -626,7 +626,7 @@ builtin_payload head::millennium_backend::Core_UninstallPlugin(const builtin_pay
 builtin_payload head::millennium_backend::Core_GetPluginBackendLogs(const builtin_payload&)
 {
     nlohmann::json logData = nlohmann::json::array();
-    std::vector<plugin_manager::plugin_t> plugins = m_plugin_manager->get_all_plugins();
+    const auto plugins = m_plugin_manager->get_plugin_snapshot();
     const auto loggers = get_plugin_logger_mgr();
 
     for (auto& logger : loggers) {
@@ -650,7 +650,7 @@ builtin_payload head::millennium_backend::Core_GetPluginBackendLogs(const builti
 
         std::string pluginName = logger->get_plugin_name(false);
 
-        for (auto& plugin : plugins) {
+        for (const auto& plugin : *plugins) {
             if (plugin.plugin_json.contains("name") && plugin.plugin_json["name"] == logger->get_plugin_name(false)) {
                 pluginName = plugin.plugin_json.value("common_name", pluginName);
                 break;
@@ -731,13 +731,13 @@ builtin_payload head::millennium_backend::Core_CheckMillenniumUpdate(const built
 builtin_payload head::millennium_backend::Core_GetPendingCrashes(const builtin_payload&)
 {
     const auto crashes = mep::crash_event_bus::instance().get_pending_crashes();
-    const auto all_plugins = m_plugin_manager->get_all_plugins();
+    const auto all_plugins = m_plugin_manager->get_plugin_snapshot();
     nlohmann::json result = nlohmann::json::array();
 
     for (const auto& ev : crashes) {
         std::string display_name = ev.display_name;
         if (display_name.empty()) {
-            for (const auto& p : all_plugins) {
+            for (const auto& p : *all_plugins) {
                 if (p.plugin_name == ev.plugin_name) {
                     display_name = p.plugin_json.value("common_name", ev.plugin_name);
                     break;

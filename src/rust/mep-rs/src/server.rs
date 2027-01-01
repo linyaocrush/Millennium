@@ -16,7 +16,8 @@ use std::thread::{self, JoinHandle};
 
 const MAX_MESSAGE_SIZE: u32 = 4u32 * 1024u32 * 1024u32;
 
-/// Emit a complete response payload produced by the C++ dispatch callback.
+/// Synchronously send a complete response payload produced by the C++ dispatch
+/// callback. The payload is borrowed only for the emit call and is not retained.
 pub type MepEmitFn = unsafe extern "C" fn(ctx: *mut c_void, data: *const u8, len: usize);
 
 /// Dispatch one decoded request to the C++ router.
@@ -584,21 +585,30 @@ fn read_frame(fd: usize, payload: &mut Vec<u8>) -> bool {
     sys::recv_all(fd, payload)
 }
 
-unsafe extern "C" fn collect_emit(ctx: *mut c_void, data: *const u8, len: usize) {
+struct ResponseSink<'a> {
+    connection: &'a Connection,
+    emitted: bool,
+    written: bool,
+}
+
+unsafe extern "C" fn send_emit(ctx: *mut c_void, data: *const u8, len: usize) {
     if ctx.is_null() || data.is_null() || len == 0 {
         return;
     }
-    // SAFETY: ctx points to the stack Vec passed as emit_ctx.
-    let out = unsafe { &mut *(ctx as *mut Vec<u8>) };
+    // SAFETY: ctx points to the worker's stack sink for this dispatch.
+    let sink = unsafe { &mut *ctx.cast::<ResponseSink<'_>>() };
+    if sink.emitted {
+        return;
+    }
     // SAFETY: C++ callback passes a valid data/len pair.
     let slice = unsafe { core::slice::from_raw_parts(data, len) };
-    out.extend_from_slice(slice);
+    sink.emitted = true;
+    sink.written = sink.connection.send_payload(slice);
 }
 
 fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
     let conn_handle = Arc::as_ptr(&connection) as *const c_void;
     let mut payload = Vec::new();
-    let mut response = Vec::new();
 
     while state.running.load(Ordering::Acquire) {
         if !read_frame(connection.fd, &mut payload) {
@@ -619,9 +629,13 @@ fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
             Ok(Some(parts)) => parts,
         };
 
-        response.clear();
+        let mut sink = ResponseSink {
+            connection: &connection,
+            emitted: false,
+            written: false,
+        };
         let close_after = {
-            let emit_ctx = (&mut response as *mut Vec<u8>) as *mut c_void;
+            let emit_ctx = (&mut sink as *mut ResponseSink<'_>).cast();
             // SAFETY: dispatch callback and userdata are valid for server lifetime.
             let dispatch = state.dispatch.expect("dispatch callback");
             let code = unsafe {
@@ -634,17 +648,17 @@ fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
                     request.method.len(),
                     request.params.as_ptr(),
                     request.params.len(),
-                    collect_emit,
+                    send_emit,
                     emit_ctx,
                 )
             };
             code != 0
         };
-        if response.is_empty() {
-            response = error_response_payload("internal error");
+        if !sink.emitted {
+            let response = error_response_payload("internal error");
+            sink.written = connection.send_payload(&response);
         }
-        let written = connection.send_payload(&response);
-        if !written || close_after {
+        if !sink.written || close_after {
             break;
         }
     }
@@ -665,6 +679,32 @@ fn handle_client(connection: Arc<Connection>, state: Arc<State>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn response_sink_accepts_only_one_complete_nonempty_emit() {
+        let connection = Connection {
+            fd: sys::INVALID_FD,
+            closed: AtomicBool::new(true),
+            write_lock: Mutex::new(()),
+        };
+        let mut sink = ResponseSink {
+            connection: &connection,
+            emitted: false,
+            written: false,
+        };
+        let ctx = (&mut sink as *mut ResponseSink<'_>).cast();
+        unsafe { send_emit(ctx, core::ptr::null(), 0) };
+        assert!(!sink.emitted);
+        unsafe { send_emit(ctx, b"payload".as_ptr(), 7) };
+        assert!(sink.emitted);
+        assert!(!sink.written);
+        sink.written = true;
+        unsafe { send_emit(ctx, b"duplicate".as_ptr(), 9) };
+        assert!(
+            sink.written,
+            "a second emit must not overwrite the first outcome"
+        );
+    }
 
     #[test]
     fn finished_workers_are_reaped_without_waiting_for_active_clients() {

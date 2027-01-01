@@ -36,8 +36,11 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <condition_variable>
 #include <filesystem>
 #include <functional>
+#include <future>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -288,4 +291,124 @@ TEST_CASE("mep_server: subscriptions can be unsubscribed and are cancelled on di
 
     server.stop();
     CHECK_FALSE(std::filesystem::exists(std::filesystem::u8path(path)));
+}
+
+TEST_CASE("mep_server: large borrowed responses and concurrent events remain complete frames", "[mep_server][ipc_framing]")
+{
+    const std::string path = make_socket_path("large");
+    std::error_code ec;
+    std::filesystem::remove(std::filesystem::u8path(path), ec);
+    const nlohmann::json result = {
+        { "text", std::string(1024 * 1024, 'r') },
+        { "raw", nlohmann::json::binary({ 0, 0xC1, 0xFF, 0, 1 }) },
+    };
+    const std::string event_text(128 * 1024, 'e');
+    std::promise<std::shared_ptr<mep::client_context>> context_promise;
+    auto context_future = context_promise.get_future();
+    std::promise<void> start_writes;
+    auto started = start_writes.get_future();
+    mep::router router;
+    router.register_handler("bind", [&](const mep::request_t& request, const std::shared_ptr<mep::client_context>& ctx)
+    {
+        context_promise.set_value(ctx);
+        return mep::response_t::ok(request.id, nullptr);
+    });
+    router.register_handler("large", [&](const mep::request_t& request, const std::shared_ptr<mep::client_context>&)
+    {
+        start_writes.set_value();
+        return mep::response_t::ok(request.id, result);
+    });
+    mep::server server(router, path);
+    server.start();
+    REQUIRE(server.is_running());
+    auto client = connect_unix_socket(path);
+    REQUIRE(client.get() != plugin_ipc::INVALID_FD);
+    REQUIRE(send_request(client.get(), "bind", "bind").is_object());
+    const auto context = context_future.get();
+    REQUIRE(plugin_ipc::write_msg(client.get(), { { "id", "large" }, { "method", "large" }, { "params", nullptr } }));
+    constexpr int event_count = 8;
+    std::atomic<bool> events_written{ true };
+    std::atomic<int> sent_events{ 0 };
+    std::atomic<bool> timed_out{ false };
+    std::mutex completion_mutex;
+    std::condition_variable completion;
+    bool finished = false;
+    const auto client_socket = client.get();
+    std::jthread watchdog([&]
+    {
+        std::unique_lock lock(completion_mutex);
+        if (completion.wait_for(lock, 5s, [&] { return finished; })) return;
+        timed_out = true;
+#ifdef _WIN32
+        ::shutdown(client_socket, SD_BOTH);
+#else
+        ::shutdown(client_socket, SHUT_RDWR);
+#endif
+    });
+    std::jthread event_writer([&]
+    {
+        if (started.wait_for(5s) != std::future_status::ready) {
+            events_written = false;
+            return;
+        }
+        for (int sequence = 0; sequence < event_count; ++sequence) {
+            if (!context->push({ { "type", "event" }, { "sequence", sequence }, { "text", event_text } })) {
+                events_written = false;
+                return;
+            }
+            ++sent_events;
+        }
+    });
+    int received_events = 0;
+    int received_responses = 0;
+    bool payloads_match = true;
+    for (int frame = 0; frame < event_count + 1; ++frame) {
+        nlohmann::json message;
+        if (!plugin_ipc::read_msg(client.get(), message)) {
+            payloads_match = false;
+            break;
+        }
+        if (message.value("type", "") == "event") {
+            payloads_match = payloads_match && message.value("sequence", -1) == received_events && message.value("text", "") == event_text;
+            ++received_events;
+        } else {
+            payloads_match = payloads_match && message.value("id", "") == "large" && message["result"] == result && message["error"].is_null();
+            ++received_responses;
+        }
+    }
+    std::atomic<bool> idle_event_written{ false };
+    bool idle_payload_matches = false;
+    if (received_events == event_count && received_responses == 1) {
+        // After dispatch returns the worker blocks reading the next request.
+        // Windows sockets must still permit another thread to push an event.
+        std::jthread idle_writer([&]
+        {
+            std::this_thread::sleep_for(20ms);
+            idle_event_written = context->push({ { "type", "event" }, { "sequence", event_count }, { "text", event_text } });
+        });
+        nlohmann::json idle_event;
+        if (plugin_ipc::read_msg(client.get(), idle_event)) {
+            idle_payload_matches = idle_event.value("type", "") == "event" && idle_event.value("sequence", -1) == event_count &&
+                                   idle_event.value("text", "") == event_text;
+        }
+        idle_writer.join();
+    }
+    // Release a blocked writer before joining if frame decoding failed.
+    {
+        std::lock_guard lock(completion_mutex);
+        finished = true;
+    }
+    completion.notify_all();
+    watchdog.join();
+    client.close_now();
+    event_writer.join();
+    CAPTURE(sent_events.load());
+    CHECK_FALSE(timed_out.load());
+    CHECK(events_written.load());
+    CHECK(payloads_match);
+    CHECK(received_events == event_count);
+    CHECK(received_responses == 1);
+    CHECK(idle_event_written.load());
+    CHECK(idle_payload_matches);
+    server.stop();
 }

@@ -11,6 +11,7 @@ set(TEST_SOURCES
   auth_test.cc
   star_parser_test.cc
   rpc_test.cc
+  ipc_framing_test.cc
   plugin_manager_test.cc
   plugin_manager_test_stubs.cc
   release_updater_test.cc
@@ -78,6 +79,7 @@ include(Catch)
 catch_discover_tests(millennium_cpp_tests)
 
 add_subdirectory(cdp_shutdown)
+add_subdirectory(config_batch)
 
 if(UNIX)
   add_subdirectory(posix_lifecycle)

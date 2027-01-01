@@ -128,7 +128,7 @@ struct rust_mep_buffer
     }
 };
 
-bool encode_response_payload(const response_t& response, std::vector<uint8_t>& out)
+void emit_response(const response_t& response, MepEmitFn emit, void* emit_ctx)
 {
     const std::vector<uint8_t> result = nlohmann::json::to_msgpack(response.result);
     rust_mep_buffer encoded;
@@ -137,17 +137,15 @@ bool encode_response_payload(const response_t& response, std::vector<uint8_t>& o
     const int32_t status = m_mep_encode_response_msgpack(reinterpret_cast<const uint8_t*>(response.id.data()), response.id.size(), result.data(), result.size(),
                                                          reinterpret_cast<const uint8_t*>(error_view.data()), error_view.size(), response.error.has_value() ? 1 : 0,
                                                          &encoded.data, &encoded.len, err, sizeof(err));
-    if (status != 0) return false;
-    out.assign(encoded.data, encoded.data + encoded.len);
-    return true;
-}
-
-std::vector<uint8_t> build_response_payload(const response_t& response)
-{
-    std::vector<uint8_t> out;
-    if (encode_response_payload(response, out)) return out;
+    if (status == 0) {
+        // emit sends synchronously while the Rust-owned payload is alive.
+        // Avoid copying it into C++ and then back into the Rust worker.
+        emit(emit_ctx, encoded.data, encoded.len);
+        return;
+    }
     /* Defensive fallback for unexpected encoder errors. */
-    return nlohmann::json::to_msgpack(response.to_json());
+    const auto fallback = nlohmann::json::to_msgpack(response.to_json());
+    emit(emit_ctx, fallback.data(), fallback.size());
 }
 } // namespace
 
@@ -210,8 +208,7 @@ int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t
         }
         catch (...)
         {
-            const auto payload = build_response_payload(response_t::err("", "invalid msgpack"));
-            emit(emit_ctx, payload.data(), payload.size());
+            emit_response(response_t::err("", "invalid msgpack"), emit, emit_ctx);
             return 1;
         }
 
@@ -262,16 +259,14 @@ int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t
         }
 
         const response_t response = self->router.dispatch(request, ctx);
-        const auto payload = build_response_payload(response);
-        emit(emit_ctx, payload.data(), payload.size());
+        emit_response(response, emit, emit_ctx);
         return 0;
     }
     catch (...)
     {
         try
         {
-            const auto payload = build_response_payload(response_t::err("", "internal error"));
-            emit(emit_ctx, payload.data(), payload.size());
+            emit_response(response_t::err("", "internal error"), emit, emit_ctx);
         }
         catch (...)
         {

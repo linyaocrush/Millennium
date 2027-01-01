@@ -152,10 +152,12 @@ dependencies = [
 name = "engine-rs"
 version = "0.1.0"
 dependencies = [
+ "css-parser-rs",
  "libc",
  "m-ffi",
  "serde",
  "serde_json",
+ "star-codec",
 ]
 
 [[package]]
@@ -183,6 +185,13 @@ dependencies = [
  "cfg-if",
  "libc",
  "wasi",
+]
+
+[[package]]
+name = "ipc-framing-rs"
+version = "0.1.0"
+dependencies = [
+ "m-ffi",
 ]
 
 [[package]]
@@ -214,6 +223,7 @@ dependencies = [
 name = "m-luavm"
 version = "0.1.0"
 dependencies = [
+ "ipc-framing-rs",
  "star-codec",
 ]
 
@@ -225,6 +235,7 @@ dependencies = [
  "cmdline-parser-rs",
  "css-parser-rs",
  "engine-rs",
+ "ipc-framing-rs",
  "mep-json",
  "mep-rs",
  "plugin-resolver-rs",

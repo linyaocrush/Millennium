@@ -1,6 +1,7 @@
 #include "millennium/theme_class_remapper.h"
 
 #include "rust/class_remapper_rs.h"
+#include "millennium/filesystem.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -136,6 +137,20 @@ theme_class_remapper::theme_class_remapper(std::function<std::string()> table_lo
     }
 }
 
+theme_class_remapper::theme_class_remapper(std::function<std::string()> table_loader, const std::filesystem::path& steam_ui)
+    : m_impl(std::make_unique<impl>())
+{
+    m_impl->context.table_loader = std::move(table_loader);
+    const auto root = platform::path_to_utf8(steam_ui);
+    char err[256]{};
+    const int32_t status = m_remapper_create_for_steam_ui(&table_loader_callback, &m_impl->context, reinterpret_cast<const uint8_t*>(root.data()), root.size(),
+                                                       &m_impl->handle, err, sizeof(err));
+    if (status != k_m_ok || m_impl->handle == nullptr) {
+        m_impl->handle = nullptr;
+        m_impl->status_fallback = std::string("inactive, failed to load the class table: ") + (err[0] != '\0' ? err : "remapper initialization failed");
+    }
+}
+
 theme_class_remapper::~theme_class_remapper()
 {
     if (m_impl && m_impl->handle != nullptr)
@@ -222,18 +237,11 @@ std::string theme_class_remapper::rewrite_script(std::string_view script, stats*
     return take_output(data, out_len);
 }
 
-std::unordered_set<std::string> theme_class_remapper::scan_class_tokens(std::string_view css)
+namespace
+{
+std::unordered_set<std::string> take_tokens(uint8_t* data, size_t len)
 {
     std::unordered_set<std::string> found;
-    uint8_t* data = nullptr;
-    size_t len = 0;
-    char err[256] = {};
-    const int32_t status = m_remapper_scan_class_tokens(reinterpret_cast<const uint8_t*>(css.data()), css.size(), &data, &len, err, sizeof(err));
-    if (status != k_m_ok)
-    {
-        m_remapper_free(data, len);
-        return found;
-    }
     if (data == nullptr || len < 4)
     {
         m_remapper_free(data, len);
@@ -261,33 +269,32 @@ std::unordered_set<std::string> theme_class_remapper::scan_class_tokens(std::str
     return found;
 }
 
+std::unordered_set<std::string> scan_path(const std::filesystem::path& directory, bool module_only)
+{
+    const auto path = platform::path_to_utf8(directory);
+    uint8_t* data = nullptr;
+    size_t len = 0;
+    char err[256]{};
+    m_remapper_scan_directory(reinterpret_cast<const uint8_t*>(path.data()), path.size(), module_only, &data, &len, err, sizeof(err));
+    return take_tokens(data, len);
+}
+} // namespace
+
+std::unordered_set<std::string> theme_class_remapper::scan_class_tokens(std::string_view css)
+{
+    uint8_t* data = nullptr;
+    size_t len = 0;
+    char err[256]{};
+    m_remapper_scan_class_tokens(reinterpret_cast<const uint8_t*>(css.data()), css.size(), &data, &len, err, sizeof(err));
+    return take_tokens(data, len);
+}
+
 std::unordered_set<std::string> theme_class_remapper::scan_directory(const std::filesystem::path& directory)
 {
-    std::unordered_set<std::string> found;
-    std::error_code error;
-    if (!std::filesystem::exists(directory, error)) return found;
-
-    for (std::filesystem::recursive_directory_iterator it(directory, std::filesystem::directory_options::skip_permission_denied, error), end; it != end; it.increment(error)) {
-        if (error) break;
-        if (!it->is_regular_file(error) || it->path().extension() != ".css") continue;
-
-        std::ifstream stream(it->path(), std::ios::binary);
-        std::ostringstream buffer;
-        buffer << stream.rdbuf();
-        const std::string content = buffer.str();
-        for (auto& token : scan_class_tokens(content)) found.insert(std::move(token));
-    }
-    return found;
+    return scan_path(directory, false);
 }
 
 std::unordered_set<std::string> theme_class_remapper::scan_steam_ui(const std::filesystem::path& directory)
 {
-    std::ifstream entry(directory / "index.html", std::ios::binary);
-    if (!entry.is_open()) return {};
-
-    std::ostringstream buffer;
-    buffer << entry.rdbuf();
-    if (buffer.str().find("type=\"module\"") == std::string::npos) return {};
-
-    return scan_directory(directory);
+    return scan_path(directory, true);
 }

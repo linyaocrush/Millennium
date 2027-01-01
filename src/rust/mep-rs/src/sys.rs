@@ -72,7 +72,9 @@ pub fn create_socket() -> Result<usize, (i32, String)> {
                 0,
                 std::ptr::null(),
                 0,
-                0x80, // WSA_FLAG_NO_HANDLE_INHERIT
+                // Keep handles private while allowing the worker's blocking
+                // recv and an event sender's send to run concurrently.
+                0x80 | 0x01, // WSA_FLAG_NO_HANDLE_INHERIT | WSA_FLAG_OVERLAPPED
             )
         };
         if fd == INVALID_FD {

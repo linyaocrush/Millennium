@@ -173,7 +173,8 @@ void plugin_loader::devtools_connection_hdlr(std::shared_ptr<cdp_client> cdp)
         {
             if (ev.display_name.empty()) {
                 if (auto pm = weak_pm.lock()) {
-                    for (const auto& p : pm->get_all_plugins()) {
+                    const auto snapshot = pm->get_plugin_snapshot();
+                    for (const auto& p : *snapshot) {
                         if (p.plugin_name == ev.plugin_name) {
                             ev.display_name = p.plugin_json.value("common_name", ev.plugin_name);
                             break;
@@ -202,9 +203,12 @@ void plugin_loader::init()
     m_backend_initializer = std::make_shared<backend_initializer>(m_plugin_manager, m_backend_manager, m_backend_event_dispatcher);
 
     m_plugin_webkit_store = std::make_shared<plugin_webkit_store>(m_plugin_manager);
-    m_plugin_ptr = std::make_shared<std::vector<plugin_manager::plugin_t>>(m_plugin_manager->get_all_plugins());
-    m_enabledPluginsPtr = std::make_shared<std::vector<plugin_manager::plugin_t>>(m_plugin_manager->get_enabled_backends());
-    register_packed_plugin_resources(*m_plugin_ptr);
+    const auto metadata = m_plugin_manager->get_plugin_snapshot();
+    const auto state = m_plugin_manager->get_runtime_snapshot(metadata);
+    if (state->backend_error) std::rethrow_exception(state->backend_error);
+    m_plugin_ptr.store(metadata);
+    m_enabledPluginsPtr.store(state);
+    register_packed_plugin_resources(*metadata);
 
     m_plugin_manager->init();
 
@@ -280,7 +284,7 @@ std::shared_ptr<std::thread> plugin_loader::connect_steam_socket(std::shared_ptr
     }));
 }
 
-void plugin_loader::register_packed_plugin_resources(const std::vector<plugin_manager::plugin_t>& plugins)
+void plugin_loader::register_packed_plugin_resources(const plugin_manager::plugin_list& plugins)
 {
     for (const auto& plugin : plugins) {
         if (plugin.format != plugin_manager::plugin_format::star) continue;
@@ -321,10 +325,9 @@ void plugin_loader::setup_webkit_shims()
     logger.log("Injecting webkit shims...");
     m_plugin_webkit_store->clear();
 
-    const auto plugins = this->m_plugin_manager->get_all_plugins();
+    const auto state = m_plugin_manager->get_runtime_snapshot();
 
-    for (auto& plugin : plugins) {
-        if (!m_plugin_manager->is_enabled(plugin.plugin_name)) continue;
+    for (const auto& plugin : state->enabled) {
 
         if (plugin.format == plugin_manager::plugin_format::star) {
             if (plugin.has_webkit_js) {
@@ -334,7 +337,7 @@ void plugin_loader::setup_webkit_shims()
             continue;
         }
 
-        const auto abs_path = std::filesystem::path(platform::environment::get("MILLENNIUM__PLUGINS_PATH")) / plugin.plugin_webkit_path;
+        const auto& abs_path = plugin.plugin_webkit_path;
         if (std::filesystem::exists(abs_path)) {
             m_plugin_webkit_store->add({ plugin.plugin_name, abs_path, plugin_manager::plugin_format::loose_files });
         }
@@ -355,19 +358,14 @@ std::string plugin_loader::cdp_generate_shim_module()
 {
     std::vector<std::string> script_list;
     std::vector<std::string> plugin_names;
-    std::vector<plugin_manager::plugin_t> plugins = m_plugin_manager->get_all_plugins();
-
-    /** Inject frontends in dependency order. Only this local list is sorted; the
-     *  enumeration order seen by the settings UI stays untouched. */
-    m_plugin_manager->sort_by_dependencies(plugins);
-    m_plugin_manager->remove_unrunnable(plugins);
+    const auto state = m_plugin_manager->get_runtime_snapshot();
 
     /** Add the builtin Millennium plugin first so it starts loading before all others */
     script_list.push_back(std::format("{}{}/millennium-frontend.js", m_network_hook_ctl->get_ftp_url(), GetScrambledApiPathToken()));
     plugin_names.push_back("core");
 
-    for (auto& plugin : plugins) {
-        if (!m_plugin_manager->is_enabled(plugin.plugin_name)) {
+    for (const auto& plugin : state->runnable) {
+        if (!state->enabled_names->contains(plugin.plugin_name)) {
             continue;
         }
 
@@ -383,7 +381,7 @@ std::string plugin_loader::cdp_generate_shim_module()
         script_list.push_back(utils::url::get_url_from_path(m_network_hook_ctl->get_ftp_url(), frontEndAbs));
         plugin_names.push_back(plugin.plugin_name);
     }
-    return this->cdp_generate_bootstrap_module(script_list, plugin_names, plugin_manager::deferred_frontends(plugins));
+    return this->cdp_generate_bootstrap_module(script_list, plugin_names, state->deferred);
 }
 
 void plugin_loader::inject_frontend_shims(bool reload_frontend)
@@ -444,7 +442,8 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
 
         if (isolated_ctx_script.empty()) return;
 
-        const auto plugins = self->m_plugin_manager->get_enabled_plugins();
+        const auto state = self->m_plugin_manager->get_runtime_snapshot();
+        const auto& plugins = state->enabled;
         if (plugins.empty()) return;
 
         std::string frame_id;
@@ -658,9 +657,10 @@ void plugin_loader::start_plugin_frontends()
 void plugin_loader::log_enabled_plugins()
 {
     std::vector<std::string> statuses;
-    statuses.reserve(m_plugin_ptr->size());
+    const auto snapshot = m_plugin_ptr.load();
+    statuses.reserve(snapshot->size());
 
-    for (const auto& plugin : *m_plugin_ptr) {
+    for (const auto& plugin : *snapshot) {
         statuses.push_back(std::format("{}: {}", plugin.plugin_name, m_plugin_manager->is_enabled(plugin.plugin_name) ? "enabled" : "disabled"));
     }
 
@@ -1156,7 +1156,8 @@ void plugin_loader::start_plugin_backends()
 
     this->log_enabled_plugins();
 
-    for (auto& plugin : *m_enabledPluginsPtr) {
+    const auto state = m_enabledPluginsPtr.load();
+    for (const auto& plugin : state->backends) {
         if (m_backend_manager->is_any_backend_running(plugin.plugin_name)) {
             continue;
         }
@@ -1171,6 +1172,9 @@ void plugin_loader::set_plugin_enable(std::string plugin_name, bool enabled, boo
 
 void plugin_loader::set_plugins_enabled(const std::vector<std::pair<std::string, bool>>& plugins, bool reload_frontend)
 {
+    // One metadata generation serves the complete batch, including repeated
+    // dependency checks as the enabled set changes.
+    const auto metadata = m_plugin_manager->get_plugin_snapshot();
     bool should_start_backends = false;
     std::vector<std::string> plugins_to_disable;
 
@@ -1188,7 +1192,7 @@ void plugin_loader::set_plugins_enabled(const std::vector<std::pair<std::string,
 
         /** plugins that require this one can't run without it, so they go down with it.
             the UI asks the user first; this keeps the config honest either way. */
-        for (const auto& dependent : m_plugin_manager->get_enabled_dependents(name)) {
+        for (const auto& dependent : m_plugin_manager->get_enabled_dependents(name, metadata)) {
             logger.warn("disabling plugin '{}' because it requires '{}'", dependent, name);
             m_plugin_manager->set_plugin_enabled(dependent.c_str(), false);
             plugins_to_disable.push_back(dependent);
@@ -1202,7 +1206,7 @@ void plugin_loader::set_plugins_enabled(const std::vector<std::pair<std::string,
         progressed = false;
 
         for (auto it = pending_enables.begin(); it != pending_enables.end();) {
-            if (!m_plugin_manager->get_unmet_requirements(*it).empty()) {
+            if (!m_plugin_manager->get_unmet_requirements(*it, metadata).empty()) {
                 ++it;
                 continue;
             }
@@ -1216,7 +1220,7 @@ void plugin_loader::set_plugins_enabled(const std::vector<std::pair<std::string,
     }
 
     for (const auto& name : pending_enables) {
-        logger.warn("refusing to enable plugin '{}': it requires {}", name, join_strings(m_plugin_manager->get_unmet_requirements(name), ", "));
+        logger.warn("refusing to enable plugin '{}': it requires {}", name, join_strings(m_plugin_manager->get_unmet_requirements(name, metadata), ", "));
         m_plugin_manager->set_plugin_enabled(name.c_str(), false);
     }
 
@@ -1228,9 +1232,11 @@ void plugin_loader::set_plugins_enabled(const std::vector<std::pair<std::string,
 
     /* Refresh stale snapshots so start_plugin_backends() and log_enabled_plugins()
        see the updated enabled-plugin list rather than the init()-time snapshot. */
-    *m_plugin_ptr = m_plugin_manager->get_all_plugins();
-    *m_enabledPluginsPtr = m_plugin_manager->get_enabled_backends();
-    register_packed_plugin_resources(*m_plugin_ptr);
+    const auto state = m_plugin_manager->get_runtime_snapshot(metadata);
+    if (state->backend_error) std::rethrow_exception(state->backend_error);
+    m_plugin_ptr.store(metadata);
+    m_enabledPluginsPtr.store(state);
+    register_packed_plugin_resources(*metadata);
 
     /** only spawn the plugins that were just enabled — not all non-running
         enabled plugins.  start_plugin_backends() would re-spawn crashed plugins
@@ -1244,7 +1250,7 @@ void plugin_loader::set_plugins_enabled(const std::vector<std::pair<std::string,
 
         /** walk the refreshed snapshot instead of the request list, so a batch of
             newly enabled plugins spawns in dependency order rather than request order */
-        for (auto& plugin : *m_enabledPluginsPtr) {
+        for (const auto& plugin : state->backends) {
             const bool just_enabled = std::any_of(plugins.begin(), plugins.end(), [&](const auto& request)
             {
                 return request.second && request.first == plugin.plugin_name;

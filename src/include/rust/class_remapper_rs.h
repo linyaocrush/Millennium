@@ -66,6 +66,34 @@ int32_t m_remapper_create(const struct MRemapperCallbacks *callbacks,
                           char *err_buf,
                           size_t err_cap);
 
+// Create a lazy remapper whose Steam UI filesystem scan stays entirely in Rust.
+// The path is copied now; no files or callbacks are read until first use.
+// The resulting table remains immutable until this handle is destroyed.
+//
+// # Safety
+// The callback context must outlive the handle. root_data is readable for
+// root_len bytes; out_handle and the optional error buffer are writable.
+int32_t m_remapper_create_for_steam_ui(MRemapperTableLoader table_loader,
+                                       void *ctx,
+                                       const uint8_t *root_data,
+                                       size_t root_len,
+                                       void **out_handle,
+                                       char *err_buf,
+                                       size_t err_cap);
+
+// Scan a directory in Rust, returning the existing length-prefixed token format.
+// With module_only true, index.html must contain the existing module marker.
+//
+// # Safety
+// Path bytes are readable for path_len; outputs and optional error buffer writable.
+int32_t m_remapper_scan_directory(const uint8_t *path_data,
+                                  size_t path_len,
+                                  bool module_only,
+                                  uint8_t **out_data,
+                                  size_t *out_len,
+                                  char *err_buf,
+                                  size_t err_cap);
+
 // Destroy a handle created by [`m_remapper_create`].
 //
 // Passing null is a no-op. No other function may be called with the handle

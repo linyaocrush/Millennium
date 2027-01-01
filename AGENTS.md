@@ -12,7 +12,7 @@ This is a personal fork of [SteamClientHomebrew/Millennium](https://github.com/S
   - `frontend` — core Millennium UI/patcher, compiled by `ttc` into `src/typescript/.frontend.bin`.
   - `tests/harness`, `tests/ffi` — FFI contract test harness/suite.
 - `src/typescript/frontend/utils/ffi.ts` is the frontend↔C++ FFI endpoint table; the C++ side lives in `src/bindings/` and `src/engine/`. `src/mep/` is the MEP server/router.
-- `src/rust/` holds native crates. Crates with a `cbindgen.toml` expose C ABI headers generated into `src/include/rust/*.h`; regenerate them after changing an `extern "C"` surface instead of hand-editing. `plugin-resolver-rs` owns runtime dependency rules; `engine-rs` owns incremental theme discovery and native services; `mep-rs` owns transport, routing registries, and event stores. C++ retains host callbacks and ordered JSON adaptation. CMake links only the aggregate staticlibs `m-native` (main library + C++ tests) and `m-luavm` (Lua host), which exist to keep Rust std symbols from being linked twice under LTO. Keep `panic = "unwind"` in every crate profile.
+- `src/rust/` holds native crates. Crates with a `cbindgen.toml` expose C ABI headers generated into `src/include/rust/*.h`; regenerate them after changing an `extern "C"` surface instead of hand-editing. `plugin-resolver-rs` owns runtime dependency rules; `engine-rs` owns incremental plugin/theme discovery, theme configuration plans, color caches, and native services; `class-remapper-rs` owns CSS discovery and remapping; `ipc-framing-rs` owns byte framing/buffers shared by the parent and Lua host; `mep-rs` owns transport, routing registries, and event stores. C++ retains host callbacks, configuration persistence, regex execution, and JSON adaptation. CMake links only the aggregate staticlibs `m-native` (main library + C++ tests) and `m-luavm` (Lua host), which exist to keep Rust std symbols from being linked twice under LTO. Keep `panic = "unwind"` in every crate profile.
 - `src/instrumentation/loopback/` is the Rust `hhx64` hook helper, built through Corrosion — Rust is required for the normal CMake build.
 - `src/class_maps/<steam-build-id>.json`: the highest numeric file is embedded into the generated `src/include/millennium/virtfs.h` along with the TS bundles/chunks. `virtfs.h`, `scripts/resources.rc`, and `.frontend.bin` are generated — never edit by hand. Debug builds load these assets from the source tree; Release/RelWithDebInfo embed them in the binary.
 - `starlight/` is a standalone Rust plugin compiler built by Cargo, not CMake.
@@ -48,7 +48,7 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
   - All: `ctest --test-dir <build-dir> --output-on-failure`
   - Focused: `ctest --test-dir <build-dir> -R <regex> --output-on-failure`
   - By tag or section, run the Catch2 binaries directly: `build/millennium_cpp_tests "[tag]"`, `build/millennium_lua_tests`.
-  - FFI contract: `cd src/typescript/tests/ffi && bun test` (preloads `../harness/setup.ts`; needs the workspace `bun install`).
+  - FFI contract: `cd src/typescript && bun test --preload ./tests/harness/setup.ts ./tests/ffi` (needs the workspace `bun install`; explicit preload also works with Bun versions that resolve bare preload paths differently).
 - C++/Lua tests stub Steam and need no running client. The exception is the `sdk_health` binary, which launches a real Steam client; it is built but is not registered as a CTest test.
 
 ## Change-specific conventions

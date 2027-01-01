@@ -56,6 +56,12 @@ use core::ffi::{c_char, c_void};
 use core::ptr;
 use m_ffi::{guard_ffi, MError};
 
+/// Read and validate a STAR plugin using the same bounded decoder as the C ABI.
+/// Native scanners use this entry point to avoid a serialize/copy/free FFI roundtrip.
+pub fn parse_plugin(path: &std::path::Path) -> Result<serde_json::Value, MError> {
+    format::parse_plugin(path)
+}
+
 /// Validate and initialize the caller-provided output pair.
 ///
 /// # Safety

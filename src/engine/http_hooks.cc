@@ -265,7 +265,8 @@ bool network_hook_ctl::is_origin_permitted(const std::string& origin) const
 std::vector<std::filesystem::path> network_hook_ctl::readable_roots(bool external) const
 {
     std::vector<std::filesystem::path> roots;
-    for (const auto& plugin : m_plugin_manager->get_enabled_plugins()) {
+    const auto plugin_state = m_plugin_manager->get_runtime_snapshot();
+    for (const auto& plugin : plugin_state->enabled) {
         if (plugin.format == plugin_manager::plugin_format::star) continue;
         roots.push_back(external ? plugin.plugin_frontend_dir.parent_path() : plugin.plugin_base_dir);
     }
@@ -698,7 +699,7 @@ network_hook_ctl::network_hook_ctl(std::shared_ptr<plugin_manager> plugin_manage
         const auto entry = INTERNAL_FTP_CALL_DATA.find(std::format("https://millennium.ftp/{}/theme-class-map.json", GetScrambledApiPathToken()));
         return entry == INTERNAL_FTP_CALL_DATA.end() ? std::string{} : entry->second();
     },
-        []() { return theme_class_remapper::scan_steam_ui(platform::get_steam_path() / "steamui"); });
+        platform::get_steam_path() / "steamui");
 }
 
 bool network_hook_ctl::should_remap_theme_classes(const nlohmann::basic_json<>& message, const std::filesystem::path& local_file_path) const

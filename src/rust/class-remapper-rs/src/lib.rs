@@ -55,6 +55,7 @@
 //! `usize`/`size_t` consistently.
 
 mod remapper;
+mod scan;
 
 use core::ffi::{c_char, c_void};
 use core::ptr;
@@ -62,7 +63,7 @@ use m_ffi::{free_bytes, guard_ffi, write_output, MError};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::OnceLock;
 
-use crate::remapper::{Remapper, Stats};
+use crate::remapper::{LiveSource, Remapper, Stats};
 
 /// Statistics returned by rewrite operations.
 #[repr(C)]
@@ -115,6 +116,15 @@ pub struct MRemapperCallbacks {
 }
 
 unsafe fn init_outputs(out_data: *mut *mut u8, out_len: *mut usize) -> Result<(), MError> {
+    // Initialize each supplied output even if its companion is invalid.
+    unsafe {
+        if !out_data.is_null() {
+            *out_data = ptr::null_mut();
+        }
+        if !out_len.is_null() {
+            *out_len = 0;
+        }
+    }
     if out_data.is_null() || out_len.is_null() {
         return Err(MError::invalid_input("output pointer is null"));
     }
@@ -199,12 +209,98 @@ pub unsafe extern "C" fn m_remapper_create(
         };
         let remapper = Box::new(Remapper {
             table_loader,
-            live_loader,
+            live_source: LiveSource::Callback(live_loader),
             ctx: callbacks.ctx,
             cell: OnceLock::new(),
         });
         // SAFETY: ownership of the boxed remapper is transferred to the caller.
         unsafe { *out_handle = Box::into_raw(remapper).cast::<c_void>() };
+        Ok(())
+    })
+}
+
+/// Create a lazy remapper whose Steam UI filesystem scan stays entirely in Rust.
+/// The path is copied now; no files or callbacks are read until first use.
+/// The resulting table remains immutable until this handle is destroyed.
+///
+/// # Safety
+/// The callback context must outlive the handle. root_data is readable for
+/// root_len bytes; out_handle and the optional error buffer are writable.
+#[no_mangle]
+pub unsafe extern "C" fn m_remapper_create_for_steam_ui(
+    table_loader: MRemapperTableLoader,
+    ctx: *mut c_void,
+    root_data: *const u8,
+    root_len: usize,
+    out_handle: *mut *mut c_void,
+    err_buf: *mut c_char,
+    err_cap: usize,
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        if out_handle.is_null() {
+            return Err(MError::invalid_input("out_handle is null"));
+        }
+        unsafe {
+            *out_handle = ptr::null_mut();
+        }
+        let table_loader =
+            table_loader.ok_or_else(|| MError::invalid_input("table_loader callback is null"))?;
+        let root = unsafe { bytes_from_raw(root_data, root_len, "Steam UI path")? };
+        let root = scan::path_from_bytes(root)?;
+        let handle = Box::new(Remapper {
+            table_loader,
+            live_source: LiveSource::SteamUi(root),
+            ctx,
+            cell: OnceLock::new(),
+        });
+        unsafe {
+            *out_handle = Box::into_raw(handle).cast();
+        }
+        Ok(())
+    })
+}
+
+/// Scan a directory in Rust, returning the existing length-prefixed token format.
+/// With module_only true, index.html must contain the existing module marker.
+///
+/// # Safety
+/// Path bytes are readable for path_len; outputs and optional error buffer writable.
+#[no_mangle]
+pub unsafe extern "C" fn m_remapper_scan_directory(
+    path_data: *const u8,
+    path_len: usize,
+    module_only: bool,
+    out_data: *mut *mut u8,
+    out_len: *mut usize,
+    err_buf: *mut c_char,
+    err_cap: usize,
+) -> i32 {
+    guard_ffi(err_buf, err_cap, || {
+        unsafe {
+            init_outputs(out_data, out_len)?;
+        }
+        let path =
+            scan::path_from_bytes(unsafe { bytes_from_raw(path_data, path_len, "scan path")? })?;
+        let mut tokens = std::collections::HashSet::new();
+        let mut collect = |token: &[u8]| {
+            tokens.insert(token.to_vec());
+        };
+        if module_only {
+            scan::visit_steam_ui(&path, &mut collect);
+        } else {
+            scan::visit_directory(&path, &mut collect);
+        }
+        let mut tokens: Vec<_> = tokens.into_iter().collect();
+        tokens.sort_unstable();
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&(tokens.len() as u32).to_le_bytes());
+        for token in tokens {
+            bytes.extend_from_slice(&(token.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(&token);
+        }
+        unsafe {
+            write_output(bytes, out_data, out_len);
+        }
         Ok(())
     })
 }
@@ -456,6 +552,208 @@ mod tests {
 
     const STABLE_A: &str = "_3gY0aBuNR8_NPTpXIYfkby";
     const STABLE_B: &str = "_1IigUZ3GHaZS2Y-3V3T2rT";
+
+    #[test]
+    fn path_handle_laziness_concurrent_initialization_and_scan_counts() {
+        let fixture = crate::scan::tests::Fixture::new();
+        std::fs::write(
+            fixture.0.join("index.html"),
+            b"<script type=\"module\"></script>",
+        )
+        .unwrap();
+        std::fs::write(
+            fixture.0.join("classes.css"),
+            b".cGtmpwuGgRg- ._9wgVBRkm6zw- .other {}",
+        )
+        .unwrap();
+        let path = fixture.0.to_str().unwrap().as_bytes();
+        let context = TestCtx::new(&table_source(), &[]);
+        let mut handle = ptr::null_mut();
+        unsafe {
+            assert_eq!(
+                m_remapper_create_for_steam_ui(
+                    Some(table_trampoline),
+                    context.ptr(),
+                    path.as_ptr(),
+                    path.len(),
+                    &mut handle,
+                    ptr::null_mut(),
+                    0
+                ),
+                0
+            );
+        }
+        assert_eq!(context.table_calls.load(Ordering::SeqCst), 0);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                let address = handle as usize;
+                scope.spawn(move || {
+                    assert!(
+                        fetch_status(address as *mut c_void).contains("2/2 mapped classes present")
+                    );
+                });
+            }
+        });
+        assert_eq!(context.table_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(context.live_calls.load(Ordering::SeqCst), 0);
+        unsafe {
+            m_remapper_destroy(handle);
+        }
+    }
+
+    #[test]
+    #[ignore = "offline full class remapper initialization benchmark"]
+    fn benchmark_full_path_initialization() {
+        use std::collections::HashSet;
+        use std::time::Instant;
+        let fixture = crate::scan::tests::Fixture::new();
+        std::fs::write(
+            fixture.0.join("index.html"),
+            b"<script type=\"module\"></script>",
+        )
+        .unwrap();
+        for file in 0..128 {
+            let mut css = String::from(".cGtmpwuGgRg- ._9wgVBRkm6zw- {}\n");
+            for token in 0..256 {
+                css.push_str(&format!(".class_{file}_{token} {{ color: red; }}\n"));
+            }
+            std::fs::write(fixture.0.join(format!("{file}.css")), css).unwrap();
+        }
+        let table = table_source();
+        let path = fixture.0.to_str().unwrap().as_bytes();
+        let mut old_samples = Vec::new();
+        let mut new_samples = Vec::new();
+        let mut observed_unique = 0;
+        let mut observed_abi_tokens = 0;
+        for _ in 0..51 {
+            // Reproduce the former host bridge: per-file scanner ABI blobs,
+            // host-owned set/CStrings, then the live-loader callback into Rust.
+            let started = Instant::now();
+            let index = std::fs::read(fixture.0.join("index.html")).unwrap();
+            assert!(index.windows(13).any(|window| window == b"type=\"module\""));
+            let mut live = HashSet::new();
+            let mut reads = 1;
+            let mut abi_tokens = 0;
+            for entry in std::fs::read_dir(&fixture.0).unwrap() {
+                let entry = entry.unwrap();
+                if entry
+                    .path()
+                    .extension()
+                    .is_none_or(|extension| extension != "css")
+                {
+                    continue;
+                }
+                let css = std::fs::read(entry.path()).unwrap();
+                reads += 1;
+                let mut output = ptr::null_mut();
+                let mut len = 0;
+                unsafe {
+                    assert_eq!(
+                        m_remapper_scan_class_tokens(
+                            css.as_ptr(),
+                            css.len(),
+                            &mut output,
+                            &mut len,
+                            ptr::null_mut(),
+                            0
+                        ),
+                        0
+                    );
+                }
+                let bytes = unsafe { core::slice::from_raw_parts(output, len) };
+                let mut position = 4;
+                let count = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+                abi_tokens += count;
+                for _ in 0..count {
+                    let size = u32::from_le_bytes(bytes[position..position + 4].try_into().unwrap())
+                        as usize;
+                    position += 4;
+                    live.insert(
+                        std::str::from_utf8(&bytes[position..position + size])
+                            .unwrap()
+                            .to_owned(),
+                    );
+                    position += size;
+                }
+                unsafe {
+                    m_remapper_free(output.cast(), len);
+                }
+            }
+            observed_unique = live.len();
+            observed_abi_tokens = abi_tokens;
+            let refs = live.iter().map(String::as_str).collect::<Vec<_>>();
+            let context = TestCtx::new(&table, &refs);
+            let old_handle = create_handle(&context);
+            assert!(fetch_status(old_handle).contains("2/2 mapped classes present"));
+            unsafe {
+                m_remapper_destroy(old_handle);
+            }
+            old_samples.push(started.elapsed().as_secs_f64() * 1000.0);
+            assert_eq!(reads, 129);
+            assert_eq!(context.live_calls.load(Ordering::SeqCst), 1);
+
+            crate::scan::take_counts();
+            let started = Instant::now();
+            let context = TestCtx::new(&table, &[]);
+            let mut handle = ptr::null_mut();
+            unsafe {
+                assert_eq!(
+                    m_remapper_create_for_steam_ui(
+                        Some(table_trampoline),
+                        context.ptr(),
+                        path.as_ptr(),
+                        path.len(),
+                        &mut handle,
+                        ptr::null_mut(),
+                        0
+                    ),
+                    0
+                );
+            }
+            assert!(fetch_status(handle).contains("2/2 mapped classes present"));
+            unsafe {
+                m_remapper_destroy(handle);
+            }
+            new_samples.push(started.elapsed().as_secs_f64() * 1000.0);
+            assert_eq!(crate::scan::take_counts(), (129, 128));
+            assert_eq!(context.live_calls.load(Ordering::SeqCst), 0);
+        }
+        old_samples.sort_by(f64::total_cmp);
+        new_samples.sort_by(f64::total_cmp);
+        println!("class initialization 128 CSS files x 256 unrelated tokens, 51 samples: legacy ABI bridge median={:.3}ms p95={:.3}ms; native path median={:.3}ms p95={:.3}ms; measured files read=129->129, CSS scans=128->128, per-file token blobs=128->0, outward tokens={observed_abi_tokens}->0, callback set={observed_unique}->0, native retained coverage=2/2", old_samples[25],old_samples[48],new_samples[25],new_samples[48]);
+    }
+
+    #[test]
+    fn scan_directory_initializes_valid_output_on_invalid_companion() {
+        let mut data = std::ptr::dangling_mut::<u8>();
+        let mut length = 42;
+        unsafe {
+            assert!(
+                m_remapper_scan_directory(
+                    ptr::null(),
+                    0,
+                    false,
+                    &mut data,
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    0
+                ) < 0
+            );
+            assert!(data.is_null());
+            assert!(
+                m_remapper_scan_directory(
+                    ptr::null(),
+                    0,
+                    false,
+                    ptr::null_mut(),
+                    &mut length,
+                    ptr::null_mut(),
+                    0
+                ) < 0
+            );
+            assert_eq!(length, 0);
+        }
+    }
 
     fn table_source() -> String {
         format!(

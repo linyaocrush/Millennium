@@ -1,4 +1,6 @@
 #include "millennium/cdp_api.h"
+#include "rust/ipc_framing_rs.h"
+#include <algorithm>
 #include <array>
 #include <barrier>
 #include <cstdlib>
@@ -179,6 +181,36 @@ static void require_cancelled(std::future<json>& response, const std::string& ta
 static void command_responses()
 {
     fixture f;
+    {
+        // Feed the transport's borrowed frames into the real move queue. The
+        // framer is reused before the incoming worker necessarily decodes them.
+        std::unique_ptr<void, decltype(&m_ipc_nul_destroy)> framer(m_ipc_nul_create(), m_ipc_nul_destroy);
+        require(framer != nullptr, "CDP framer allocation failed");
+        auto response = f.client.send_host("Browser.getVersion");
+        const json expected = {{"text", std::string(128 * 1024, 'f')}};
+        std::string wire = json{{"id", f.last_id()}, {"result", expected}}.dump();
+        wire.insert(0, 2, '\0');
+        wire.push_back('\0');
+        for (size_t offset = 0; offset < wire.size();) {
+            const auto count = std::min(size_t{4093}, wire.size() - offset);
+            require(m_ipc_nul_push(framer.get(), reinterpret_cast<const uint8_t*>(wire.data() + offset), count) == 0, "CDP framing failed");
+            offset += count;
+            for (;;) {
+                const uint8_t* data = nullptr;
+                size_t length = 0;
+                const auto status = m_ipc_nul_next(framer.get(), &data, &length);
+                require(status >= 0, "CDP frame extraction failed");
+                if (status == 0) break;
+                f.client.handle_message(std::string(reinterpret_cast<const char*>(data), length));
+            }
+        }
+        require(response.wait_for(1s) == std::future_status::ready && response.get() == expected, "CDP move queue lost framed bytes");
+        auto copied = f.client.send_host("Browser.getVersion");
+        const std::string payload = json{{"id", f.last_id()}, {"result", expected}}.dump();
+        f.client.handle_message(payload);
+        require(copied.wait_for(1s) == std::future_status::ready && copied.get() == expected, "CDP const-reference API changed");
+        require(json::parse(payload).at("result") == expected, "CDP changed caller-owned bytes");
+    }
     const auto respond = [&](json message, const std::string& session = "ordinary")
     {
         auto response = f.client.send_host("Runtime.evaluate", json::object(), session);
