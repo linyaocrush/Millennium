@@ -81,11 +81,20 @@ bool normalize_entry_path(std::string_view filename, std::filesystem::path& rela
         return false;
     }
 
-    relative = std::filesystem::path(std::string(reinterpret_cast<const char*>(normalized), normalized_len));
+    relative = std::filesystem::u8path(std::string(reinterpret_cast<const char*>(normalized), normalized_len));
     m_zip_path_free(normalized, normalized_len);
     if (relative.empty() || relative.is_absolute() || relative.has_root_path()) return false;
     for (const auto& part : relative) {
         if (part == "..") return false;
+        const auto native = part.u8string();
+        std::string name(reinterpret_cast<const char*>(native.data()), native.size());
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c)
+        {
+            return static_cast<char>(std::tolower(c));
+        });
+        name.resize(name.find('.') == std::string::npos ? name.size() : name.find('.'));
+        if (name == "con" || name == "prn" || name == "aux" || name == "nul" || name == "clock$" || name == "conin$" || name == "conout$") return false;
+        if (name.size() == 4 && (name.starts_with("com") || name.starts_with("lpt")) && name[3] >= '0' && name[3] <= '9') return false;
     }
     return true;
 }
@@ -104,6 +113,47 @@ bool read_entry_path(void* zip_reader, mz_zip_file*& info, std::filesystem::path
 {
     if (mz_zip_reader_entry_get_info(zip_reader, &info) != MZ_OK || info == nullptr || info->filename == nullptr) return false;
     return normalize_entry_path(info->filename, relative);
+}
+
+struct ExtractStream
+{
+    std::ofstream output;
+    std::uint64_t expected;
+    std::uint64_t written = 0;
+};
+
+int32_t write_extracted(void* opaque, const void* data, int32_t size) noexcept
+{
+    try {
+        auto& stream = *static_cast<ExtractStream*>(opaque);
+        if (size < 0) return MZ_PARAM_ERROR;
+        const auto bytes = static_cast<std::uint64_t>(size);
+        if (bytes > stream.expected || stream.written > stream.expected - bytes) return MZ_WRITE_ERROR;
+        stream.output.write(static_cast<const char*>(data), size);
+        if (!stream.output) return MZ_WRITE_ERROR;
+        stream.written += bytes;
+        return size;
+    } catch (...) {
+        return MZ_WRITE_ERROR;
+    }
+}
+
+int32_t extract_bounded(void* reader, const std::filesystem::path& path, const mz_zip_file& info)
+{
+    ExtractStream stream{ std::ofstream(path, std::ios::binary | std::ios::trunc), static_cast<std::uint64_t>(info.uncompressed_size) };
+    if (!stream.output) return MZ_OPEN_ERROR;
+    const auto result = mz_zip_reader_entry_save(reader, &stream, write_extracted);
+    stream.output.close();
+    if (result != MZ_OK) return result;
+    if (!stream.output || stream.written != stream.expected) return MZ_DATA_ERROR;
+    if ((info.version_madeby >> 8) == 3) {
+        // Keep ordinary permissions and executable bits, never setuid/setgid/sticky bits.
+        const auto mode = static_cast<std::filesystem::perms>((info.external_fa >> 16) & 0777u);
+        std::error_code error;
+        std::filesystem::permissions(path, mode, std::filesystem::perm_options::replace, error);
+        if (error) return MZ_WRITE_ERROR;
+    }
+    return MZ_OK;
 }
 } // namespace
 
@@ -179,8 +229,6 @@ bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& des
         /** Pre-allocate containers for better performance */
         std::unordered_set<std::string> created_dirs;
         created_dirs.reserve(static_cast<size_t>(file_count) / 4 + 1);
-        std::string out_path;
-        out_path.reserve(dest_dir.length() + 256);
 
         int32_t file_index = 0;
         int32_t failed_count = 0;
@@ -234,10 +282,10 @@ bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& des
                     return false;
                 }
 
-                out_path = (canonical_parent / relative.filename()).string();
-                const int32_t extract_err = mz_zip_reader_entry_save_file(reader.handle, out_path.c_str());
+                const auto out_path = canonical_parent / relative.filename();
+                const int32_t extract_err = extract_bounded(reader.handle, out_path, *file_info);
                 if (extract_err != MZ_OK) {
-                    logger.warn("Failed to extract file: {} (error code: {})", out_path, extract_err);
+                    logger.warn("Failed to extract file: {} (error code: {})", out_path.string(), extract_err);
                     failed_count++;
                 }
             }

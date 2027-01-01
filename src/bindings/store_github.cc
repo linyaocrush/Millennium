@@ -111,7 +111,7 @@ void add_readme(json& item, const std::string& api, const std::string& ref)
 struct TempDirectory
 {
     std::filesystem::path path;
-    bool preserve = false;
+    bool preserve = true;
     ~TempDirectory()
     {
         std::error_code ignored;
@@ -231,17 +231,32 @@ bool github_update_available(const json& installed, const json& candidate)
     if (installed.value("revision", "").empty()) return true;
     if (candidate.value("kind", "") == "plugin") {
         try {
-            return semver::cmp(candidate.at("version").get<std::string>(), installed.at("version").get<std::string>()) > 0;
+            const auto comparison = semver::cmp(candidate.at("version").get<std::string>(), installed.at("version").get<std::string>());
+            if (comparison != 0) return comparison > 0;
         } catch (const std::exception&) {
-            const auto previous = installed.value("publishedAt", "");
-            const auto current = candidate.value("publishedAt", "");
-            if (!previous.empty() && !current.empty()) return current > previous;
-            return candidate.value("releaseId", 0ULL) > installed.value("releaseId", 0ULL);
+            // Non-semantic release tags use publication metadata below.
         }
+        const auto previous = installed.value("publishedAt", "");
+        const auto current = candidate.value("publishedAt", "");
+        const auto old_id = installed.value("releaseId", 0ULL);
+        const auto new_id = candidate.value("releaseId", 0ULL);
+        if (old_id && new_id && new_id < old_id) return false;
+        if (!previous.empty() && !current.empty()) return current >= previous;
+        return new_id > 0 && new_id >= old_id;
     }
-    const auto previous = installed.value("publishedAt", "");
-    const auto current = candidate.value("publishedAt", "");
-    return previous.empty() || current > previous;
+    // A theme tracks the current branch head, including an intentional revert or force push.
+    return candidate.value("kind", "") == "theme";
+}
+
+bool valid_package_name(const std::string& name, const std::string& kind)
+{
+    const auto normalized = lower(name);
+    if (!vfs_access::is_single_name(name) || normalized.starts_with("__tmp_") || (kind != "plugin" && kind != "theme")) return false;
+    if (kind == "plugin" && (normalized == "core" || normalized == "__internal__")) return false;
+    const auto base = normalized.substr(0, normalized.find('.'));
+    if (base == "con" || base == "prn" || base == "aux" || base == "nul" || base == "clock$" || base == "conin$" || base == "conout$") return false;
+    if (base.size() == 4 && (base.starts_with("com") || base.starts_with("lpt")) && base[3] >= '0' && base[3] <= '9') return false;
+    return true;
 }
 
 json resolve_github(const std::string& input, bool include_prerelease)
@@ -324,7 +339,8 @@ json install_github_package(const json& resolved, const std::filesystem::path& r
         std::filesystem::create_directories(root);
         if (std::filesystem::is_symlink(root)) throw std::runtime_error("Refusing symbolic link package root");
         TempDirectory temp{ root / ("__tmp_" + GenerateUUID()) };
-        std::filesystem::create_directory(temp.path);
+        if (!std::filesystem::create_directory(temp.path)) throw std::runtime_error("Package staging directory already exists");
+        temp.preserve = false;
         const auto archive = temp.path / "download";
         download_package(resolved, archive, report);
         if (report) report("##strSettingUpPlugin", 50, false);
@@ -362,7 +378,7 @@ json install_github_package(const json& resolved, const std::filesystem::path& r
             manifest = read_manifest(package / filename);
             name = kind == "theme" ? resolved.value("localName", resolved.value("native", repo)) : manifest.value("name", std::string{});
         }
-        if (!vfs_access::is_single_name(name) || name.starts_with("__tmp_")) throw std::runtime_error("Invalid package installation name");
+        if (!valid_package_name(name, kind)) throw std::runtime_error("Invalid or reserved package installation name");
         const auto expected_name = resolved.value("localName", resolved.value(kind == "theme" ? "native" : "pluginName", std::string{}));
         if (!expected_name.empty() && expected_name != name) throw std::runtime_error("Package identity changed during update");
         const bool star = !zip;

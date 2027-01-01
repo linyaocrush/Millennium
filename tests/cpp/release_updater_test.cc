@@ -316,6 +316,44 @@ TEST_CASE("zip: rejects symbolic links and CRC corruption", "[store][zip]")
     CHECK_FALSE(Util::ExtractZipArchive(corrupt.string(), (temp.path / "corrupt").string()));
 }
 
+TEST_CASE("zip: actual output cannot exceed forged ZIP size metadata", "[store][zip]")
+{
+    TempDirectory temp;
+    const auto archive = temp.path / "forged-size.zip";
+    REQUIRE(create_zip(archive, {
+                                    { "file.txt", "unique-payload-12345" }
+    }));
+    auto bytes = read_file(archive);
+    const auto central = bytes.find(std::string("PK\x01\x02", 4));
+    REQUIRE(central != std::string::npos);
+    REQUIRE(bytes.size() > central + 28);
+    for (const auto offset : { std::size_t(22), central + 24 }) {
+        bytes[offset] = 1;
+        bytes[offset + 1] = bytes[offset + 2] = bytes[offset + 3] = 0;
+    }
+    {
+        std::ofstream stream(archive, std::ios::binary | std::ios::trunc);
+        stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    Util::ZipLimits limits;
+    limits.max_file_bytes = 2;
+    limits.max_total_bytes = 2;
+    const auto output = temp.path / "forged-output";
+    CHECK_FALSE(Util::ExtractZipArchive(archive.string(), output.string(), nullptr, limits));
+    if (std::filesystem::exists(output / "file.txt")) CHECK(std::filesystem::file_size(output / "file.txt") <= 2);
+}
+
+TEST_CASE("zip: rejects portable Windows device paths", "[store][zip]")
+{
+    TempDirectory temp;
+    const auto archive = temp.path / "device.zip";
+    REQUIRE(create_zip(archive, {
+                                    { "nested/NUL.txt", "payload" }
+    }));
+    CHECK_FALSE(Util::ExtractZipArchive(archive.string(), (temp.path / "device").string()));
+    CHECK_FALSE(std::filesystem::exists(temp.path / "device"));
+}
+
 TEST_CASE("zip: reports extraction failures instead of returning success", "[updater]")
 {
     TempDirectory temp;
