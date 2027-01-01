@@ -42,5 +42,5 @@ export function StoreReadme({ markdown, baseUrl }: { markdown: string; baseUrl: 
 			{renderBlocks(block.children)}
 		</details>
 	) : <Fragment key={index}>{renderMarkdown(block.text)}</Fragment>);
-	return <div className="MillenniumStore_Readme">{renderBlocks(parseReadmeBlocks(markdown))}</div>;
+	return <div className="MillenniumStore_Readme">{renderBlocks(parseReadmeBlocks(markdown, baseUrl))}</div>;
 }
