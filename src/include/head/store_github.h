@@ -1,0 +1,24 @@
+#pragma once
+
+#include "head/installer_progress.h"
+#include <filesystem>
+#include <nlohmann/json.hpp>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace head::store
+{
+using json = nlohmann::json;
+std::recursive_mutex& installer_mutex();
+std::optional<std::pair<std::string, std::string>> parse_github_repository(const std::string& input);
+std::optional<json> select_github_release(const json& releases, bool include_prerelease);
+bool github_update_available(const json& installed, const json& candidate);
+json resolve_github(const std::string& input, bool include_prerelease);
+json check_github_update(const json& source, bool include_prerelease);
+
+/** Called only with server-resolved metadata by the internal plugin/theme installers. */
+json install_github_package(const json& resolved, const std::filesystem::path& root, installer_progress report, bool update);
+json install_official_plugin_package(const std::string& download_url, std::size_t size, const std::filesystem::path& root, installer_progress report);
+} // namespace head::store

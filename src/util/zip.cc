@@ -107,7 +107,7 @@ bool read_entry_path(void* zip_reader, mz_zip_file*& info, std::filesystem::path
 }
 } // namespace
 
-bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& dest_dir, ProgressCallback progress_cb)
+bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& dest_dir, ProgressCallback progress_cb, const ZipLimits& limits)
 {
     try {
         ZipReaderGuard reader;
@@ -121,6 +121,8 @@ bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& des
 
         /** Validate every entry before creating or overwriting any files. */
         int32_t file_count = 0;
+        std::uint64_t total_bytes = 0;
+        std::unordered_set<std::string> entry_paths;
         mz_zip_file* file_info = nullptr;
         std::filesystem::path relative;
         err = mz_zip_reader_goto_first_entry(reader.handle);
@@ -129,10 +131,35 @@ bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& des
                 logger.warn("Refusing archive '{}' with invalid or unsafe entry path", zip_path);
                 return false;
             }
+            const auto mode = (file_info->external_fa >> 16) & 0170000u;
+            const bool unix_special = (file_info->version_madeby >> 8) == 3 && mode != 0 && mode != 0100000u && mode != 0040000u;
+            if (mz_zip_attrib_is_symlink(file_info->external_fa, file_info->version_madeby) == MZ_OK || unix_special || (file_info->flag & 1) != 0 ||
+                file_info->uncompressed_size < 0 || file_info->compressed_size < 0) {
+                logger.warn("Refusing archive '{}' with symbolic links, special files, encryption or invalid sizes", zip_path);
+                return false;
+            }
+            const auto bytes = static_cast<std::uint64_t>(file_info->uncompressed_size);
+            const auto compressed = static_cast<std::uint64_t>(file_info->compressed_size);
+            if (bytes > limits.max_file_bytes || bytes > limits.max_total_bytes || total_bytes > limits.max_total_bytes - bytes ||
+                static_cast<std::uint32_t>(file_count) >= limits.max_entries ||
+                (bytes > 1024 * 1024 && bytes / std::max<std::uint64_t>(compressed, 1) > limits.max_compression_ratio)) {
+                logger.warn("Refusing archive '{}' exceeding ZIP extraction limits", zip_path);
+                return false;
+            }
+            auto key = relative.generic_string();
+            std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c)
+            {
+                return static_cast<char>(std::tolower(c));
+            });
+            if (!entry_paths.insert(key).second) {
+                logger.warn("Refusing archive '{}' with duplicate or case-colliding paths", zip_path);
+                return false;
+            }
+            total_bytes += bytes;
             file_count++;
             err = mz_zip_reader_goto_next_entry(reader.handle);
         }
-        if (err != MZ_END_OF_LIST) {
+        if (err != MZ_END_OF_LIST || file_count == 0) {
             logger.warn("Failed to enumerate zip file: {} (error: {})", zip_path, err);
             return false;
         }
@@ -171,6 +198,11 @@ bool Util::ExtractZipArchive(const std::string& zip_path, const std::string& des
                 logger.warn("Refusing archive entry outside destination: {}", filename);
                 return false;
             }
+            if (std::filesystem::is_symlink(output_path, ec)) {
+                logger.warn("Refusing to overwrite symbolic link: {}", filename);
+                return false;
+            }
+            ec.clear();
 
             if (mz_zip_attrib_is_symlink(file_info->external_fa, file_info->version_madeby) == MZ_OK) {
                 logger.warn("Skipping symlink in archive: {}", filename);

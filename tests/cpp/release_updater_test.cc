@@ -78,7 +78,7 @@ struct TempDirectory
     }
 };
 
-bool create_zip(const std::filesystem::path& path, const std::vector<std::pair<std::string, std::string>>& entries)
+bool create_zip(const std::filesystem::path& path, const std::vector<std::pair<std::string, std::string>>& entries, std::uint32_t attributes = 0100644u << 16)
 {
     void* writer = mz_zip_writer_create();
     if (writer == nullptr) return false;
@@ -92,7 +92,7 @@ bool create_zip(const std::filesystem::path& path, const std::vector<std::pair<s
         info.compression_method = MZ_COMPRESS_METHOD_STORE;
         info.flag = MZ_ZIP_FLAG_UTF8;
         info.modified_date = static_cast<time_t>(1700000000);
-        info.external_fa = 0100644u << 16;
+        info.external_fa = attributes;
         info.filename = const_cast<char*>(name.c_str());
 
         std::vector<char> data(contents.begin(), contents.end());
@@ -260,6 +260,60 @@ TEST_CASE("zip: extracts valid nested files", "[updater]")
 
     CHECK(Util::ExtractZipArchive(archive.string(), destination.string()));
     CHECK(read_file(destination / "nested" / "hello.txt") == "hello");
+}
+
+TEST_CASE("zip: rejects size, count and duplicate path limits before extracting", "[store][zip]")
+{
+    TempDirectory temp;
+    const auto archive = temp.path / "limits.zip";
+    REQUIRE(create_zip(archive, {
+                                    { "one.txt", "12345" },
+                                    { "two.txt", "67890" }
+    }));
+    Util::ZipLimits limits;
+    limits.max_file_bytes = 4;
+    CHECK_FALSE(Util::ExtractZipArchive(archive.string(), (temp.path / "file-limit").string(), nullptr, limits));
+    limits.max_file_bytes = 10;
+    limits.max_total_bytes = 9;
+    CHECK_FALSE(Util::ExtractZipArchive(archive.string(), (temp.path / "total-limit").string(), nullptr, limits));
+    limits.max_total_bytes = 100;
+    limits.max_entries = 1;
+    CHECK_FALSE(Util::ExtractZipArchive(archive.string(), (temp.path / "count-limit").string(), nullptr, limits));
+    CHECK_FALSE(std::filesystem::exists(temp.path / "file-limit"));
+    CHECK_FALSE(std::filesystem::exists(temp.path / "total-limit"));
+    CHECK_FALSE(std::filesystem::exists(temp.path / "count-limit"));
+    const auto collision = temp.path / "collision.zip";
+    REQUIRE(create_zip(collision, {
+                                      { "same.txt", "one" },
+                                      { "SAME.txt", "two" }
+    }));
+    CHECK_FALSE(Util::ExtractZipArchive(collision.string(), (temp.path / "collision").string()));
+}
+
+TEST_CASE("zip: rejects symbolic links and CRC corruption", "[store][zip]")
+{
+    TempDirectory temp;
+    const auto link = temp.path / "symlink.zip";
+    REQUIRE(create_zip(link,
+                       {
+                           { "link", "../../outside" }
+    },
+                       0120777u << 16));
+    CHECK_FALSE(Util::ExtractZipArchive(link.string(), (temp.path / "links").string()));
+    CHECK_FALSE(std::filesystem::exists(temp.path / "links"));
+    const auto corrupt = temp.path / "crc.zip";
+    REQUIRE(create_zip(corrupt, {
+                                    { "file.txt", "unique-payload-12345" }
+    }));
+    auto bytes = read_file(corrupt);
+    const auto payload = bytes.find("unique-payload-12345");
+    REQUIRE(payload != std::string::npos);
+    bytes[payload] = 'X';
+    {
+        std::ofstream stream(corrupt, std::ios::binary | std::ios::trunc);
+        stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    CHECK_FALSE(Util::ExtractZipArchive(corrupt.string(), (temp.path / "corrupt").string()));
 }
 
 TEST_CASE("zip: reports extraction failures instead of returning success", "[updater]")

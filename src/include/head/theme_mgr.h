@@ -52,6 +52,7 @@ class theme_installer
     bool is_theme_installed(const std::string& repo, const std::string& owner);
     nlohmann::json uninstall_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& repo, const std::string& owner);
     nlohmann::json install_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& repo, const std::string& owner);
+    nlohmann::json install_github_theme(std::shared_ptr<theme_config_store> themeConfig, const nlohmann::json& resolved, bool update = false);
 
     bool update_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& native);
 
