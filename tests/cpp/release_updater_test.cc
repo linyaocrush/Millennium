@@ -143,10 +143,10 @@ TEST_CASE("update_release: page decisions cross the Rust boundary", "[updater]")
 TEST_CASE("update_release: selects stable and beta channels", "[updater]")
 {
     const json releases = json::array({
-        { { "tag_name", "v2.0.0-beta.1" }, { "prerelease", true }, { "draft", false } },
-        { { "tag_name", "v2.0.0-beta.2" }, { "prerelease", true }, { "draft", true  } },
-        { { "tag_name", "v1.2.0" }, { "prerelease", false }, { "draft", false } },
-        { { "tag_name", "v1.1.0" }, { "prerelease", false }, { "draft", false } }
+        { { "tag_name", "v2.0.0-beta.1" }, { "prerelease", true },  { "draft", false } },
+        { { "tag_name", "v2.0.0-beta.2" }, { "prerelease", true },  { "draft", true }  },
+        { { "tag_name", "v1.2.0" },        { "prerelease", false }, { "draft", false } },
+        { { "tag_name", "v1.1.0" },        { "prerelease", false }, { "draft", false } }
     });
 
     auto stable = update_release::select_latest(releases, "stable");
@@ -164,12 +164,10 @@ TEST_CASE("update_release: selects stable and beta channels", "[updater]")
 TEST_CASE("update_release: finds platform and checksum assets", "[updater]")
 {
     const json release = {
-        { "tag_name", "v1.2.0" },
-        { "assets", json::array({
-            { { "name", "millennium-v1.2.0-linux-x86_64.tar.gz" }, { "browser_download_url", "linux" } },
-            { { "name", "millennium-v1.2.0-windows-x86_64.zip" }, { "browser_download_url", "windows" } },
-            { { "name", "millennium-v1.2.0-windows-x86_64.sha256" }, { "browser_download_url", "checksum" } }
-        }) }
+        { "tag_name", "v1.2.0"                                                                                                                            },
+        { "assets",   json::array({ { { "name", "millennium-v1.2.0-linux-x86_64.tar.gz" }, { "browser_download_url", "linux" } },
+                                  { { "name", "millennium-v1.2.0-windows-x86_64.zip" }, { "browser_download_url", "windows" } },
+                                  { { "name", "millennium-v1.2.0-windows-x86_64.sha256" }, { "browser_download_url", "checksum" } } }) }
     };
 
     auto asset = update_release::find_platform_asset(release, "windows-x86_64.zip");
@@ -182,7 +180,11 @@ TEST_CASE("update_release: finds platform and checksum assets", "[updater]")
 
     CHECK_FALSE(update_release::find_platform_asset(release, "macos-x86_64.zip").has_value());
     CHECK_FALSE(update_release::find_platform_asset(json::object(), "windows-x86_64.zip").has_value());
-    CHECK_FALSE(update_release::find_checksum_asset(release, json{ { "name", "not-an-archive.tar.gz" } }).has_value());
+    CHECK_FALSE(update_release::find_checksum_asset(release,
+                                                    json{
+                                                        { "name", "not-an-archive.tar.gz" }
+    })
+                    .has_value());
 }
 
 TEST_CASE("update_release: parses sha256 sidecars strictly", "[updater]")
@@ -217,8 +219,8 @@ TEST_CASE("zip: rejects traversal entries before extracting anything", "[updater
     const auto destination = temp.path / "dest";
     const auto archive = temp.path / "malicious.zip";
     REQUIRE(create_zip(archive, {
-        { "good.txt", "good" },
-        { "../outside.txt", "escaped" }
+                                    { "good.txt",       "good"    },
+                                    { "../outside.txt", "escaped" }
     }));
 
     CHECK_FALSE(Util::ExtractZipArchive(archive.string(), destination.string()));
@@ -232,13 +234,17 @@ TEST_CASE("zip: rejects Windows separator traversal and absolute entries", "[upd
     const auto destination = temp.path / "dest";
 
     const auto backslash_archive = temp.path / "backslash.zip";
-    REQUIRE(create_zip(backslash_archive, { { "..\\outside.txt", "escaped" } }));
+    REQUIRE(create_zip(backslash_archive, {
+                                              { "..\\outside.txt", "escaped" }
+    }));
     CHECK_FALSE(Util::ExtractZipArchive(backslash_archive.string(), destination.string()));
     CHECK_FALSE(std::filesystem::exists(temp.path / "outside.txt"));
 
     const auto absolute_archive = temp.path / "absolute.zip";
     const auto absolute_entry = (temp.path / "absolute.txt").generic_string();
-    REQUIRE(create_zip(absolute_archive, { { absolute_entry, "escaped" } }));
+    REQUIRE(create_zip(absolute_archive, {
+                                             { absolute_entry, "escaped" }
+    }));
     CHECK_FALSE(Util::ExtractZipArchive(absolute_archive.string(), destination.string()));
     CHECK_FALSE(std::filesystem::exists(temp.path / "absolute.txt"));
 }
@@ -248,7 +254,9 @@ TEST_CASE("zip: extracts valid nested files", "[updater]")
     TempDirectory temp;
     const auto destination = temp.path / "dest";
     const auto archive = temp.path / "valid.zip";
-    REQUIRE(create_zip(archive, { { "nested/hello.txt", "hello" } }));
+    REQUIRE(create_zip(archive, {
+                                    { "nested/hello.txt", "hello" }
+    }));
 
     CHECK(Util::ExtractZipArchive(archive.string(), destination.string()));
     CHECK(read_file(destination / "nested" / "hello.txt") == "hello");
@@ -266,8 +274,8 @@ TEST_CASE("zip: reports extraction failures instead of returning success", "[upd
 
     const auto archive = temp.path / "partial.zip";
     REQUIRE(create_zip(archive, {
-        { "good.txt", "good" },
-        { "blocked/file.txt", "cannot extract" }
+                                    { "good.txt",         "good"           },
+                                    { "blocked/file.txt", "cannot extract" }
     }));
 
     CHECK_FALSE(Util::ExtractZipArchive(archive.string(), destination.string()));

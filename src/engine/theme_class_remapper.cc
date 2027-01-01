@@ -41,20 +41,15 @@ void write_error(char* err_buf, size_t err_cap, const char* message) noexcept
 extern "C" int32_t table_loader_callback(void* ctx, const uint8_t** out_data, size_t* out_len, char* err_buf, size_t err_cap) noexcept
 {
     loader_context* context = static_cast<loader_context*>(ctx);
-    try
-    {
+    try {
         context->table_storage = context->table_loader ? context->table_loader() : std::string{};
         if (out_data != nullptr) *out_data = reinterpret_cast<const uint8_t*>(context->table_storage.data());
         if (out_len != nullptr) *out_len = context->table_storage.size();
         return k_m_ok;
-    }
-    catch (const std::exception& error)
-    {
+    } catch (const std::exception& error) {
         write_error(err_buf, err_cap, error.what());
         return k_m_err_internal;
-    }
-    catch (...)
-    {
+    } catch (...) {
         write_error(err_buf, err_cap, "unknown exception in table loader");
         return k_m_err_internal;
     }
@@ -63,29 +58,25 @@ extern "C" int32_t table_loader_callback(void* ctx, const uint8_t** out_data, si
 extern "C" int32_t live_loader_callback(void* ctx, const char* const** out_items, size_t* out_count, char* err_buf, size_t err_cap) noexcept
 {
     loader_context* context = static_cast<loader_context*>(ctx);
-    try
-    {
+    try {
         context->live_storage.clear();
         context->live_ptrs.clear();
-        if (context->live_loader)
-        {
+        if (context->live_loader) {
             const std::unordered_set<std::string> live = context->live_loader();
             context->live_storage.reserve(live.size());
-            for (const auto& item : live) context->live_storage.push_back(item);
+            for (const auto& item : live)
+                context->live_storage.push_back(item);
         }
         context->live_ptrs.reserve(context->live_storage.size());
-        for (const auto& item : context->live_storage) context->live_ptrs.push_back(item.c_str());
+        for (const auto& item : context->live_storage)
+            context->live_ptrs.push_back(item.c_str());
         if (out_items != nullptr) *out_items = context->live_ptrs.empty() ? nullptr : context->live_ptrs.data();
         if (out_count != nullptr) *out_count = context->live_ptrs.size();
         return k_m_ok;
-    }
-    catch (const std::exception& error)
-    {
+    } catch (const std::exception& error) {
         write_error(err_buf, err_cap, error.what());
         return k_m_err_internal;
-    }
-    catch (...)
-    {
+    } catch (...) {
         write_error(err_buf, err_cap, "unknown exception in live class loader");
         return k_m_err_internal;
     }
@@ -130,21 +121,19 @@ theme_class_remapper::theme_class_remapper(std::function<std::string()> table_lo
 
     char err[256] = {};
     const int32_t status = m_remapper_create(&callbacks, &m_impl->handle, err, sizeof(err));
-    if (status != k_m_ok || m_impl->handle == nullptr)
-    {
+    if (status != k_m_ok || m_impl->handle == nullptr) {
         m_impl->handle = nullptr;
         m_impl->status_fallback = std::string("inactive, failed to load the class table: ") + (err[0] != '\0' ? err : "remapper initialization failed");
     }
 }
 
-theme_class_remapper::theme_class_remapper(std::function<std::string()> table_loader, const std::filesystem::path& steam_ui)
-    : m_impl(std::make_unique<impl>())
+theme_class_remapper::theme_class_remapper(std::function<std::string()> table_loader, const std::filesystem::path& steam_ui) : m_impl(std::make_unique<impl>())
 {
     m_impl->context.table_loader = std::move(table_loader);
     const auto root = platform::path_to_utf8(steam_ui);
     char err[256]{};
-    const int32_t status = m_remapper_create_for_steam_ui(&table_loader_callback, &m_impl->context, reinterpret_cast<const uint8_t*>(root.data()), root.size(),
-                                                       &m_impl->handle, err, sizeof(err));
+    const int32_t status =
+        m_remapper_create_for_steam_ui(&table_loader_callback, &m_impl->context, reinterpret_cast<const uint8_t*>(root.data()), root.size(), &m_impl->handle, err, sizeof(err));
     if (status != k_m_ok || m_impl->handle == nullptr) {
         m_impl->handle = nullptr;
         m_impl->status_fallback = std::string("inactive, failed to load the class table: ") + (err[0] != '\0' ? err : "remapper initialization failed");
@@ -153,8 +142,7 @@ theme_class_remapper::theme_class_remapper(std::function<std::string()> table_lo
 
 theme_class_remapper::~theme_class_remapper()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_remapper_destroy(m_impl->handle);
         m_impl->handle = nullptr;
     }
@@ -176,18 +164,16 @@ const std::string& theme_class_remapper::status() const
     active();
     std::call_once(m_impl->status_flag, [this]()
     {
-        if (m_impl->handle == nullptr)
-        {
-            m_impl->status_cache = m_impl->status_fallback.empty() ? std::string("inactive, failed to load the class table: remapper handle is unavailable")
-                                                                    : m_impl->status_fallback;
+        if (m_impl->handle == nullptr) {
+            m_impl->status_cache =
+                m_impl->status_fallback.empty() ? std::string("inactive, failed to load the class table: remapper handle is unavailable") : m_impl->status_fallback;
             return;
         }
         uint8_t* data = nullptr;
         size_t len = 0;
         char err[256] = {};
         const int32_t status = m_remapper_status(m_impl->handle, &data, &len, err, sizeof(err));
-        if (status != k_m_ok)
-        {
+        if (status != k_m_ok) {
             m_remapper_free(data, len);
             m_impl->status_cache = "inactive, failed to load the class table: status is unavailable";
             return;
@@ -208,8 +194,7 @@ std::string theme_class_remapper::rewrite(std::string_view css, stats* out_stats
     MRemapperStats rust_stats{};
     char err[256] = {};
     const int32_t status = m_remapper_rewrite(m_impl->handle, reinterpret_cast<const uint8_t*>(css.data()), css.size(), &data, &out_len, &rust_stats, err, sizeof(err));
-    if (status != k_m_ok)
-    {
+    if (status != k_m_ok) {
         m_remapper_free(data, out_len);
         throw std::runtime_error(err[0] != '\0' ? std::string(err) : std::string("theme_class_remapper::rewrite failed"));
     }
@@ -226,10 +211,9 @@ std::string theme_class_remapper::rewrite_script(std::string_view script, stats*
     size_t out_len = 0;
     MRemapperStats rust_stats{};
     char err[256] = {};
-    const int32_t status = m_remapper_rewrite_script(m_impl->handle, reinterpret_cast<const uint8_t*>(script.data()), script.size(), expand_names, &data, &out_len,
-                                                     &rust_stats, err, sizeof(err));
-    if (status != k_m_ok)
-    {
+    const int32_t status =
+        m_remapper_rewrite_script(m_impl->handle, reinterpret_cast<const uint8_t*>(script.data()), script.size(), expand_names, &data, &out_len, &rust_stats, err, sizeof(err));
+    if (status != k_m_ok) {
         m_remapper_free(data, out_len);
         throw std::runtime_error(err[0] != '\0' ? std::string(err) : std::string("theme_class_remapper::rewrite_script failed"));
     }
@@ -242,8 +226,7 @@ namespace
 std::unordered_set<std::string> take_tokens(uint8_t* data, size_t len)
 {
     std::unordered_set<std::string> found;
-    if (data == nullptr || len < 4)
-    {
+    if (data == nullptr || len < 4) {
         m_remapper_free(data, len);
         return found;
     }
@@ -256,8 +239,7 @@ std::unordered_set<std::string> take_tokens(uint8_t* data, size_t len)
 
     const size_t count = read_u32(0);
     size_t offset = 4;
-    for (size_t i = 0; i < count; ++i)
-    {
+    for (size_t i = 0; i < count; ++i) {
         if (offset > len || len - offset < 4) break;
         const size_t token_len = read_u32(offset);
         offset += 4;

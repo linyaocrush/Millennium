@@ -14,7 +14,7 @@
 typedef struct _cef_base_ref_counted_t
 {
     size_t size;
-    void(*add_ref)(struct _cef_base_ref_counted_t* self);
+    void (*add_ref)(struct _cef_base_ref_counted_t* self);
     int (*release)(struct _cef_base_ref_counted_t* self);
     int (*has_one_ref)(struct _cef_base_ref_counted_t* self);
     int (*has_at_least_one_ref)(struct _cef_base_ref_counted_t* self);
@@ -29,7 +29,7 @@ typedef struct _cef_browser_t
 {
     cef_base_ref_counted_t base;
     void* is_valid;
-    struct _cef_browser_host_t*(*get_host)(struct _cef_browser_t* self);
+    struct _cef_browser_host_t* (*get_host)(struct _cef_browser_t* self);
 } cef_browser_t;
 
 // _cef_browser_host_t: 24 methods (get_browser … has_dev_tools) sit between the
@@ -40,15 +40,14 @@ typedef struct _cef_browser_host_t
     void* _pad[24];
     int (*send_dev_tools_message)(struct _cef_browser_host_t* self, const void* message, size_t message_size);
     int (*execute_dev_tools_method)(struct _cef_browser_host_t* self, int message_id, const void* method, void* params);
-    struct _cef_registration_t*(*add_dev_tools_message_observer)(struct _cef_browser_host_t* self, struct _cef_dev_tools_message_observer_t* observer);
+    struct _cef_registration_t* (*add_dev_tools_message_observer)(struct _cef_browser_host_t* self, struct _cef_dev_tools_message_observer_t* observer);
 } cef_browser_host_t;
 
 typedef struct _cef_dev_tools_message_observer_t
 {
     cef_base_ref_counted_t base;
     int (*on_dev_tools_message)(struct _cef_dev_tools_message_observer_t* self, cef_browser_t* browser, const void* message, size_t message_size);
-    void (*on_dev_tools_method_result)(struct _cef_dev_tools_message_observer_t* self, cef_browser_t* browser, int message_id, int success, const void* result,
-                                       size_t result_size);
+    void (*on_dev_tools_method_result)(struct _cef_dev_tools_message_observer_t* self, cef_browser_t* browser, int message_id, int success, const void* result, size_t result_size);
     void (*on_dev_tools_event)(struct _cef_dev_tools_message_observer_t* self, cef_browser_t* browser, const void* method, const void* params, size_t params_size);
     void (*on_dev_tools_agent_attached)(struct _cef_dev_tools_message_observer_t* self, cef_browser_t* browser);
     void (*on_dev_tools_agent_detached)(struct _cef_dev_tools_message_observer_t* self, cef_browser_t* browser);

@@ -21,7 +21,8 @@ class crash_event_bus
     void remove_listener(int id);
     std::vector<crash_event> get_pending_crashes() const;
     void acknowledge_crash(const std::string& plugin_name);
+
   private:
     crash_event_bus() = default;
 };
-}
+} // namespace mep

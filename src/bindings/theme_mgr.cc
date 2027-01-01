@@ -600,7 +600,8 @@ nlohmann::json head::theme_installer::process_update(const nlohmann::json& updat
         const auto index = candidate.at("index").get<size_t>();
         const std::filesystem::path path = platform::path_from_utf8(updateQuery.at(index).at(1).get<std::string>());
         if (!candidate.contains("commit")) {
-            logger.log("[update-check] theme='{}' (repo='{}'): no matching entry in API response, skipping", platform::path_to_utf8(path.filename()), candidate.at("repo").get<std::string>());
+            logger.log("[update-check] theme='{}' (repo='{}'): no matching entry in API response, skipping", platform::path_to_utf8(path.filename()),
+                       candidate.at("repo").get<std::string>());
             continue;
         }
 

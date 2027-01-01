@@ -52,30 +52,19 @@ static std::string digest_to_hex(const uint8_t* digest, size_t size)
 static const char kB64Chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 static const int8_t kB64Inv[256] = {
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,
-    52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-1,-1,-1,
-    -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
-    15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
-    -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
-    41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    62, -1, -1, -1, 63, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, -1, -1, -1, -1, -1, -1, -1, 0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, -1, -1, -1, -1, -1, -1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 };
 
 static std::string base64_encode(const uint8_t* data, size_t size)
 {
     std::string out;
     out.reserve(((size + 2) / 3) * 4);
-    for (size_t i = 0; i < size; i += 3)
-    {
+    for (size_t i = 0; i < size; i += 3) {
         uint32_t n = static_cast<uint32_t>(data[i]) << 16;
         if (i + 1 < size) n |= static_cast<uint32_t>(data[i + 1]) << 8;
         if (i + 2 < size) n |= static_cast<uint32_t>(data[i + 2]);
@@ -93,15 +82,13 @@ static std::vector<uint8_t> base64_decode(const std::string& s)
     out.reserve(s.size() * 3 / 4);
     uint32_t bits = 0;
     int bit_count = 0;
-    for (unsigned char c : s)
-    {
+    for (unsigned char c : s) {
         if (c == '=') break;
         int8_t v = kB64Inv[c];
         if (v < 0) continue;
         bits = (bits << 6) | static_cast<uint32_t>(v);
         bit_count += 6;
-        if (bit_count >= 8)
-        {
+        if (bit_count >= 8) {
             bit_count -= 8;
             out.push_back(static_cast<uint8_t>((bits >> bit_count) & 0xFF));
         }
@@ -163,10 +150,9 @@ std::string Crypto::sha256_file(const std::filesystem::path& path)
 std::string Crypto::encrypt(const std::string& plaintext)
 {
     if (plaintext.empty()) return "";
-    DATA_BLOB in_blob  = { static_cast<DWORD>(plaintext.size()), reinterpret_cast<BYTE*>(const_cast<char*>(plaintext.data())) };
+    DATA_BLOB in_blob = { static_cast<DWORD>(plaintext.size()), reinterpret_cast<BYTE*>(const_cast<char*>(plaintext.data())) };
     DATA_BLOB out_blob = {};
-    if (!CryptProtectData(&in_blob, L"MillenniumProxy", nullptr, nullptr, nullptr, 0, &out_blob))
-        return "";
+    if (!CryptProtectData(&in_blob, L"MillenniumProxy", nullptr, nullptr, nullptr, 0, &out_blob)) return "";
     std::string result = std::string(BLOB_PREFIX) + base64_encode(out_blob.pbData, out_blob.cbData);
     LocalFree(out_blob.pbData);
     return result;
@@ -177,10 +163,9 @@ std::string Crypto::decrypt(const std::string& ciphertext)
     if (!is_encrypted(ciphertext)) return "";
     auto decoded = base64_decode(ciphertext.substr(BLOB_PREFIX.size()));
     if (decoded.empty()) return "";
-    DATA_BLOB in_blob  = { static_cast<DWORD>(decoded.size()), decoded.data() };
+    DATA_BLOB in_blob = { static_cast<DWORD>(decoded.size()), decoded.data() };
     DATA_BLOB out_blob = {};
-    if (!CryptUnprotectData(&in_blob, nullptr, nullptr, nullptr, nullptr, 0, &out_blob))
-        return "";
+    if (!CryptUnprotectData(&in_blob, nullptr, nullptr, nullptr, nullptr, 0, &out_blob)) return "";
     std::string result(reinterpret_cast<char*>(out_blob.pbData), out_blob.cbData);
     LocalFree(out_blob.pbData);
     return result;
@@ -208,13 +193,11 @@ static std::array<uint8_t, 32> derive_machine_key()
 #ifdef __APPLE__
     char uuid[64] = {};
     size_t len = sizeof(uuid);
-    if (sysctlbyname("kern.uuid", uuid, &len, nullptr, 0) == 0)
-        seed.assign(uuid, len > 0 && uuid[len - 1] == '\0' ? len - 1 : len);
+    if (sysctlbyname("kern.uuid", uuid, &len, nullptr, 0) == 0) seed.assign(uuid, len > 0 && uuid[len - 1] == '\0' ? len - 1 : len);
 #else
     std::ifstream f("/etc/machine-id");
     if (f) std::getline(f, seed);
-    if (seed.empty())
-    {
+    if (seed.empty()) {
         char hostname[256] = {};
         gethostname(hostname, sizeof(hostname));
         seed = hostname;
@@ -313,8 +296,8 @@ std::string Crypto::decrypt(const std::string& ciphertext)
     std::array<uint8_t, 16> tag = {};
     std::memcpy(tag.data(), decoded.data() + 12, 16);
 
-    const uint8_t* payload     = decoded.data() + 28;
-    const size_t   payload_len = decoded.size() - 28;
+    const uint8_t* payload = decoded.data() + 28;
+    const size_t payload_len = decoded.size() - 28;
 
     std::vector<uint8_t> plain(payload_len);
 

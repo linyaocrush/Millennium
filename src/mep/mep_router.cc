@@ -43,7 +43,9 @@ struct handler_holder
     std::atomic<size_t> references{ 1 };
     handler_fn callback;
 
-    explicit handler_holder(handler_fn fn) : callback(std::move(fn)) {}
+    explicit handler_holder(handler_fn fn) : callback(std::move(fn))
+    {
+    }
 };
 
 void retain_handler(void* userdata) noexcept
@@ -80,8 +82,7 @@ void router::register_handler(const std::string& method, handler_fn handler)
 
 response_t router::dispatch(const request_t& request, const std::shared_ptr<client_context>& ctx) const
 {
-    retained_handler handler(static_cast<handler_holder*>(m_mep_router_acquire_handler(
-                                 m_registry, reinterpret_cast<const uint8_t*>(request.method.data()), request.method.size())),
+    retained_handler handler(static_cast<handler_holder*>(m_mep_router_acquire_handler(m_registry, reinterpret_cast<const uint8_t*>(request.method.data()), request.method.size())),
                              release_handler);
 
     /* Invoke the handler without holding the router lock: a slow or blocking

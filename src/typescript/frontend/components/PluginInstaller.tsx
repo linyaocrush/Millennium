@@ -67,11 +67,7 @@ const IsDependencyMet = (dependency: DependencyStatus): boolean => dependency.en
 const DependencyStateLabel = (dependency: DependencyStatus): string => {
 	if (IsDependencyMet(dependency)) return locale.dependencyStateEnabled;
 
-	const state = dependency.versionMismatch
-		? locale.dependencyStateVersionMismatch
-		: dependency.installed
-			? locale.dependencyStateDisabled
-			: locale.dependencyStateMissing;
+	const state = dependency.versionMismatch ? locale.dependencyStateVersionMismatch : dependency.installed ? locale.dependencyStateDisabled : locale.dependencyStateMissing;
 	return dependency.required ? formatString(locale.dependencyStateRequired, state) : state;
 };
 
@@ -179,10 +175,7 @@ export const StartPluginInstaller = async (data: any, props: InstallerProps): Pr
 		const dependencies = [...(await ResolveDependencies(declaredRequirements, true)), ...(await ResolveDependencies(declaredDependencies))];
 
 		/** the dialog lists every dependency with its state, but only appears when at least one is unmet */
-		if (
-			HasUnmetDependency(dependencies) &&
-			!(await ShowDependencyWarning(data?.pluginJson?.common_name ?? pluginName, locale.dependencyModalBody, dependencies, props))
-		) {
+		if (HasUnmetDependency(dependencies) && !(await ShowDependencyWarning(data?.pluginJson?.common_name ?? pluginName, locale.dependencyModalBody, dependencies, props))) {
 			return false;
 		}
 	}

@@ -446,7 +446,7 @@ bool wait_readable(int fd, int stop_fd)
         if (result < 0 && errno == EINTR) continue;
         if (result < 0 || fds[1].revents) return false;
         if (fds[0].revents & POLLNVAL) return false;
-        return true;  // POLLIN, or POLLHUP/POLLERR for the following read to report
+        return true; // POLLIN, or POLLHUP/POLLERR for the following read to report
     }
 }
 
@@ -508,7 +508,7 @@ void serve_cdp_conn(int conn, int stop_fd, const std::shared_ptr<socket_utils::s
                 continue;
             } else {
                 alive->store(false);
-                shutdown(conn, SHUT_RDWR);  // wakes the reader
+                shutdown(conn, SHUT_RDWR); // wakes the reader
                 return false;
             }
         }
@@ -549,12 +549,14 @@ void socket_utils::connect_socket(std::shared_ptr<socket_utils::socket_t> props)
         if (loopback_fd >= 0) close(loopback_fd);
         return;
     }
-    for (int fd : stop) fcntl(fd, F_SETFD, FD_CLOEXEC);
+    for (int fd : stop)
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
 
     std::thread waker([wr = stop[1]]
     {
         millennium_lifecycle::get().terminate.wait();
-        while (write(wr, "", 1) < 0 && errno == EINTR) {}
+        while (write(wr, "", 1) < 0 && errno == EINTR) {
+        }
     });
     std::thread loopback(serve_loopback_socket, loopback_fd, stop[0]);
 
@@ -567,7 +569,8 @@ void socket_utils::connect_socket(std::shared_ptr<socket_utils::socket_t> props)
     if (!millennium_lifecycle::get().terminate.flag.load()) LOG_ERROR("[{}] The CDP listener failed.", props->name);
     waker.join();
     loopback.join();
-    for (int fd : { cdp_fd, loopback_fd, stop[0], stop[1] }) close(fd);
+    for (int fd : { cdp_fd, loopback_fd, stop[0], stop[1] })
+        close(fd);
     unlink(cdp_path);
     unlink(loopback_path);
 }

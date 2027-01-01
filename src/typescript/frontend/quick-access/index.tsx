@@ -208,7 +208,11 @@ export const MillenniumDesktopSidebar: React.FC = () => {
 			<Styles />
 			<MillenniumDesktopSidebarStyles isDesktopMenuOpen={isOpen || !closed} openAnimStart={openAnimStart} />
 			<div className="MillenniumDesktopSidebar_Overlay" onClick={handleSidebarDimClick} />
-			<div className="MillenniumDesktopSidebar" ref={ref} data-focused-item-type={focusedItemType !== undefined ? DesktopSideBarFocusedItemType[focusedItemType] : undefined}>
+			<div
+				className="MillenniumDesktopSidebar"
+				ref={ref}
+				data-focused-item-type={focusedItemType !== undefined ? DesktopSideBarFocusedItemType[focusedItemType] : undefined}
+			>
 				<TitleView />
 				<div className="MillenniumDesktopSidebar_Content">
 					<RenderByType />

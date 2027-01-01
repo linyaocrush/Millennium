@@ -176,7 +176,8 @@ bool refresh_themes(theme_scan_cache& cache)
             });
         }
         // Stage all throwing work before moving entries out of the old cache.
-        for (const auto& [destination, source] : reused) themes[destination] = std::move(cache.themes[source]);
+        for (const auto& [destination, source] : reused)
+            themes[destination] = std::move(cache.themes[source]);
         cache.root = std::move(root);
         cache.themes = std::move(themes);
     } catch (...) {
@@ -194,7 +195,9 @@ nlohmann::ordered_json cached_theme(const theme_scan_cache& cache, const std::st
     for (const auto& theme : cache.themes) {
         if (theme["native"] == name) return theme;
     }
-    return { { "failed", true } };
+    return {
+        { "failed", true }
+    };
 }
 } // namespace
 
@@ -210,7 +213,10 @@ nlohmann::ordered_json head::Themes::GetThemeFromName(const std::string& name)
 {
     auto& cache = theme_cache();
     std::lock_guard lock(cache.mutex);
-    if (!refresh_themes(cache)) return { { "failed", true } };
+    if (!refresh_themes(cache))
+        return {
+            { "failed", true }
+        };
     return cached_theme(cache, name);
 }
 
@@ -228,10 +234,13 @@ head::Themes::ThemePlan head::Themes::BuildThemePlan(const nlohmann::json& setti
     uint8_t* output = nullptr;
     size_t length = 0;
     char error[512]{};
-    const int status = m_theme_scan_plan(cache.scanner.get(), reinterpret_cast<const uint8_t*>(input.data()), input.size(),
-                                         reinterpret_cast<const uint8_t*>(result.active_name.data()), result.active_name.size(),
-                                         cache.force_colors ? 0 : known_colors, &output, &length, error, sizeof(error));
-    const auto free_output = [length](uint8_t* ptr) { m_engine_free(ptr, length); };
+    const int status =
+        m_theme_scan_plan(cache.scanner.get(), reinterpret_cast<const uint8_t*>(input.data()), input.size(), reinterpret_cast<const uint8_t*>(result.active_name.data()),
+                          result.active_name.size(), cache.force_colors ? 0 : known_colors, &output, &length, error, sizeof(error));
+    const auto free_output = [length](uint8_t* ptr)
+    {
+        m_engine_free(ptr, length);
+    };
     std::unique_ptr<uint8_t, decltype(free_output)> owned(output, free_output);
     if (status < 0) throw std::runtime_error(error);
     result.config = nlohmann::json::parse(output, output + length);

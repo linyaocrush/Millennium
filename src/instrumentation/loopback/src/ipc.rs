@@ -27,7 +27,10 @@ pub fn channels_from_args() -> Option<(File, File)> {
         for _ in 0..100 {
             if let Ok(stream) = std::os::unix::net::UnixStream::connect(&path) {
                 let write = stream.try_clone().ok()?;
-                return Some((File::from(std::os::fd::OwnedFd::from(stream)), File::from(std::os::fd::OwnedFd::from(write))));
+                return Some((
+                    File::from(std::os::fd::OwnedFd::from(stream)),
+                    File::from(std::os::fd::OwnedFd::from(write)),
+                ));
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }

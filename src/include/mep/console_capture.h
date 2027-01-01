@@ -64,8 +64,8 @@ class console_capture
 
     std::vector<console_entry> get_recent(const std::string& plugin, std::size_t max = 200) const;
 
-    void push_direct(const std::string& plugin, const std::string& level, const std::string& message,
-                     const std::string& source = "frontend", const std::string& file = "", int line = 0);
+    void push_direct(const std::string& plugin, const std::string& level, const std::string& message, const std::string& source = "frontend", const std::string& file = "",
+                     int line = 0);
 
     int add_listener(const std::string& plugin, listener_fn fn);
     void remove_listener(int id);

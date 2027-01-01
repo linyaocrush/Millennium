@@ -96,7 +96,9 @@ TEST_CASE("ipc_security: restrict_endpoint_to_owner tightens endpoint permission
     REQUIRE(plugin_ipc::restrict_endpoint_to_owner(path.string()));
 
 #ifndef _WIN32
-    struct stat info {};
+    struct stat info
+    {
+    };
     REQUIRE(stat(path.c_str(), &info) == 0);
     CHECK((info.st_mode & 0777) == (S_IRUSR | S_IWUSR));
 #endif

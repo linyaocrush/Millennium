@@ -120,7 +120,10 @@ void millennium::entry()
         LOG_ERROR("MEP server failed to start, continuing without it: {}", e.what());
     }
 
-    m_startup_check = std::jthread([this] { check_for_updates(); });
+    m_startup_check = std::jthread([this]
+    {
+        check_for_updates();
+    });
     const auto started = std::chrono::steady_clock::now();
     startup_trace::mark("backends_dispatch_started");
     m_plugin_loader->start_plugin_backends();

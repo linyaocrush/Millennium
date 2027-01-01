@@ -51,9 +51,7 @@ export const DesktopTooltip = findModuleDetailsByExport(
 )?.[1];
 
 export const createWindowContext = findModuleDetailsByExport(
-	(m) =>
-		m?.toString?.()?.includes('current?.params.bNoInitialShow') &&
-		m?.toString?.()?.includes('current.m_callbacks'),
+	(m) => m?.toString?.()?.includes('current?.params.bNoInitialShow') && m?.toString?.()?.includes('current.m_callbacks'),
 )?.[1];
 
 export const ModalManagerInstance = findModuleDetailsByExport((m) => {

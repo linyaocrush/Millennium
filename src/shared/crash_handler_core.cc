@@ -169,7 +169,9 @@ void crash_handler_core_install_signals(crash_handler_signal_ctx* ctx, const int
 {
     s_signal_ctx = ctx;
 
-    struct sigaction sa{};
+    struct sigaction sa
+    {
+    };
     sa.sa_handler = crash_signal_handler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESETHAND;

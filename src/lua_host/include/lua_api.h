@@ -4,7 +4,8 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-extern "C" {
+extern "C"
+{
     int luaopen_cjson(lua_State* L);
     int luaopen_millennium_lib(lua_State* L);
     int luaopen_http_lib(lua_State* L);

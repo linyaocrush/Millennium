@@ -151,7 +151,7 @@ bool send_response(plugin_ipc::socket_fd fd, int id, const nlohmann::json& resul
 {
     nlohmann::json response = {
         { "type", plugin_ipc::TYPE_RESPONSE },
-        { "id",   id                         },
+        { "id",   id                        },
     };
     if (error != nullptr) {
         response["error"] = *error;
@@ -185,11 +185,16 @@ TEST_CASE("rpc: call sends a request and returns the matching response", "[rpc]"
         if (!plugin_ipc::read_msg(server_fd.get(), request)) return;
         request_ok = request.value("type", "") == plugin_ipc::TYPE_REQUEST && request.value("id", -1) == 1 && request.value("method", "") == "ping" &&
                      request.value("params", nlohmann::json()).value("x", 0) == 7;
-        send_response(server_fd.get(), request.value("id", -1), { { "pong", true } });
+        send_response(server_fd.get(), request.value("id", -1),
+                      {
+                          { "pong", true }
+        });
     });
 
     rpc_client client(client_fd.get());
-    auto result = client.call("ping", { { "x", 7 } });
+    auto result = client.call("ping", {
+                                          { "x", 7 }
+    });
     server.join();
 
     CHECK(request_ok.load());
@@ -230,8 +235,8 @@ TEST_CASE("rpc: notifications received while waiting are deferred and handled by
         if (!plugin_ipc::read_msg(server_fd.get(), request)) return;
         nlohmann::json notify = {
             { "type",   plugin_ipc::TYPE_NOTIFY },
-            { "method", "event"                  },
-            { "params", { { "value", 5 } }       },
+            { "method", "event"                 },
+            { "params", { { "value", 5 } }      },
         };
         plugin_ipc::write_msg(server_fd.get(), notify);
         send_response(server_fd.get(), request.value("id", -1), 42);
@@ -264,15 +269,17 @@ TEST_CASE("rpc: notifications received while waiting are deferred and handled by
                 return nullptr;
             }
             requests.push_back(method + ":" + params.dump());
-            return { { "echo", method } };
+            return {
+                { "echo", method }
+            };
         });
     });
 
     {
         nlohmann::json notify = {
             { "type",   plugin_ipc::TYPE_NOTIFY },
-            { "method", "notify"                 },
-            { "params", nullptr                   },
+            { "method", "notify"                },
+            { "params", nullptr                 },
         };
         REQUIRE(plugin_ipc::write_msg(server2_fd.get(), notify));
 
@@ -286,8 +293,8 @@ TEST_CASE("rpc: notifications received while waiting are deferred and handled by
 
         nlohmann::json response;
         REQUIRE(plugin_ipc::read_msg(server2_fd.get(), response));
-        response_seen = response.value("type", "") == plugin_ipc::TYPE_RESPONSE && response.value("id", -1) == 7 &&
-                        response.value("result", nlohmann::json()).value("echo", "") == "hello";
+        response_seen =
+            response.value("type", "") == plugin_ipc::TYPE_RESPONSE && response.value("id", -1) == 7 && response.value("result", nlohmann::json()).value("echo", "") == "hello";
     }
     server2_fd.close_now();
     client_thread.join();
@@ -343,22 +350,26 @@ TEST_CASE("rpc: nested call from a request handler during run()", "[rpc]")
         client.run([&](const std::string& method, const nlohmann::json& params) -> nlohmann::json
         {
             if (method == "outer") {
-                auto result = client.call("nested", { { "arg", 3 } });
+                auto result = client.call("nested", {
+                                                        { "arg", 3 }
+                });
                 // The nested response grows/reuses the Rust receive buffer.
                 // The outer request must already own its decoded parameters.
                 outer_params_ok = params.value("text", "") == outer_text;
                 return result;
             }
-            return { { "handled", method } };
+            return {
+                { "handled", method }
+            };
         });
     });
 
     std::thread server([&]
     {
         nlohmann::json outer_request = {
-            { "type",   plugin_ipc::TYPE_REQUEST },
-            { "id",     10                       },
-            { "method", "outer"                  },
+            { "type",   plugin_ipc::TYPE_REQUEST   },
+            { "id",     10                         },
+            { "method", "outer"                    },
             { "params", { { "text", outer_text } } },
         };
         if (!plugin_ipc::write_msg(server_fd.get(), outer_request)) return;
@@ -371,8 +382,8 @@ TEST_CASE("rpc: nested call from a request handler during run()", "[rpc]")
 
         nlohmann::json outer_response;
         if (!plugin_ipc::read_msg(server_fd.get(), outer_response)) return;
-        outer_value_ok = outer_response.value("type", "") == plugin_ipc::TYPE_RESPONSE && outer_response.value("id", -1) == 10 &&
-                         outer_response.value("result", nlohmann::json()) == inner_text;
+        outer_value_ok =
+            outer_response.value("type", "") == plugin_ipc::TYPE_RESPONSE && outer_response.value("id", -1) == 10 && outer_response.value("result", nlohmann::json()) == inner_text;
     });
 
     server.join();
@@ -391,8 +402,12 @@ TEST_CASE("rpc: persistent frame buffers accept split input and reject invalid p
     socket_guard client_fd;
     socket_guard server_fd;
     REQUIRE(make_socket_pair(client_fd, server_fd));
-    const nlohmann::json first = { { "message", std::string(8192, 'a') } };
-    const nlohmann::json second = { { "message", std::string(16384, 'b') } };
+    const nlohmann::json first = {
+        { "message", std::string(8192, 'a') }
+    };
+    const nlohmann::json second = {
+        { "message", std::string(16384, 'b') }
+    };
     std::thread sender([&]
     {
         [&]
@@ -425,8 +440,12 @@ TEST_CASE("rpc: persistent frame buffers accept split input and reject invalid p
 
 TEST_CASE("rpc: persistent frame buffers reject invalid lengths and truncated reads", "[rpc][ipc_framing]")
 {
-    for (const auto& wire : { std::vector<uint8_t>{ 0, 0, 0, 0 }, std::vector<uint8_t>{ 1, 0, 0, 1 },
-                             std::vector<uint8_t>{ 1, 0 }, std::vector<uint8_t>{ 4, 0, 0, 0, 0xC0, 0xC0 } }) {
+    for (const auto& wire : {
+             std::vector<uint8_t>{ 0, 0, 0, 0 },
+             std::vector<uint8_t>{ 1, 0, 0, 1 },
+             std::vector<uint8_t>{ 1, 0 },
+             std::vector<uint8_t>{ 4, 0, 0, 0, 0xC0, 0xC0 }
+    }) {
         CAPTURE(wire);
         socket_guard client_fd;
         socket_guard server_fd;

@@ -3,12 +3,21 @@ import { analyzeRun, statistics, summarize, type RunMetadata, type TraceRow } fr
 
 const metadata: RunMetadata = { schema: 1, label: 'baseline', revision: 'test', cache_state: 'warm', warmup: false, process_start_epoch_ms: 1000, trace_file: 'run.jsonl' };
 const native = (event: string, offset: number, data: any = null): TraceRow => ({ schema: 1, event, epoch_ms: 1000 + offset, monotonic_ms: 5000 + offset, data });
-const front = (event: string, offset: number, data: any = {}, context = 50): TraceRow => native('frontend', offset, { event, context, data, frontend_epoch_ms: 1000 + offset, frontend_monotonic_ms: offset });
+const front = (event: string, offset: number, data: any = {}, context = 50): TraceRow =>
+	native('frontend', offset, { event, context, data, frontend_epoch_ms: 1000 + offset, frontend_monotonic_ms: offset });
 const complete = (): TraceRow[] => [
-	native('platform_attach_started', 10), native('engine_init_started', 20), native('engine_init_finished', 40),
-	native('backends_dispatch_started', 45), native('backends_dispatch_finished', 50), native('backends_settled', 60, { failed: 'none', expected: 1 }),
-	front('gate_armed', 80), front('sdk_ready', 100, { api_missing: [] }), native('sdk_ready_received', 105, { trace_context: 50, api_missing: [] }), front('theme_injection_started', 120, { window_name: 'main' }),
-	front('theme_injection_finished', 150, { window_name: 'main' }), front('startup_theme_settled', 155, { theme_attribute: true }),
+	native('platform_attach_started', 10),
+	native('engine_init_started', 20),
+	native('engine_init_finished', 40),
+	native('backends_dispatch_started', 45),
+	native('backends_dispatch_finished', 50),
+	native('backends_settled', 60, { failed: 'none', expected: 1 }),
+	front('gate_armed', 80),
+	front('sdk_ready', 100, { api_missing: [] }),
+	native('sdk_ready_received', 105, { trace_context: 50, api_missing: [] }),
+	front('theme_injection_started', 120, { window_name: 'main' }),
+	front('theme_injection_finished', 150, { window_name: 'main' }),
+	front('startup_theme_settled', 155, { theme_attribute: true }),
 	front('gate_released', 160, { reason: 'ready', pending_plugins: [] }),
 ];
 

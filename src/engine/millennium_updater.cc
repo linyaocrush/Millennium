@@ -90,7 +90,10 @@ json millennium_updater::check_for_updates(const std::string& channel_override)
     uint64_t generation;
     {
         std::lock_guard lock(m_state_mutex);
-        if (startup && m_generation != 0) return json{ { "superseded", true } };
+        if (startup && m_generation != 0)
+            return json{
+                { "superseded", true }
+            };
         generation = ++m_generation;
         m_checking = true;
         m_check_error.clear();
@@ -101,7 +104,10 @@ json millennium_updater::check_for_updates(const std::string& channel_override)
     auto finish = [&](json snapshot, std::string error = {}) -> json
     {
         std::lock_guard lock(m_state_mutex);
-        if (generation != m_generation) return json{ { "superseded", true } };
+        if (generation != m_generation)
+            return json{
+                { "superseded", true }
+            };
         m_channel = channel;
         m_snapshot = std::move(snapshot);
         m_check_error = std::move(error);
@@ -130,7 +136,10 @@ json millennium_updater::check_for_updates(const std::string& channel_override)
         for (size_t page = 1; !m_stopping; ++page) {
             {
                 std::lock_guard lock(m_state_mutex);
-                if (generation != m_generation) return json{ { "superseded", true } };
+                if (generation != m_generation)
+                    return json{
+                        { "superseded", true }
+                    };
             }
             const auto url = std::format("{}?per_page={}&page={}", GITHUB_API_URL, per_page, page);
             const auto response = Http::Get(url.c_str(), startup, 5, &m_stopping);

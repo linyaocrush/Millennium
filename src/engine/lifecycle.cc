@@ -100,7 +100,11 @@ bool backend_event_dispatcher::are_all_backends_ready()
         const std::string successfulBackends = str_get_successful_backends();
         if (startup_trace::enabled()) {
             try {
-                startup_trace::mark("backends_settled", { { "expected", pluginCount }, { "failed", failedBackends }, { "successful", successfulBackends } });
+                startup_trace::mark("backends_settled", {
+                                                            { "expected",   pluginCount        },
+                                                            { "failed",     failedBackends     },
+                                                            { "successful", successfulBackends }
+                });
             } catch (...) {
                 // Diagnostics must not change backend readiness.
             }
@@ -169,7 +173,10 @@ void backend_event_dispatcher::backend_loaded_event_hdlr(plugin_t plugin)
 {
     if (startup_trace::enabled()) {
         try {
-            startup_trace::mark("backend_settled", { { "plugin", plugin.pluginName }, { "success", plugin.event == backend_ready_event::BACKEND_LOAD_SUCCESS } });
+            startup_trace::mark("backend_settled", {
+                                                       { "plugin",  plugin.pluginName                                         },
+                                                       { "success", plugin.event == backend_ready_event::BACKEND_LOAD_SUCCESS }
+            });
         } catch (...) {
             // Diagnostics must not change backend readiness.
         }

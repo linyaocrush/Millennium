@@ -69,8 +69,7 @@ bool parse_output_json(const rust_buffer& buffer, nlohmann::json& out)
 
 std::optional<request_t> request_t::from_json(const nlohmann::json& j) noexcept
 {
-    try
-    {
+    try {
         const std::string input = j.dump();
         rust_buffer id;
         rust_buffer method;
@@ -85,29 +84,23 @@ std::optional<request_t> request_t::from_json(const nlohmann::json& j) noexcept
         request.method = method.str();
         if (!parse_output_json(params, request.params)) return std::nullopt;
         return request;
-    }
-    catch (...)
-    {
+    } catch (...) {
         return std::nullopt;
     }
 }
 
 nlohmann::json request_t::to_json() const
 {
-    try
-    {
+    try {
         const std::string params = this->params.dump();
         rust_buffer out;
         char err[128] = {};
-        const int32_t status = m_mep_request_to_json_text(reinterpret_cast<const uint8_t*>(id.data()), id.size(), reinterpret_cast<const uint8_t*>(method.data()),
-                                                          method.size(), reinterpret_cast<const uint8_t*>(params.data()), params.size(), &out.data, &out.len, err,
-                                                          sizeof(err));
+        const int32_t status = m_mep_request_to_json_text(reinterpret_cast<const uint8_t*>(id.data()), id.size(), reinterpret_cast<const uint8_t*>(method.data()), method.size(),
+                                                          reinterpret_cast<const uint8_t*>(params.data()), params.size(), &out.data, &out.len, err, sizeof(err));
         nlohmann::json parsed;
         if (status != 0 || !parse_output_json(out, parsed)) return nlohmann::json::object();
         return parsed;
-    }
-    catch (...)
-    {
+    } catch (...) {
         return nlohmann::json::object();
     }
 }
@@ -124,22 +117,18 @@ response_t response_t::err(const std::string& id, const std::string& message)
 
 nlohmann::json response_t::to_json() const
 {
-    try
-    {
+    try {
         const std::string result_text = result.dump();
         const std::string error_text = error ? *error : std::string();
         rust_buffer out;
         char err[128] = {};
         const int32_t status =
             m_mep_response_to_json_text(reinterpret_cast<const uint8_t*>(id.data()), id.size(), reinterpret_cast<const uint8_t*>(result_text.data()), result_text.size(),
-                                        reinterpret_cast<const uint8_t*>(error_text.data()), error_text.size(), error.has_value() ? 1 : 0, &out.data, &out.len, err,
-                                        sizeof(err));
+                                        reinterpret_cast<const uint8_t*>(error_text.data()), error_text.size(), error.has_value() ? 1 : 0, &out.data, &out.len, err, sizeof(err));
         nlohmann::json parsed;
         if (status != 0 || !parse_output_json(out, parsed)) return nlohmann::json::object();
         return parsed;
-    }
-    catch (...)
-    {
+    } catch (...) {
         return nlohmann::json::object();
     }
 }

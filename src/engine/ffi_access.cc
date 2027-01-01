@@ -35,9 +35,12 @@ ffi_access::caller ffi_access::classify(const nlohmann::json& context)
     const bool is_isolated = aux != context.end() && string_field(*aux, "type") == "isolated";
     const bool trusted = is_isolated && string_field(context, "name").starts_with(world_prefix());
     switch (m_url_caller(origin.data(), origin.size(), trusted)) {
-        case 1: return caller::web;
-        case 2: return caller::client;
-        default: return caller::none;
+        case 1:
+            return caller::web;
+        case 2:
+            return caller::client;
+        default:
+            return caller::none;
     }
 }
 
@@ -59,8 +62,10 @@ bool ffi_access::allows_message(caller who, const nlohmann::json& payload, const
     const std::string method = string_field(*data, "methodName");
     if (*id < 0 || *id > static_cast<int>(PLUGIN_CONFIG)) return false;
     switch (m_url_web_message(id->get<int>(), plugin == core_plugin, method.data(), method.size())) {
-        case 1: return true;
-        case 2: {
+        case 1:
+            return true;
+        case 2:
+        {
             const auto names = enabled_plugins();
             return std::find(names.begin(), names.end(), plugin) != names.end();
         }

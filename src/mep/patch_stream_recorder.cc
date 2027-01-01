@@ -39,8 +39,7 @@ const uint8_t* bytes_of(const std::string& value)
 void invoke_listener(void* userdata, const MepPatchEvent* event)
 {
     auto* holder = static_cast<listener_holder*>(userdata);
-    try
-    {
+    try {
         patch_event out;
         out.event_type = make_string(event->event_type, event->event_type_len);
         out.plugin_name = make_string(event->plugin_name, event->plugin_name_len);
@@ -53,9 +52,7 @@ void invoke_listener(void* userdata, const MepPatchEvent* event)
         out.after_text = make_string(event->after_text, event->after_text_len);
         out.timestamp_ms = event->timestamp_ms;
         holder->fn(out);
-    }
-    catch (...)
-    {
+    } catch (...) {
     }
 }
 
@@ -74,8 +71,8 @@ struct blob_reader
     {
         need(4);
         if (!ok) return 0;
-        uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) |
-                         (static_cast<uint32_t>(cursor[3]) << 24);
+        uint32_t value =
+            static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
         cursor += 4;
         return value;
     }
@@ -85,7 +82,8 @@ struct blob_reader
         need(8);
         if (!ok) return 0;
         uint64_t value = 0;
-        for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
+        for (int i = 0; i < 8; ++i)
+            value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
         cursor += 8;
         return value;
     }
@@ -107,8 +105,7 @@ std::vector<patch_event> decode_events(const uint8_t* data, size_t len)
     if (data == nullptr || len < 4) return events;
     blob_reader reader{ data, data + len, true };
     const uint32_t count = reader.u32();
-    for (uint32_t i = 0; i < count && reader.ok; ++i)
-    {
+    for (uint32_t i = 0; i < count && reader.ok; ++i) {
         patch_event event;
         event.event_type = reader.str();
         event.plugin_name = reader.str();
@@ -163,8 +160,7 @@ std::vector<patch_event> patch_stream_recorder::get_recent(const std::string& pl
 {
     uint8_t* data = nullptr;
     size_t len = 0;
-    if (m_mep_patch_recorder_get_recent(bytes_of(plugin), plugin.size(), max, &data, &len) != 0)
-    {
+    if (m_mep_patch_recorder_get_recent(bytes_of(plugin), plugin.size(), max, &data, &len) != 0) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return {};
     }

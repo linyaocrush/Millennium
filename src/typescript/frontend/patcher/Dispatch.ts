@@ -38,11 +38,13 @@ function appendResourceAndWait(document: Document, element: HTMLLinkElement | HT
 			try {
 				(window as any).__millennium_startup_mark__?.('theme_resource_settled', {
 					...traceByDocument?.get(document),
-					status: appendFailed ? 'append_error' : event?.type ?? 'timeout',
+					status: appendFailed ? 'append_error' : (event?.type ?? 'timeout'),
 					elapsed_ms: performance.now() - started,
 					resource: 'href' in element ? element.href : element.src,
 				});
-			} catch { /* Diagnostics must not affect resource completion. */ }
+			} catch {
+				/* Diagnostics must not affect resource completion. */
+			}
 			console.debug(
 				'[Millennium] Theme resource',
 				'href' in element ? element.href : element.src,

@@ -16,7 +16,9 @@ std::condition_variable g_cdp_pipe_cv;
 std::atomic<bool> g_cdp_pipes_ready{ false };
 
 // The real hook hands the pipes off from its startup drain thread here.
-void stop_pipe_drain() {}
+void stop_pipe_drain()
+{
+}
 
 namespace
 {

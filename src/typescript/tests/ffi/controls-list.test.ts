@@ -9,9 +9,7 @@ const esmList =
 
 test('ControlsList retains the legacy CSS module signature', () => {
 	expect(
-		isControlsListSource(
-			'function list(e){return h(Panel,{className:styles().ControlsListOuterPanel},h("div",{className:styles().ControlsListChild},e.children))}',
-		),
+		isControlsListSource('function list(e){return h(Panel,{className:styles().ControlsListOuterPanel},h("div",{className:styles().ControlsListChild},e.children))}'),
 	).toBe(true);
 	expect(isControlsListSource('function child(e){return h("div",{className:styles().ControlsListChild},e.children)}')).toBe(false);
 });

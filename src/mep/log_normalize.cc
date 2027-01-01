@@ -48,8 +48,7 @@ const uint8_t* bytes_of(const std::string& value)
 json take_json(uint8_t* data, size_t len)
 {
     json parsed;
-    if (data != nullptr && len > 0)
-    {
+    if (data != nullptr && len > 0) {
         parsed = json::parse(data, data + len, nullptr, false);
     }
     if (data != nullptr) m_mep_rs_free(data, len);
@@ -62,10 +61,9 @@ json normalize_log_entry(const logger_base::log_entry& e)
 {
     uint8_t* data = nullptr;
     size_t len = 0;
-    const int status = m_mep_normalize_log_entry(static_cast<int>(e.level), bytes_of(e.message), e.message.size(), bytes_of(e.file), e.file.size(), e.line, e.timestamp_us,
-                                                 &data, &len);
-    if (status != 0)
-    {
+    const int status =
+        m_mep_normalize_log_entry(static_cast<int>(e.level), bytes_of(e.message), e.message.size(), bytes_of(e.file), e.file.size(), e.line, e.timestamp_us, &data, &len);
+    if (status != 0) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return json();
     }
@@ -74,21 +72,17 @@ json normalize_log_entry(const logger_base::log_entry& e)
 
 json normalize_console_entry(const console_entry& e)
 {
-    try
-    {
+    try {
         const std::string raw = e.raw.dump();
         uint8_t* data = nullptr;
         size_t len = 0;
         const int status = m_mep_normalize_console_entry(bytes_of(raw), raw.size(), &data, &len);
-        if (status != 0)
-        {
+        if (status != 0) {
             if (data != nullptr) m_mep_rs_free(data, len);
             return json();
         }
         return take_json(data, len);
-    }
-    catch (...)
-    {
+    } catch (...) {
         return json();
     }
 }
@@ -118,8 +112,7 @@ json normalize_patch_entry(const patch_event& e)
     uint8_t* data = nullptr;
     size_t len = 0;
     const int status = m_mep_normalize_patch_entry(&view, &data, &len);
-    if (status != 0)
-    {
+    if (status != 0) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return json();
     }
@@ -132,16 +125,13 @@ json collect_log_snapshot(plugin_logger& backend_logger, std::size_t max_per_sou
 
     std::vector<json> entries;
 
-    for (const auto& e : backend_logger.collect_logs())
-    {
+    for (const auto& e : backend_logger.collect_logs()) {
         entries.push_back(normalize_log_entry(e));
     }
-    for (const auto& e : console_capture::instance().get_recent(plugin_name, max_per_source))
-    {
+    for (const auto& e : console_capture::instance().get_recent(plugin_name, max_per_source)) {
         entries.push_back(normalize_console_entry(e));
     }
-    for (const auto& e : patch_stream_recorder::instance().get_recent(plugin_name, max_per_source))
-    {
+    for (const auto& e : patch_stream_recorder::instance().get_recent(plugin_name, max_per_source)) {
         entries.push_back(normalize_patch_entry(e));
     }
 
@@ -151,8 +141,7 @@ json collect_log_snapshot(plugin_logger& backend_logger, std::size_t max_per_sou
     });
 
     json snapshot = json::array();
-    for (auto& e : entries)
-    {
+    for (auto& e : entries) {
         snapshot.push_back(std::move(e));
     }
     return snapshot;

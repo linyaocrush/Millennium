@@ -11,9 +11,9 @@ namespace
 json context(const std::string& origin, const std::string& name = "", const std::string& type = "default")
 {
     return {
-        { "id",      1                      },
-        { "origin",  origin                 },
-        { "name",    name                   },
+        { "id",      1                    },
+        { "origin",  origin               },
+        { "name",    name                 },
         { "auxData", { { "type", type } } }
     };
 }
@@ -21,14 +21,17 @@ json context(const std::string& origin, const std::string& name = "", const std:
 json message(int id, const std::string& plugin, const json& method)
 {
     return {
-        { "id",   id                                                 },
+        { "id",   id                                                     },
         { "data", { { "pluginName", plugin }, { "methodName", method } } }
     };
 }
 
 bool web_allows(const json& payload)
 {
-    return ffi_access::allows_message(caller::web, payload, [] { return std::vector<std::string>{ "steam-share", "core" }; });
+    return ffi_access::allows_message(caller::web, payload, []
+    {
+        return std::vector<std::string>{ "steam-share", "core" };
+    });
 }
 } // namespace
 
@@ -80,7 +83,9 @@ TEST_CASE("web callers can reach plugins but not Millennium's own API", "[ffi_ac
     CHECK_FALSE(web_allows(message(ipc_method::PLUGIN_CONFIG, "enabledPlugins", 1)));
     CHECK_FALSE(web_allows(message(99, "steam-share", "x")));
     CHECK_FALSE(web_allows(nullptr));
-    CHECK_FALSE(web_allows({ { "id", 0 } }));
+    CHECK_FALSE(web_allows({
+        { "id", 0 }
+    }));
 }
 
 TEST_CASE("a frontend method from the web can't carry script", "[ffi_access]")
@@ -97,13 +102,15 @@ TEST_CASE("web callers only see the theme part of the config", "[ffi_access]")
 {
     const json call = message(ipc_method::CALL_SERVER_METHOD, "core", "Core_GetBackendConfig");
     const nlohmann::ordered_json full = {
-        { "success",    true                                                                             },
+        { "success",    true                                                                                     },
         { "returnJson", { { "themes", { { "activeTheme", "Graphite" } } }, { "network", { { "proxy", "x" } } } } }
     };
 
     auto response = full;
     ffi_access::redact_response(caller::web, call, response);
-    CHECK(response["returnJson"] == nlohmann::ordered_json{ { "themes", { { "activeTheme", "Graphite" } } } });
+    CHECK(response["returnJson"] == nlohmann::ordered_json{
+                                        { "themes", { { "activeTheme", "Graphite" } } }
+    });
 
     response = full;
     ffi_access::redact_response(caller::client, call, response);

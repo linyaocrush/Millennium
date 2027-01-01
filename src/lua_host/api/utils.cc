@@ -438,7 +438,7 @@ int Lua_Exec(lua_State* L)
         UpdateProcThreadAttribute(attr_list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit_handles.data(), inherit_handles.size() * sizeof(HANDLE), nullptr, nullptr)) {
         siex.lpAttributeList = attr_list;
         created = CreateProcessA(nullptr, mutable_cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
-                                  reinterpret_cast<LPSTARTUPINFOA>(&siex), &pi);
+                                 reinterpret_cast<LPSTARTUPINFOA>(&siex), &pi);
         DeleteProcThreadAttributeList(attr_list);
     } else {
         if (attr_init_ok) DeleteProcThreadAttributeList(attr_list);
@@ -538,7 +538,8 @@ int Lua_UrlDecode(lua_State* L)
     size_t len;
     const char* input = luaL_checklstring(L, 1, &len);
 
-    auto hex_value = [](char ch) -> int {
+    auto hex_value = [](char ch) -> int
+    {
         if (ch >= '0' && ch <= '9') return ch - '0';
         if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
         if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;

@@ -35,9 +35,7 @@ export interface DialogButtonProps extends FooterLegendProps, ButtonHTMLAttribut
 
 const CommonDialogDivs = Object.values(CommonUIModule).filter(
 	/* mar 19 2026 accept both jsx and createElement divs */
-	(m: any) =>
-		typeof m === 'object' &&
-		/(jsx\)|createElement)\("div",(\{\.\.\.|\bObject\.assign\(\{},)/.test(sourceOf(m?.render)),
+	(m: any) => typeof m === 'object' && /(jsx\)|createElement)\("div",(\{\.\.\.|\bObject\.assign\(\{},)/.test(sourceOf(m?.render)),
 );
 
 const MappedDialogDivs = new Map(

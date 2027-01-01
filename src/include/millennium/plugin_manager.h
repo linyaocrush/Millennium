@@ -86,17 +86,47 @@ class plugin_manager
             using pointer = const plugin_t*;
             using reference = const plugin_t&;
             base_iterator it;
-            reference operator*() const { return **it; }
-            pointer operator->() const { return it->get(); }
-            const_iterator& operator++() { ++it; return *this; }
-            const_iterator operator++(int) { auto previous = *this; ++it; return previous; }
+            reference operator*() const
+            {
+                return **it;
+            }
+            pointer operator->() const
+            {
+                return it->get();
+            }
+            const_iterator& operator++()
+            {
+                ++it;
+                return *this;
+            }
+            const_iterator operator++(int)
+            {
+                auto previous = *this;
+                ++it;
+                return previous;
+            }
             bool operator==(const const_iterator&) const = default;
         };
-        const_iterator begin() const { return { entries.begin() }; }
-        const_iterator end() const { return { entries.end() }; }
-        size_t size() const { return entries.size(); }
-        bool empty() const { return entries.empty(); }
-        const plugin_t& operator[](size_t index) const { return *entries[index]; }
+        const_iterator begin() const
+        {
+            return { entries.begin() };
+        }
+        const_iterator end() const
+        {
+            return { entries.end() };
+        }
+        size_t size() const
+        {
+            return entries.size();
+        }
+        bool empty() const
+        {
+            return entries.empty();
+        }
+        const plugin_t& operator[](size_t index) const
+        {
+            return *entries[index];
+        }
     };
 
     struct plugin_snapshot : plugin_list
@@ -169,7 +199,10 @@ class plugin_manager
     {
         return m_enabled_cache->combined_revision.load(std::memory_order_acquire);
     }
-    std::uint64_t enabled_revision() const { return m_enabled_cache->revision.load(std::memory_order_acquire); }
+    std::uint64_t enabled_revision() const
+    {
+        return m_enabled_cache->revision.load(std::memory_order_acquire);
+    }
 
     plugin_manager();
     ~plugin_manager();

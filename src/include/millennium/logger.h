@@ -205,7 +205,9 @@ extern millennium_logger& logger;
 inline std::string format_log_timestamp(uint64_t timestamp_us)
 {
     const time_t sec = static_cast<time_t>(timestamp_us / 1'000'000);
-    struct tm t{};
+    struct tm t
+    {
+    };
 #ifdef _WIN32
     const bool ok = localtime_s(&t, &sec) == 0;
 #else

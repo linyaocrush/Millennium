@@ -220,9 +220,9 @@ std::optional<nlohmann::json> head::plugin_installer::read_star_plugin_metadata(
     if (!plugin) return std::nullopt;
 
     return nlohmann::json{
-        { "id",     plugin->plugin_json.value("name", std::string{})         },
+        { "id", plugin->plugin_json.value("name", std::string{}) },
         { "commit", plugin->plugin_json.value("sourceCommit", std::string{}) },
-        { "name",   starPath.stem().string()                                 }
+        { "name", starPath.stem().string() }
     };
 }
 

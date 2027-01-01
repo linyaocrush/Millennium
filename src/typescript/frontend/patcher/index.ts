@@ -43,8 +43,7 @@ const EvaluatePatches = (activeTheme: ThemeItem, documentTitle: string, classLis
 
 		const alternateMatch = match === '^Steam$' ? '^Steam Games List$' : undefined;
 
-		const isMatch =
-			matchesWindow(match, documentTitle, classList) || (alternateMatch !== undefined && matchesWindow(alternateMatch, documentTitle, classList));
+		const isMatch = matchesWindow(match, documentTitle, classList) || (alternateMatch !== undefined && matchesWindow(alternateMatch, documentTitle, classList));
 
 		if (!isMatch) {
 			return;
@@ -125,10 +124,17 @@ export async function patchDocumentContext(windowContext: any): Promise<void> {
 	let trace: ((event: string, data: Record<string, unknown>) => void) | undefined;
 	try {
 		const candidate = (window as any).__millennium_startup_mark__;
-		if (typeof candidate === 'function') trace = (event, data) => {
-			try { candidate(event, data); } catch { /* Diagnostics must not affect window patching. */ }
-		};
-	} catch { /* Diagnostic property access must not affect window patching. */ }
+		if (typeof candidate === 'function')
+			trace = (event, data) => {
+				try {
+					candidate(event, data);
+				} catch {
+					/* Diagnostics must not affect window patching. */
+				}
+			};
+	} catch {
+		/* Diagnostic property access must not affect window patching. */
+	}
 	let traceData: Record<string, unknown> | undefined;
 	if (trace) {
 		try {
@@ -137,7 +143,9 @@ export async function patchDocumentContext(windowContext: any): Promise<void> {
 			traceData = { window_id: traceWindowIds.get(windowContext.window), window_name: windowContext?.m_strName ?? '', title: windowContext?.title ?? '' };
 			setInjectionTraceContext(windowContext.window.document, traceData);
 			trace('theme_injection_started', traceData);
-		} catch { /* Diagnostics must not affect window patching. */ }
+		} catch {
+			/* Diagnostics must not affect window patching. */
+		}
 	}
 	windowContext.window.HAS_INJECTED_THEME = true;
 	addWindowBreadcrumbs(windowContext);

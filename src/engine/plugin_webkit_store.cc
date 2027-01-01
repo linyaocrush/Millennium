@@ -116,16 +116,14 @@ plugin_webkit_store::plugin_webkit_store(std::shared_ptr<plugin_manager> plugin_
 {
     m_impl->setting_store = std::move(plugin_manager);
     m_impl->handle = m_webkit_store_create();
-    if (m_impl->handle == nullptr)
-    {
+    if (m_impl->handle == nullptr) {
         throw std::bad_alloc();
     }
 }
 
 plugin_webkit_store::~plugin_webkit_store()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_webkit_store_destroy(m_impl->handle);
         m_impl->handle = nullptr;
     }
@@ -138,13 +136,11 @@ std::vector<plugin_webkit_store::item> plugin_webkit_store::get()
 
     uint8_t* data = nullptr;
     size_t len = 0;
-    if (m_webkit_store_get(m_impl->handle, &data, &len) != 0)
-    {
+    if (m_webkit_store_get(m_impl->handle, &data, &len) != 0) {
         if (data != nullptr) m_engine_free(data, len);
         return items;
     }
-    if (data == nullptr || len < 4)
-    {
+    if (data == nullptr || len < 4) {
         if (data != nullptr) m_engine_free(data, len);
         return items;
     }
@@ -152,8 +148,7 @@ std::vector<plugin_webkit_store::item> plugin_webkit_store::get()
     blob_reader reader(data, len);
     const uint32_t count = reader.u32();
     items.reserve(count);
-    for (uint32_t i = 0; i < count && reader.ok(); ++i)
-    {
+    for (uint32_t i = 0; i < count && reader.ok(); ++i) {
         item entry;
         entry.plugin_name = reader.str();
         entry.abs_webkit_path = path_from_bytes(reader.str());
@@ -168,8 +163,7 @@ void plugin_webkit_store::add(const item& webkit_item)
 {
     if (!m_impl || m_impl->handle == nullptr) return;
     const std::string path = path_bytes(webkit_item.abs_webkit_path);
-    m_webkit_store_add(m_impl->handle, bytes_of(webkit_item.plugin_name), webkit_item.plugin_name.size(), bytes_of(path), path.size(),
-                       static_cast<int32_t>(webkit_item.format));
+    m_webkit_store_add(m_impl->handle, bytes_of(webkit_item.plugin_name), webkit_item.plugin_name.size(), bytes_of(path), path.size(), static_cast<int32_t>(webkit_item.format));
 }
 
 bool plugin_webkit_store::remove(const item& webkit_item)
@@ -182,8 +176,7 @@ bool plugin_webkit_store::remove(const item& webkit_item)
 
 void plugin_webkit_store::clear()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_webkit_store_clear(m_impl->handle);
     }
 }

@@ -99,7 +99,13 @@ head::millennium_backend::millennium_backend(std::shared_ptr<network_hook_ctl> n
                                              std::shared_ptr<millennium_updater> millennium_updater)
     : m_plugin_manager(std::move(plugin_manager)), m_millennium_updater(std::move(millennium_updater)), m_network_hook_ctl(network_hook_ctl)
 {
-#define register_function(name, ...) { #name, registered_function{ { __VA_ARGS__ }, std::bind(&millennium_backend::name, this, std::placeholders::_1) } }
+#define register_function(name, ...)                                                                                                                                               \
+    {                                                                                                                                                                              \
+        #name, registered_function                                                                                                                                                 \
+        {                                                                                                                                                                          \
+            { __VA_ARGS__ }, std::bind(&millennium_backend::name, this, std::placeholders::_1)                                                                                     \
+        }                                                                                                                                                                          \
+    }
     function_map = {
         register_function(Core_ChangePluginStatus, "pluginJson"),
         register_function(Core_GetStartConfig),
@@ -149,7 +155,8 @@ std::string head::millennium_backend::get_millennium_updater_script()
 {
 #ifdef __linux__
     const bool on_beta_channel = CONFIG.get({ "general", "millenniumUpdateChannel" }, "stable").get<std::string>() == "beta";
-    const std::string default_script = std::string("curl -fsSL 'https://raw.githubusercontent.com/linyaocrush/Millennium/main/scripts/install.sh' | bash") + (on_beta_channel ? " -s -- --beta" : "");
+    const std::string default_script =
+        std::string("curl -fsSL 'https://raw.githubusercontent.com/linyaocrush/Millennium/main/scripts/install.sh' | bash") + (on_beta_channel ? " -s -- --beta" : "");
 
     /**
      * check if we are installed from nix flake
@@ -313,8 +320,7 @@ builtin_payload head::millennium_backend::Core_GetBackendConfig(const builtin_pa
 {
     auto cfg = CONFIG.get_all();
 
-    if (cfg.contains("network") && cfg["network"].contains("proxyPassword") && cfg["network"]["proxyPassword"].is_string())
-    {
+    if (cfg.contains("network") && cfg["network"].contains("proxyPassword") && cfg["network"]["proxyPassword"].is_string()) {
         const auto stored = cfg["network"]["proxyPassword"].get<std::string>();
         cfg["network"]["proxyPassword"] = stored.empty() ? "" : std::string(Crypto::STORED_SENTINEL);
     }
@@ -325,20 +331,16 @@ builtin_payload head::millennium_backend::Core_SetBackendConfig(const builtin_pa
 {
     auto incoming = nlohmann::json::parse(args["config"].get<std::string>());
 
-    if (incoming.contains("network") && incoming["network"].contains("proxyPassword"))
-    {
+    if (incoming.contains("network") && incoming["network"].contains("proxyPassword")) {
         const auto& pw = incoming["network"]["proxyPassword"].get<std::string>();
 
-        if (pw == std::string(Crypto::STORED_SENTINEL))
-        {
+        if (pw == std::string(Crypto::STORED_SENTINEL)) {
             /*
              * frontend didn't change the password, restore the currently stored
              * encrypted value so set_all doesn't clobber it.
              */
             incoming["network"]["proxyPassword"] = CONFIG.get({ "network", "proxyPassword" }, "");
-        }
-        else if (!pw.empty())
-        {
+        } else if (!pw.empty()) {
             const std::string encrypted = Crypto::encrypt(pw);
             if (!encrypted.empty())
                 incoming["network"]["proxyPassword"] = encrypted;
@@ -529,8 +531,8 @@ builtin_payload head::millennium_backend::Core_GetAllPluginMetrics(const builtin
         result.push_back({
             { "name",        name                },
             { "rss_bytes",   metrics.rss_bytes   },
-            { "heap_bytes",  metrics.heap_bytes   },
-            { "cpu_percent", metrics.cpu_percent  }
+            { "heap_bytes",  metrics.heap_bytes  },
+            { "cpu_percent", metrics.cpu_percent }
         });
     }
     return result;
@@ -636,10 +638,12 @@ builtin_payload head::millennium_backend::Core_GetPluginBackendLogs(const builti
             const std::string level = entry.value("level", std::string{ "info" });
 
             nlohmann::json item = {
-                { "message",   Base64Encode(entry.value("message", std::string{})) },
-                { "level",     level == "error" ? 2 : level == "warn" ? 1 : 0       },
+                { "message", Base64Encode(entry.value("message", std::string{})) },
+                { "level", level == "error"  ? 2
+                           : level == "warn" ? 1
+                                             : 0 },
                 { "timestamp", format_log_timestamp(entry.value("timestamp_us", uint64_t(0))) },
-                { "source",    entry.value("source", std::string{ "backend" })      },
+                { "source", entry.value("source", std::string{ "backend" }) },
             };
             if (entry.contains("file")) {
                 item["file"] = entry["file"];
@@ -767,14 +771,20 @@ builtin_payload head::millennium_backend::Core_AcknowledgeCrash(const builtin_pa
 builtin_payload head::millennium_backend::PluginConfig_GetAll(const builtin_payload& args)
 {
     auto r = plugin_config::get_all(args["plugin_name"].get<std::string>());
-    if (!r.success) return { { "success", false }, { "error", r.value.get<std::string>() } };
+    if (!r.success)
+        return {
+            { "success", false                      },
+            { "error",   r.value.get<std::string>() }
+        };
     return r.value;
 }
 
 builtin_payload head::millennium_backend::PluginConfig_DeleteAll(const builtin_payload& args)
 {
     auto r = plugin_config::delete_all(args["plugin_name"].get<std::string>());
-    return { { "success", r.success } };
+    return {
+        { "success", r.success }
+    };
 }
 
 builtin_payload head::millennium_backend::ipc_message_hdlr(const std::string& functionName, const builtin_payload& args)

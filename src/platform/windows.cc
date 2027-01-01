@@ -145,11 +145,12 @@ VOID Win32_AttachWebHelperHook(VOID)
             if (!MoveFileExW(targetPath.wstring().c_str(), stalePath.wstring().c_str(), 0)) {
                 const DWORD error = GetLastError();
                 logger.warn("WebHelperHook: could not move stale hook out of {} (error: {})", cefDir.filename().string(), error);
-                platform::messagebox::show("Millennium Error",
-                                           std::format("Failed to replace an outdated Millennium webhelper hook.\nTarget: {}\nError Code: {}\nMake sure Steam is fully closed and try again.",
-                                                       targetPath.string(), error)
-                                               .c_str(),
-                                           platform::messagebox::error);
+                platform::messagebox::show(
+                    "Millennium Error",
+                    std::format("Failed to replace an outdated Millennium webhelper hook.\nTarget: {}\nError Code: {}\nMake sure Steam is fully closed and try again.",
+                                targetPath.string(), error)
+                        .c_str(),
+                    platform::messagebox::error);
                 continue;
             }
 

@@ -140,9 +140,7 @@ export interface MenuGroupProps {
 	children?: ReactNode;
 }
 
-const MenuGoupModule = findModuleByExport(
-	(e) => e?.prototype?.Focus && e?.prototype?.OnOKButton && sourceOf(e?.prototype?.render).includes(`this.props.tone=="emphasis"`),
-);
+const MenuGoupModule = findModuleByExport((e) => e?.prototype?.Focus && e?.prototype?.OnOKButton && sourceOf(e?.prototype?.render).includes(`this.props.tone=="emphasis"`));
 /** @component React Components */
 export const MenuGroup: FC<MenuGroupProps> =
 	MenuGoupModule && Object.values(MenuGoupModule).find((e: Export) => typeof e == 'function' && sourceOf(e).includes('bInGamepadUI:'));

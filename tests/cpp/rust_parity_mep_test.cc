@@ -21,13 +21,11 @@ std::filesystem::path fixture_root()
     starts.push_back(std::filesystem::path(__FILE__).parent_path());
     starts.push_back(std::filesystem::current_path());
 
-    for (auto base : starts)
-    {
+    for (auto base : starts) {
         std::error_code ec;
         base = std::filesystem::weakly_canonical(std::filesystem::absolute(base, ec), ec);
         if (ec) continue;
-        for (int i = 0; i < 12; ++i)
-        {
+        for (int i = 0; i < 12; ++i) {
             if (std::filesystem::exists(base / "tests" / "cpp" / "mep_router_test.cc")) return base / "tests" / "fixtures" / "rust_parity" / "mep";
             if (base == base.parent_path()) break;
             base = base.parent_path();
@@ -60,8 +58,7 @@ std::vector<std::filesystem::path> sorted_entries(const std::filesystem::path& d
 {
     REQUIRE(std::filesystem::exists(dir));
     std::vector<std::filesystem::path> entries;
-    for (const auto& entry : std::filesystem::directory_iterator(dir))
-    {
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
         if (!entry.is_regular_file()) continue;
         if (entry.path().extension() == extension) entries.push_back(entry.path());
     }
@@ -73,8 +70,7 @@ void require_bytes_equal(const std::vector<uint8_t>& actual, const std::vector<u
 {
     INFO(label);
     REQUIRE(actual.size() == expected.size());
-    for (size_t i = 0; i < actual.size(); ++i)
-    {
+    for (size_t i = 0; i < actual.size(); ++i) {
         if (actual[i] != expected[i]) FAIL("byte mismatch at offset " << i);
     }
 }
@@ -83,8 +79,7 @@ void require_bytes_equal(const std::string& actual, const std::string& expected,
 {
     INFO(label);
     REQUIRE(actual.size() == expected.size());
-    for (size_t i = 0; i < actual.size(); ++i)
-    {
+    for (size_t i = 0; i < actual.size(); ++i) {
         if (actual[i] != expected[i]) FAIL("byte mismatch at offset " << i);
     }
 }
@@ -234,8 +229,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
         const auto inputs = sorted_entries(dir, ".json");
         REQUIRE_FALSE(inputs.empty());
 
-        for (const auto& json_path : inputs)
-        {
+        for (const auto& json_path : inputs) {
             const auto stem = json_path.stem().string();
             const auto json_text = read_text(json_path);
             const auto expected_mp = read_bin(dir / (stem + ".mp"));
@@ -243,8 +237,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
             const bool is_binary = stem.rfind("binary_", 0) == 0;
             const auto expected_json = parse_json(json_text);
 
-            if (!is_binary)
-            {
+            if (!is_binary) {
                 rust_buffer encoded;
                 REQUIRE(json_to_msgpack(json_text, encoded) == 0);
                 require_bytes_equal(encoded.bytes(), expected_mp, "json_to_msgpack " + stem);
@@ -254,8 +247,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
             REQUIRE(msgpack_to_json(expected_mp, decoded_json) == 0);
             REQUIRE(parse_json(decoded_json) == expected_json);
 
-            if (!is_binary)
-            {
+            if (!is_binary) {
                 rust_buffer reencoded;
                 REQUIRE(json_to_msgpack(decoded_json.text(), reencoded) == 0);
                 require_bytes_equal(reencoded.bytes(), expected_mp, "msgpack roundtrip " + stem);
@@ -276,8 +268,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
         const auto dir = root / "codec_invalid";
         const auto inputs = sorted_entries(dir, ".mp");
         REQUIRE_FALSE(inputs.empty());
-        for (const auto& path : inputs)
-        {
+        for (const auto& path : inputs) {
             const auto input = read_bin(path);
             rust_buffer out;
             const auto status = msgpack_to_json(input, out);
@@ -290,8 +281,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
     SECTION("invalid frames and header boundary vectors")
     {
         const auto dir = root / "frames";
-        for (const auto& path : sorted_entries(dir / "invalid", ".frame"))
-        {
+        for (const auto& path : sorted_entries(dir / "invalid", ".frame")) {
             const auto input = read_bin(path);
             rust_buffer out;
             INFO(path.filename().string());
@@ -325,16 +315,14 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
 
     SECTION("invalid JSON texts are rejected")
     {
-        for (const auto& path : sorted_entries(root / "json_invalid", ".json"))
-        {
+        for (const auto& path : sorted_entries(root / "json_invalid", ".json")) {
             const auto text = read_text(path);
             rust_buffer out;
             INFO(path.filename().string());
             CHECK(json_to_msgpack(text, out) != 0);
             CHECK(out.data == nullptr);
         }
-        for (const auto& path : sorted_entries(root / "request_json_invalid", ".json"))
-        {
+        for (const auto& path : sorted_entries(root / "request_json_invalid", ".json")) {
             const auto text = read_text(path);
             request_fields fields;
             INFO(path.filename().string());
@@ -353,8 +341,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
         int valid_count = 0;
         int reject_count = 0;
 
-        for (const auto& json_path : inputs)
-        {
+        for (const auto& json_path : inputs) {
             const auto stem = json_path.stem().string();
             const auto text = read_text(json_path);
             const auto input = parse_json(text);
@@ -365,8 +352,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
             request_fields fields;
             const auto helper_status = request_from_json_text(text, fields);
 
-            if (rejected)
-            {
+            if (rejected) {
                 CHECK_FALSE(maybe_request.has_value());
                 CHECK(helper_status != 0);
                 CHECK(fields.id.data == nullptr);
@@ -420,8 +406,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
         REQUIRE_FALSE(inputs.empty());
         int count = 0;
 
-        for (const auto& input_path : inputs)
-        {
+        for (const auto& input_path : inputs) {
             const auto name = input_path.filename().string();
             const auto suffix = std::string(".in.json");
             REQUIRE(name.size() > suffix.size());
@@ -481,8 +466,7 @@ TEST_CASE("rust_parity/mep", "[rust_parity][mep]")
         CHECK(parsed.method.data == nullptr);
         CHECK(parsed.params_msgpack.data == nullptr);
 
-        for (const auto& path : sorted_entries(root / "messages" / "requests", ".json"))
-        {
+        for (const auto& path : sorted_entries(root / "messages" / "requests", ".json")) {
             if (!std::filesystem::exists(path.parent_path() / (path.stem().string() + ".reject"))) continue;
             const auto payload = nlohmann::json::to_msgpack(parse_json(read_text(path)));
             INFO(path.filename().string());

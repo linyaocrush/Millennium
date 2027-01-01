@@ -72,8 +72,8 @@ class server
 
     static bool restrict_endpoint(const uint8_t* path, size_t path_len) noexcept;
     static bool peer_is_same_user(size_t fd) noexcept;
-    static int32_t dispatch_request(void* userdata, const void* conn, const uint8_t* id, size_t id_len, const uint8_t* method, size_t method_len,
-                                    const uint8_t* params_mp, size_t params_len, MepEmitFn emit, void* emit_ctx) noexcept;
+    static int32_t dispatch_request(void* userdata, const void* conn, const uint8_t* id, size_t id_len, const uint8_t* method, size_t method_len, const uint8_t* params_mp,
+                                    size_t params_len, MepEmitFn emit, void* emit_ctx) noexcept;
     static void connection_closed(void* userdata, const void* conn) noexcept;
 };
 

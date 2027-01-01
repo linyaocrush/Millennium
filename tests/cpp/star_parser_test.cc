@@ -67,22 +67,26 @@ void write_u16(std::vector<uint8_t>& out, uint16_t value)
 
 void write_u32(std::vector<uint8_t>& out, uint32_t value)
 {
-    for (int i = 0; i < 4; ++i) out.push_back(static_cast<uint8_t>((value >> (8 * i)) & 0xFF));
+    for (int i = 0; i < 4; ++i)
+        out.push_back(static_cast<uint8_t>((value >> (8 * i)) & 0xFF));
 }
 
 void write_u64(std::vector<uint8_t>& out, uint64_t value)
 {
-    for (int i = 0; i < 8; ++i) out.push_back(static_cast<uint8_t>((value >> (8 * i)) & 0xFF));
+    for (int i = 0; i < 8; ++i)
+        out.push_back(static_cast<uint8_t>((value >> (8 * i)) & 0xFF));
 }
 
 void patch_u32(std::vector<uint8_t>& out, size_t offset, uint32_t value)
 {
-    for (int i = 0; i < 4; ++i) out[offset + i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
+    for (int i = 0; i < 4; ++i)
+        out[offset + i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
 }
 
 void patch_u64(std::vector<uint8_t>& out, size_t offset, uint64_t value)
 {
-    for (int i = 0; i < 8; ++i) out[offset + i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
+    for (int i = 0; i < 8; ++i)
+        out[offset + i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
 }
 
 uint32_t fnv1a(const uint8_t* data, size_t length)
@@ -195,11 +199,11 @@ section_spec metadata_section(nlohmann::json metadata = nullptr)
 {
     if (metadata.is_null()) {
         metadata = {
-            { "id",          "test-plugin"    },
-            { "name",        "Test Plugin"    },
-            { "description", "A test plugin"  },
+            { "id",          "test-plugin"     },
+            { "name",        "Test Plugin"     },
+            { "description", "A test plugin"   },
             { "author",      "Millennium Test" },
-            { "version",     "1.2.3"          },
+            { "version",     "1.2.3"           },
         };
     }
     return section_spec{ SEC_METADATA, 0, 0, msgpack_metadata(metadata) };
@@ -231,8 +235,14 @@ TEST_CASE("star_parser: parses a minimal metadata-only star file", "[star_parser
 TEST_CASE("star_parser: exposes frontend and webkit javascript bundles", "[star_parser]")
 {
     auto metadata = metadata_section();
-    section_spec frontend{ SEC_FRONTEND, 0, 0, build_sub_entries({ { "bundle.js", to_bytes("console.log('front');") } }) };
-    section_spec webkit{ SEC_WEBKIT, 0, 0, build_sub_entries({ { "bundle.js", to_bytes("console.log('webkit');") } }) };
+    section_spec frontend{
+        SEC_FRONTEND, 0, 0, build_sub_entries({ { "bundle.js", to_bytes("console.log('front');") } }
+           )
+    };
+    section_spec webkit{
+        SEC_WEBKIT, 0, 0, build_sub_entries({ { "bundle.js", to_bytes("console.log('webkit');") } }
+           )
+    };
     temp_file file(build_star({ metadata, frontend, webkit }));
 
     auto plugin = parse_star_file(file.path());
@@ -246,7 +256,11 @@ TEST_CASE("star_parser: exposes frontend and webkit javascript bundles", "[star_
 
 TEST_CASE("star_parser: requires an entry point when a backend section is present", "[star_parser]")
 {
-    auto with_entry = metadata_section({ { "id", "backend-plugin" }, { "name", "Backend" }, { "entry", "main.lua" } });
+    auto with_entry = metadata_section({
+        { "id",    "backend-plugin" },
+        { "name",  "Backend"        },
+        { "entry", "main.lua"       }
+    });
     section_spec backend{ SEC_BACKEND, 0, 0, to_bytes("return {}") };
     temp_file valid_file(build_star({ with_entry, backend }));
 
@@ -262,9 +276,9 @@ TEST_CASE("star_parser: requires an entry point when a backend section is presen
 TEST_CASE("star_parser: copies dependency metadata fields", "[star_parser]")
 {
     auto metadata = metadata_section({
-        { "id",           "dependent"        },
-        { "name",         "Dependent"        },
-        { "version",      "2.0.0"            },
+        { "id",           "dependent"                               },
+        { "name",         "Dependent"                               },
+        { "version",      "2.0.0"                                   },
         { "requires",     nlohmann::json::array({ "base@>=1.0.0" }) },
         { "dependencies", nlohmann::json::array({ "optional" })     },
     });
@@ -325,11 +339,15 @@ TEST_CASE("star_parser: rejects truncated, malformed and oversized headers", "[s
     temp_file table_file(truncated_table);
     CHECK_FALSE(parse_star_file(table_file.path()).has_value());
 
-    auto unknown_required = build_star({ metadata_section(), section_spec{ 0x7F, 0, 2 /* META_FLAG_REQUIRED */, {} } });
+    auto unknown_required = build_star({
+        metadata_section(), section_spec{ 0x7F, 0, 2 /* META_FLAG_REQUIRED */, {} }
+    });
     temp_file required_file(unknown_required);
     CHECK_FALSE(parse_star_file(required_file.path()).has_value());
 
-    auto oversized = build_star({ metadata_section(), section_spec{ SEC_BACKEND, 0, 0, {} } });
+    auto oversized = build_star({
+        metadata_section(), section_spec{ SEC_BACKEND, 0, 0, {} }
+    });
     /* Set the second section length beyond the 256 MB eager section limit. */
     patch_u64(oversized, STAR_HEADER_SIZE + STAR_ENTRY_SIZE + 16, 256ull * 1024ull * 1024ull + 1);
     temp_file oversized_file(oversized);
@@ -344,7 +362,9 @@ TEST_CASE("star_parser: rejects truncated, malformed and oversized headers", "[s
 
 TEST_CASE("star_parser: rejects malformed or missing metadata", "[star_parser]")
 {
-    temp_file no_metadata(build_star({ section_spec{ SEC_FRONTEND, 0, 0, build_sub_entries({}) } }));
+    temp_file no_metadata(build_star({
+        section_spec{ SEC_FRONTEND, 0, 0, build_sub_entries({}) }
+    }));
     CHECK_FALSE(parse_star_file(no_metadata.path()).has_value());
 
     section_spec bad_msgpack{ SEC_METADATA, 0, 0, to_bytes("\xC1") };
@@ -354,7 +374,10 @@ TEST_CASE("star_parser: rejects malformed or missing metadata", "[star_parser]")
     temp_file wrong_shape(build_star({ metadata_section(nlohmann::json::array({ 1, 2, 3 })) }));
     CHECK_FALSE(parse_star_file(wrong_shape.path()).has_value());
 
-    temp_file missing_id(build_star({ metadata_section({ { "name", "No Id" } }) }));
+    temp_file missing_id(build_star({
+        metadata_section({ { "name", "No Id" } }
+        )
+    }));
     CHECK_FALSE(parse_star_file(missing_id.path()).has_value());
 
     /* Compressed metadata section that fails decompression (oversized output). */
@@ -380,8 +403,13 @@ TEST_CASE("star_parser: reads the asset index and rejects malformed asset tables
     icon_data.insert(icon_data.end(), { 1, 2, 3, 4 });
     std::vector<uint8_t> raw_data = { 0, 0, 0, 0 };
 
-    auto assets = build_sub_entries({ { "assets/icon.png", icon_data }, { "notes.txt", raw_data } });
-    temp_file file(build_star({ metadata_section(), section_spec{ SEC_ASSETS, 0, 0, assets } }));
+    auto assets = build_sub_entries({
+        { "assets/icon.png", icon_data },
+        { "notes.txt",       raw_data  }
+    });
+    temp_file file(build_star({
+        metadata_section(), section_spec{ SEC_ASSETS, 0, 0, assets }
+    }));
 
     auto index = star_read_asset_index(file.path());
     REQUIRE(index.size() == 2);
@@ -392,13 +420,17 @@ TEST_CASE("star_parser: reads the asset index and rejects malformed asset tables
     CHECK(index.at("notes.txt").uncompressed_length == 0);
 
     /* A compressed asset section is rejected. */
-    temp_file compressed_assets(build_star({ metadata_section(), section_spec{ SEC_ASSETS, FLAG_COMPRESSED, 0, assets } }));
+    temp_file compressed_assets(build_star({
+        metadata_section(), section_spec{ SEC_ASSETS, FLAG_COMPRESSED, 0, assets }
+    }));
     CHECK(star_read_asset_index(compressed_assets.path()).empty());
 
     /* A bogus entry count is rejected without allocating based on it. */
     std::vector<uint8_t> bogus_count;
     write_u32(bogus_count, 65537);
-    temp_file many_assets(build_star({ metadata_section(), section_spec{ SEC_ASSETS, 0, 0, bogus_count } }));
+    temp_file many_assets(build_star({
+        metadata_section(), section_spec{ SEC_ASSETS, 0, 0, bogus_count }
+    }));
     CHECK(star_read_asset_index(many_assets.path()).empty());
 
     /* Truncated entry name/data inside the table does not crash. */
@@ -407,15 +439,21 @@ TEST_CASE("star_parser: reads the asset index and rejects malformed asset tables
     write_u16(truncated_assets, 100);
     write_u32(truncated_assets, 100);
     truncated_assets.push_back('x');
-    temp_file truncated_file(build_star({ metadata_section(), section_spec{ SEC_ASSETS, 0, 0, truncated_assets } }));
+    temp_file truncated_file(build_star({
+        metadata_section(), section_spec{ SEC_ASSETS, 0, 0, truncated_assets }
+    }));
     REQUIRE_NOTHROW(star_read_asset_index(truncated_file.path()));
     CHECK(star_read_asset_index(truncated_file.path()).size() <= 1);
 }
 
 TEST_CASE("star_parser: malformed inputs never throw out of the public parsing API", "[star_parser]")
 {
-    auto frontend = build_sub_entries({ { "bundle.js", to_bytes("console.log(1);") } });
-    const auto valid = build_star({ metadata_section(), section_spec{ SEC_FRONTEND, 0, 0, frontend } });
+    auto frontend = build_sub_entries({
+        { "bundle.js", to_bytes("console.log(1);") }
+    });
+    const auto valid = build_star({
+        metadata_section(), section_spec{ SEC_FRONTEND, 0, 0, frontend }
+    });
 
     for (size_t i = 0; i < valid.size(); ++i) {
         auto mutated = valid;
@@ -431,7 +469,9 @@ TEST_CASE("star_parser: rejects oversized JavaScript sub-entry counts", "[star_p
 {
     std::vector<uint8_t> bogus_count;
     write_u32(bogus_count, UINT32_MAX);
-    temp_file file(build_star({ section_spec{ SEC_FRONTEND, 0, 0, bogus_count } }));
+    temp_file file(build_star({
+        section_spec{ SEC_FRONTEND, 0, 0, bogus_count }
+    }));
 
     CHECK(star_read_javascript(file.path(), star_js_section::frontend).empty());
 }
@@ -448,7 +488,8 @@ TEST_CASE("star_decompress: decodes literals and back-references", "[star_parser
     write_u32(extended, 20);
     extended.push_back(0xF0);
     extended.push_back(5);
-    for (int i = 0; i < 20; ++i) extended.push_back(static_cast<uint8_t>('a' + i));
+    for (int i = 0; i < 20; ++i)
+        extended.push_back(static_cast<uint8_t>('a' + i));
     auto decoded = star_decompress(extended.data(), extended.size());
     REQUIRE(decoded.size() == 20);
     CHECK(decoded.front() == 'a');

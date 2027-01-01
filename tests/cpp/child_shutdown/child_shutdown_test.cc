@@ -31,8 +31,8 @@ static pid_t wait_child(pid_t pid, int* status, int options)
 // This guard can signal only an unreaped child created by this test.
 struct child_guard
 {
-    pid_t pid{-1};
-    int fd{-1};
+    pid_t pid{ -1 };
+    int fd{ -1 };
     ~child_guard()
     {
         if (fd >= 0) close(fd);
@@ -49,19 +49,24 @@ static int run_child(const std::string& mode)
     // Bound fixture lifetime even if a timed-out test parent cannot run its guard.
     signal(SIGALRM, SIG_DFL);
     alarm(10);
-    if (mode == "stubborn") signal(SIGTERM, SIG_IGN);
-    else signal(SIGTERM, SIG_DFL);
+    if (mode == "stubborn")
+        signal(SIGTERM, SIG_IGN);
+    else
+        signal(SIGTERM, SIG_DFL);
 
     nlohmann::json request;
     if (!plugin_ipc::read_msg(3, request) || request.value("method", "") != plugin_ipc::parent_method::SHUTDOWN) return 2;
     const nlohmann::json response = {
-        {"type", plugin_ipc::TYPE_RESPONSE}, {"id", request.at("id")}, {"result", {{"ok", true}}}
+        { "type",   plugin_ipc::TYPE_RESPONSE },
+        { "id",     request.at("id")          },
+        { "result", { { "ok", true } }        }
     };
     if (!plugin_ipc::write_msg(3, response)) return 3;
     close(3);
     if (mode == "zombie" || mode == "reaped") return 0;
     // Remain alive after the RPC reply to exercise the parent's termination policy.
-    for (;;) pause();
+    for (;;)
+        pause();
 }
 
 static void run_parent(const std::string& executable, const std::string& mode)
@@ -75,7 +80,7 @@ static void run_parent(const std::string& executable, const std::string& mode)
     require(posix_spawn_file_actions_addclose(&actions, sockets[0]) == 0, "spawn close action failed");
     require(posix_spawn_file_actions_adddup2(&actions, sockets[1], 3) == 0, "spawn dup action failed");
     if (sockets[1] != 3) require(posix_spawn_file_actions_addclose(&actions, sockets[1]) == 0, "spawn close action failed");
-    char* args[] = {const_cast<char*>(executable.c_str()), const_cast<char*>("--child"), const_cast<char*>(mode.c_str()), nullptr};
+    char* args[] = { const_cast<char*>(executable.c_str()), const_cast<char*>("--child"), const_cast<char*>(mode.c_str()), nullptr };
     const int spawned = posix_spawn(&child.pid, executable.c_str(), &actions, nullptr, args, environ);
     posix_spawn_file_actions_destroy(&actions);
     close(sockets[1]);
@@ -113,7 +118,7 @@ static void run_parent(const std::string& executable, const std::string& mode)
 
 int main(int argc, char** argv)
 {
-    const rlimit no_core{0, 0};
+    const rlimit no_core{ 0, 0 };
     setrlimit(RLIMIT_CORE, &no_core);
     if (argc == 3 && std::string(argv[1]) == "--child") return run_child(argv[2]);
     try {

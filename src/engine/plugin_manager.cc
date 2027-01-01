@@ -67,8 +67,7 @@ std::vector<plugin_manager::plugin_t> copy_plugins(const plugin_manager::plugin_
 
 } // namespace
 
-static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins,
-                                                              const std::unordered_set<std::string>& enabled_names = {});
+static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins, const std::unordered_set<std::string>& enabled_names = {});
 static plugin_deps::runtime_plugin runtime_metadata(const plugin_manager::plugin_t& plugin, bool enabled = false);
 
 plugin_manager::plugin_manager() : m_enabled_cache(std::make_shared<enabled_plugin_cache>()), m_plugin_scanner(m_plugin_scan_create())
@@ -277,7 +276,8 @@ std::shared_ptr<const plugin_manager::plugin_snapshot> plugin_manager::get_plugi
                 const auto found = m_plugin_cache->sources.find(source);
                 if (found != m_plugin_cache->sources.end()) plugin = found->second;
                 // A previously invalid loose manifest remains excluded until it changes.
-                else continue;
+                else
+                    continue;
             }
             if (!plugin) {
                 try {
@@ -341,7 +341,8 @@ std::vector<std::string> plugin_manager::get_enabled_plugin_names()
     std::vector<std::string> enabledPlugins;
     const auto snapshot = get_runtime_snapshot();
     enabledPlugins.reserve(snapshot->enabled.size());
-    for (const auto& plugin : snapshot->enabled) enabledPlugins.push_back(plugin.plugin_name);
+    for (const auto& plugin : snapshot->enabled)
+        enabledPlugins.push_back(plugin.plugin_name);
     return enabledPlugins;
 }
 
@@ -384,8 +385,7 @@ static std::vector<std::string> read_dependency_field(const plugin_manager::plug
  */
 static std::string read_plugin_version(const plugin_manager::plugin_t& plugin);
 
-static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins,
-                                                              const std::unordered_set<std::string>& enabled_names)
+static std::vector<plugin_deps::runtime_plugin> runtime_plugins(const std::vector<plugin_manager::plugin_t>& plugins, const std::unordered_set<std::string>& enabled_names)
 {
     std::vector<plugin_deps::runtime_plugin> metadata;
     metadata.reserve(plugins.size());
@@ -405,7 +405,8 @@ static plugin_deps::runtime_plugin runtime_metadata(const plugin_manager::plugin
 std::set<std::string> plugin_manager::deferred_frontends(const std::vector<plugin_t>& plugins)
 {
     std::set<std::string> deferred;
-    for (const auto index : plugin_deps::deferred_frontends(runtime_plugins(plugins))) deferred.insert(plugins.at(index).plugin_name);
+    for (const auto index : plugin_deps::deferred_frontends(runtime_plugins(plugins)))
+        deferred.insert(plugins.at(index).plugin_name);
     return deferred;
 }
 
@@ -431,7 +432,8 @@ void plugin_manager::sort_by_dependencies(std::vector<plugin_t>& plugins)
     const auto order = dependency_order(runtime_plugins(plugins));
     std::vector<plugin_t> sorted;
     sorted.reserve(plugins.size());
-    for (const auto index : order) sorted.push_back(std::move(plugins[index]));
+    for (const auto index : order)
+        sorted.push_back(std::move(plugins[index]));
     plugins = std::move(sorted);
 }
 
@@ -451,7 +453,8 @@ std::vector<size_t> plugin_manager::dependency_order(const std::vector<plugin_de
 
     if (!hasDependencies) {
         std::vector<size_t> order(metadata.size());
-        for (size_t index = 0; index < order.size(); ++index) order[index] = index;
+        for (size_t index = 0; index < order.size(); ++index)
+            order[index] = index;
         return order;
     }
 
@@ -538,14 +541,16 @@ std::shared_ptr<const plugin_manager::runtime_snapshot> plugin_manager::get_runt
     }
     std::vector<plugin_deps::runtime_plugin> sorted;
     sorted.reserve(result->runtime.size());
-    for (const auto index : result->metadata->load_order) sorted.push_back(result->runtime[index]);
+    for (const auto index : result->metadata->load_order)
+        sorted.push_back(result->runtime[index]);
     std::vector<bool> removed(sorted.size(), false);
     for (const auto& removal : plugin_deps::prune_unrunnable(sorted)) {
         removed[removal.index] = true;
         const auto& plugin = sorted[removal.index];
         if (should_log_once(std::format("unrunnable:{}", plugin.name))) {
             std::string missing;
-            for (const auto& name : removal.unmet) missing += (missing.empty() ? "" : ", ") + name;
+            for (const auto& name : removal.unmet)
+                missing += (missing.empty() ? "" : ", ") + name;
             logger.warn("not loading plugin '{}': it requires {}, which is not enabled or not in the required version range", plugin.name, missing);
         }
     }
@@ -572,7 +577,8 @@ std::shared_ptr<const plugin_manager::runtime_snapshot> plugin_manager::get_runt
             result->backend_error = std::current_exception();
         }
     }
-    for (const auto index : plugin_deps::deferred_frontends(runnable)) result->deferred.insert(result->runnable[index].plugin_name);
+    for (const auto index : plugin_deps::deferred_frontends(runnable))
+        result->deferred.insert(result->runnable[index].plugin_name);
     m_runtime_cache = result;
     return result;
 }
@@ -598,7 +604,8 @@ std::vector<std::string> plugin_manager::get_enabled_dependents(const std::strin
     const auto cached = state->dependent_cache.find(plugin_name);
     if (cached != state->dependent_cache.end()) return cached->second;
     std::vector<std::string> dependents;
-    for (const auto index : plugin_deps::enabled_dependents(state->runtime, plugin_name)) dependents.push_back(state->metadata->entries.at(index)->plugin_name);
+    for (const auto index : plugin_deps::enabled_dependents(state->runtime, plugin_name))
+        dependents.push_back(state->metadata->entries.at(index)->plugin_name);
     if (!dependents.empty() || state->metadata->first_by_name.contains(plugin_name)) state->dependent_cache.emplace(plugin_name, dependents);
     return dependents;
 }
@@ -613,7 +620,8 @@ void plugin_manager::remove_unrunnable(std::vector<plugin_t>& plugins)
         removed[removal.index] = true;
         if (this->should_log_once(std::format("unrunnable:{}", plugin.plugin_name))) {
             std::string unmetNames;
-            for (const auto& name : removal.unmet) unmetNames += (unmetNames.empty() ? "" : ", ") + name;
+            for (const auto& name : removal.unmet)
+                unmetNames += (unmetNames.empty() ? "" : ", ") + name;
             logger.warn("not loading plugin '{}': it requires {}, which is not enabled or not in the required version range", plugin.plugin_name, unmetNames);
         }
     }

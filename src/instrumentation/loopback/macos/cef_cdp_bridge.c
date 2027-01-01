@@ -23,16 +23,16 @@ static struct
 {
     os_log_t log;
     dispatch_queue_t queue;
-    dispatch_io_t channel;  // runtime socket, as a stream
+    dispatch_io_t channel; // runtime socket, as a stream
     cef_browser_host_t* host;
     cef_registration_t* registration;
-    char* frame;  // partial frame from the runtime; touched only on `queue`
+    char* frame; // partial frame from the runtime; touched only on `queue`
     size_t frame_len;
 } g;
 
 // Ref counting for our own CEF objects. `type` holds `iface` (whose first member
 // is the CEF base) and an atomic `refs`; `destroy` runs when the last ref goes.
-#define CEF_REFCOUNTED(prefix, type, destroy)                                                                                                                                       \
+#define CEF_REFCOUNTED(prefix, type, destroy)                                                                                                                                      \
     static void prefix##_add_ref(cef_base_ref_counted_t* self)                                                                                                                     \
     {                                                                                                                                                                              \
         atomic_fetch_add(&((type*)self)->refs, 1);                                                                                                                                 \
@@ -87,11 +87,11 @@ static int on_dev_tools_message(cef_dev_tools_message_observer_t* self, cef_brow
     frame[size] = '\0';
     dispatch_data_t data = dispatch_data_create(frame, size + 1, g.queue, DISPATCH_DATA_DESTRUCTOR_FREE);
     dispatch_io_write(g.channel, 0, data, g.queue, ^(bool done, dispatch_data_t rest, int error) {
-        (void)rest;
-        if (done && error && error != ECANCELED) os_log_error(g.log, "write to the runtime failed: %{errno}d", error);
+      (void)rest;
+      if (done && error && error != ECANCELED) os_log_error(g.log, "write to the runtime failed: %{errno}d", error);
     });
     dispatch_release(data);
-    return 1;  // handled; skip the parsed method/event callbacks
+    return 1; // handled; skip the parsed method/event callbacks
 }
 
 // --- tasks: work posted to the CEF UI thread ---------------------------------
@@ -101,8 +101,8 @@ typedef struct cdp_task_t
     cef_task_t iface;
     _Atomic int refs;
     void (*run)(struct cdp_task_t*);
-    cef_browser_t* browser;  // start task; owns a ref
-    char* data;              // send tasks; owns the buffer
+    cef_browser_t* browser; // start task; owns a ref
+    char* data;             // send tasks; owns the buffer
     size_t len;
 } cdp_task_t;
 
@@ -161,18 +161,18 @@ static void take_chunk(const char* bytes, size_t size)
 static void read_runtime(void)
 {
     dispatch_io_read(g.channel, 0, SIZE_MAX, g.queue, ^(bool done, dispatch_data_t data, int error) {
-        if (data) {
-            dispatch_data_apply(data, ^bool(dispatch_data_t region, size_t offset, const void* bytes, size_t size) {
-                (void)region;
-                (void)offset;
-                take_chunk(bytes, size);
-                return true;
-            });
-        }
-        if (done) {
-            os_log(g.log, "runtime closed the CDP socket (%{errno}d)", error);
-            dispatch_io_close(g.channel, DISPATCH_IO_STOP);
-        }
+      if (data) {
+          dispatch_data_apply(data, ^bool(dispatch_data_t region, size_t offset, const void* bytes, size_t size) {
+            (void)region;
+            (void)offset;
+            take_chunk(bytes, size);
+            return true;
+          });
+      }
+      if (done) {
+          os_log(g.log, "runtime closed the CDP socket (%{errno}d)", error);
+          dispatch_io_close(g.channel, DISPATCH_IO_STOP);
+      }
     });
 }
 
@@ -187,11 +187,11 @@ static void run_start(cdp_task_t* t)
 
     // CEF adopts the observer's reference; the registration keeps it alive.
     observer_t* observer = observer_alloc();
-    observer->iface.on_dev_tools_message = on_dev_tools_message;  // CEF skips the NULL callbacks
+    observer->iface.on_dev_tools_message = on_dev_tools_message; // CEF skips the NULL callbacks
     g.registration = g.host->add_dev_tools_message_observer(g.host, &observer->iface);
 
     dispatch_async(g.queue, ^{
-        read_runtime();
+      read_runtime();
     });
     os_log(g.log, "CDP bridge attached");
 }
@@ -201,15 +201,15 @@ static void run_start(cdp_task_t* t)
 static void connect_runtime(cef_browser_t* browser, struct sockaddr_un addr, int attempts_left)
 {
     const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-    if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);  // keep it out of the renderers
+    if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC); // keep it out of the renderers
     if (fd >= 0 && connect(fd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
         fcntl(fd, F_SETNOSIGPIPE, 1);
         g.channel = dispatch_io_create(DISPATCH_IO_STREAM, fd, g.queue, ^(int error) {
-            (void)error;
-            close(fd);
+          (void)error;
+          close(fd);
         });
         dispatch_io_set_low_water(g.channel, 1);
-        post(run_start, browser, NULL, 0);  // the task takes over the browser ref
+        post(run_start, browser, NULL, 0); // the task takes over the browser ref
         return;
     }
     if (fd >= 0) close(fd);
@@ -220,7 +220,7 @@ static void connect_runtime(cef_browser_t* browser, struct sockaddr_un addr, int
         return;
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), g.queue, ^{
-        connect_runtime(browser, addr, attempts_left - 1);
+      connect_runtime(browser, addr, attempts_left - 1);
     });
 }
 
@@ -239,8 +239,8 @@ void millennium_cdp_bridge_start(cef_browser_t* browser, const char* socket_path
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
     snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", socket_path);
     g.queue = dispatch_queue_create("app.steambrew.millennium.cdp", DISPATCH_QUEUE_SERIAL);
-    browser->base.add_ref(&browser->base);  // released by the start task, or on giving up
+    browser->base.add_ref(&browser->base); // released by the start task, or on giving up
     dispatch_async(g.queue, ^{
-        connect_runtime(browser, addr, 100);
+      connect_runtime(browser, addr, 100);
     });
 }

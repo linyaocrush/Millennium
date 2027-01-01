@@ -20,7 +20,8 @@ const DEFINITIONS: InternalDefinition[] = [
 	{
 		name: 'BBCodeParser',
 		needle: 'ElementAccumulator',
-		pattern: /^class [\w$]+ extends [\w$]+\.Component\{parser;constructor\([\w$]+\)\{super\([\w$]+\),this\.parser=new [\w$]+\([\w$]+\.BBCodeDictionary,[\w$]+\.ElementAccumulator,/,
+		pattern:
+			/^class [\w$]+ extends [\w$]+\.Component\{parser;constructor\([\w$]+\)\{super\([\w$]+\),this\.parser=new [\w$]+\([\w$]+\.BBCodeDictionary,[\w$]+\.ElementAccumulator,/,
 	},
 	{
 		name: 'PanelSection',

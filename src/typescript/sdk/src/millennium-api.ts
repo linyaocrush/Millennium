@@ -197,7 +197,7 @@ export const Millennium = {
 				}, timeout);
 		}),
 
-	exposeObj: <T extends object>(exportsOrObj: any, obj?: T) => obj !== undefined ? Object.assign(exportsOrObj, obj) : exportsOrObj,
+	exposeObj: <T extends object>(exportsOrObj: any, obj?: T) => (obj !== undefined ? Object.assign(exportsOrObj, obj) : exportsOrObj),
 
 	openQuickAccess: async (target?: { plugin: string } | { theme: string }): Promise<void> => {
 		await _frontendApiReady;
@@ -216,7 +216,10 @@ export const Millennium = {
 window.Millennium = Millennium;
 
 export function callable<Params extends [params: Record<string, unknown>] | [] = [], Return = unknown>(route: string): (...params: Params) => Promise<Return>;
-export function callable<Params extends [params: Record<string, unknown>] | [] = [], Return = unknown>(pluginName: string, route: string): (...params: Params) => Promise<Return>;
+export function callable<Params extends [params: Record<string, unknown>] | [] = [], Return = unknown>(
+	pluginName: string,
+	route: string,
+): (...params: Params) => Promise<Return>;
 export function callable(pluginNameOrRoute: string | ((...args: any[]) => any), route?: string): (...args: any[]) => Promise<any> {
 	if (typeof pluginNameOrRoute === 'function') {
 		return (...args: any[]) => pluginNameOrRoute(route!, ...args);
@@ -284,18 +287,18 @@ async function _configCall(pluginName: string, method: ConfigMethod, args: Recor
 }
 
 export const pluginConfig = {
-	get: function<T = any>(pluginNameOrKey: string, key?: string): Promise<T> {
+	get: function <T = any>(pluginNameOrKey: string, key?: string): Promise<T> {
 		return key !== undefined ? _configCall(pluginNameOrKey, ConfigMethod.GET, { key }) : _configCall('', ConfigMethod.GET, { key: pluginNameOrKey });
 	},
-	set: function(pluginNameOrKey: string, keyOrValue?: string, value?: any): Promise<void> {
+	set: function (pluginNameOrKey: string, keyOrValue?: string, value?: any): Promise<void> {
 		return keyOrValue !== undefined && value !== undefined
 			? _configCall(pluginNameOrKey, ConfigMethod.SET, { key: keyOrValue, value })
 			: _configCall('', ConfigMethod.SET, { key: pluginNameOrKey, value: keyOrValue });
 	},
-	delete: function(pluginNameOrKey: string, key?: string): Promise<void> {
+	delete: function (pluginNameOrKey: string, key?: string): Promise<void> {
 		return key !== undefined ? _configCall(pluginNameOrKey, ConfigMethod.DELETE, { key }) : _configCall('', ConfigMethod.DELETE, { key: pluginNameOrKey });
 	},
-	getAll: function<T = Record<string, any>>(pluginName?: string): Promise<T> {
+	getAll: function <T = Record<string, any>>(pluginName?: string): Promise<T> {
 		return _configCall(pluginName ?? '', ConfigMethod.GET_ALL, {});
 	},
 };
@@ -418,7 +421,9 @@ function _initializeCDPBus() {
 
 	window.__millennium_cdp_event__ = (data: any) => {
 		for (const cb of _cdpEventDispatchers) {
-			try { cb(data); } catch (_) {}
+			try {
+				cb(data);
+			} catch (_) {}
 		}
 	};
 
@@ -438,7 +443,9 @@ function _initializeCDPBus() {
 			}
 			if (response.method !== undefined) {
 				for (const cb of _cdpEventDispatchers) {
-					try { cb(response); } catch (_) {}
+					try {
+						cb(response);
+					} catch (_) {}
 				}
 			}
 		},
@@ -461,7 +468,9 @@ export class MillenniumChromeDevToolsProtocol {
 			const listeners = eventListeners.get(data.method);
 			if (listeners) {
 				for (const listener of listeners) {
-					try { listener(params); } catch (_) {}
+					try {
+						listener(params);
+					} catch (_) {}
 				}
 			}
 		};
@@ -475,7 +484,9 @@ export class MillenniumChromeDevToolsProtocol {
 		if (!this.eventListeners.has(event)) this.eventListeners.set(event, new Set());
 		this.eventListeners.get(event)!.add(listener);
 		if (isFirst) {
-			try { window[CDP_PROXY_BINDING](JSON.stringify({ action: 'subscribe', pluginName: this._pluginName, event })); } catch (_) {}
+			try {
+				window[CDP_PROXY_BINDING](JSON.stringify({ action: 'subscribe', pluginName: this._pluginName, event }));
+			} catch (_) {}
 		}
 		return () => this.off(event, listener);
 	}
@@ -486,7 +497,9 @@ export class MillenniumChromeDevToolsProtocol {
 			listeners.delete(listener);
 			if (listeners.size === 0) {
 				this.eventListeners.delete(event);
-				try { window[CDP_PROXY_BINDING](JSON.stringify({ action: 'unsubscribe', pluginName: this._pluginName, event })); } catch (_) {}
+				try {
+					window[CDP_PROXY_BINDING](JSON.stringify({ action: 'unsubscribe', pluginName: this._pluginName, event }));
+				} catch (_) {}
 			}
 		}
 	}
@@ -504,7 +517,12 @@ export class MillenniumChromeDevToolsProtocol {
 			const payload: any = { action: 'cdp_call', pluginName: this._pluginName, callbackId, method };
 			if (params && Object.keys(params as object).length > 0) payload.params = params;
 			if (sessionId) payload.sessionId = sessionId;
-			try { window[CDP_PROXY_BINDING](JSON.stringify(payload)); } catch (error) { _cdpPending.delete(callbackId); reject(error); }
+			try {
+				window[CDP_PROXY_BINDING](JSON.stringify(payload));
+			} catch (error) {
+				_cdpPending.delete(callbackId);
+				reject(error);
+			}
 		});
 	}
 
@@ -520,13 +538,20 @@ export class MillenniumChromeDevToolsProtocol {
 			const payload: any = { id, method };
 			if (params && Object.keys(params as object).length > 0) payload.params = params;
 			if (sessionId) payload.sessionId = sessionId;
-			try { window[CDP_EXTENSION_BINDING](JSON.stringify(payload)); } catch (error) { _cdpPending.delete(id); reject(error); }
+			try {
+				window[CDP_EXTENSION_BINDING](JSON.stringify(payload));
+			} catch (error) {
+				_cdpPending.delete(id);
+				reject(error);
+			}
 		});
 	}
 }
 
 class MillenniumChromeDevToolsProtocolShared extends MillenniumChromeDevToolsProtocol {
-	constructor() { super('__millennium_internal__'); }
+	constructor() {
+		super('__millennium_internal__');
+	}
 
 	override send<T extends keyof ProtocolMapping.Commands>(
 		method: T,

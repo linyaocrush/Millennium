@@ -9,5 +9,6 @@ interface SteamSpinnerProps {
 }
 
 /** @component React Components */
-export const SteamSpinner = (nativeInternal('SteamSpinner') ??
-	findModuleExport((e: Export) => sourceOf(e).includes('Steam Spinner') && sourceOf(e).includes('src'))) as FC<SVGAttributes<SVGElement> & SteamSpinnerProps>;
+export const SteamSpinner = (nativeInternal('SteamSpinner') ?? findModuleExport((e: Export) => sourceOf(e).includes('Steam Spinner') && sourceOf(e).includes('src'))) as FC<
+	SVGAttributes<SVGElement> & SteamSpinnerProps
+>;

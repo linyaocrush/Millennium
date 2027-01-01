@@ -42,11 +42,9 @@ export const MillenniumUpdateCard = ({ millenniumUpdates }: { millenniumUpdates:
 	if (!vm.available) return null;
 
 	const showInstructions = (instructions: string) => {
-		showModal(
-			<ConfirmModal strTitle={locale.strUpdateMillennium} strDescription={<Markdown>{instructions}</Markdown>} bAlertDialog={true} />,
-			pluginSelf.mainWindow,
-			{ bNeverPopOut: false },
-		);
+		showModal(<ConfirmModal strTitle={locale.strUpdateMillennium} strDescription={<Markdown>{instructions}</Markdown>} bAlertDialog={true} />, pluginSelf.mainWindow, {
+			bNeverPopOut: false,
+		});
 	};
 
 	return (

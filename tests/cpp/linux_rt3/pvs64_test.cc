@@ -46,10 +46,11 @@ bool child_check(int argc, char** argv)
     bool valid = true;
     for (int index = 0; index < 4; ++index) {
         const int fd = 3 + index;
-        struct stat status {};
+        struct stat status
+        {
+        };
         errno = 0;
-        const bool is_fifo = fstat(fd, &status) == 0 ? S_ISFIFO(status.st_mode)
-                                                     : (errno == ESTALE && fcntl(fd, F_GETPIPE_SZ) >= 0);
+        const bool is_fifo = fstat(fd, &status) == 0 ? S_ISFIFO(status.st_mode) : (errno == ESTALE && fcntl(fd, F_GETPIPE_SZ) >= 0);
         if (!is_fifo) {
             report("fd " + std::to_string(fd) + " is not a FIFO");
             valid = false;
@@ -141,7 +142,8 @@ struct fixture
         values.insert(values.end(), arguments.begin(), arguments.end());
 
         std::vector<char*> argv;
-        for (std::string& value : values) argv.push_back(value.data());
+        for (std::string& value : values)
+            argv.push_back(value.data());
         argv.push_back(nullptr);
 
         child = fork();
@@ -262,7 +264,7 @@ bool run(const fs::path& pvs, const std::string& mode)
     }
     return true;
 }
-}
+} // namespace
 
 int main(int argc, char** argv)
 {

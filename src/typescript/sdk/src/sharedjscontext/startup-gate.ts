@@ -388,7 +388,9 @@ export function notifyStartupThemeReady(windowRef?: Window) {
 	if (startupTracingEnabled()) {
 		try {
 			traceStartup('startup_theme_settled', { theme_attribute: getDocument(windowRef)?.documentElement?.getAttribute(THEME_READY_ATTRIBUTE) === 'true' });
-		} catch { /* A torn-down window must not affect the original gate notification. */ }
+		} catch {
+			/* A torn-down window must not affect the original gate notification. */
+		}
 	}
 
 	if (windowRef) {

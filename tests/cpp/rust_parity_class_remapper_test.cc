@@ -29,13 +29,11 @@ located_roots locate_roots()
     starts.push_back(std::filesystem::path(__FILE__).parent_path());
     starts.push_back(std::filesystem::current_path());
 
-    for (auto base : starts)
-    {
+    for (auto base : starts) {
         std::error_code ec;
         base = std::filesystem::weakly_canonical(std::filesystem::absolute(base, ec), ec);
         if (ec) continue;
-        for (int i = 0; i < 12; ++i)
-        {
+        for (int i = 0; i < 12; ++i) {
             const auto map = base / "src" / "class_maps" / "11255874.json";
             const auto fixtures = base / "tests" / "fixtures" / "rust_parity" / "class_remapper";
             if (std::filesystem::exists(map) && std::filesystem::exists(fixtures)) return { base, fixtures };
@@ -66,8 +64,7 @@ std::unordered_set<std::string> read_live(const std::filesystem::path& path)
     std::unordered_set<std::string> live;
     const std::string raw = read_bin(path);
     size_t start = 0;
-    while (start <= raw.size())
-    {
+    while (start <= raw.size()) {
         const size_t end = raw.find('\n', start);
         std::string line = raw.substr(start, end == std::string::npos ? std::string::npos : end - start);
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -81,8 +78,7 @@ std::unordered_set<std::string> read_live(const std::filesystem::path& path)
 std::vector<std::filesystem::path> list_files(const std::filesystem::path& directory, const std::string& extension)
 {
     std::vector<std::filesystem::path> files;
-    for (const auto& entry : std::filesystem::directory_iterator(directory))
-    {
+    for (const auto& entry : std::filesystem::directory_iterator(directory)) {
         if (entry.is_regular_file() && entry.path().extension() == extension) files.push_back(entry.path());
     }
     std::sort(files.begin(), files.end());
@@ -102,7 +98,14 @@ std::string strip_trailing_newline(std::string text)
 
 theme_class_remapper make_remapper(const std::string& table, const std::unordered_set<std::string>& live)
 {
-    return theme_class_remapper([table]() { return table; }, [live]() { return live; });
+    return theme_class_remapper(
+        [table]()
+    {
+        return table;
+    }, [live]()
+    {
+        return live;
+    });
 }
 
 std::filesystem::path make_steam_ui(const std::string& name, const std::string& index_html, bool with_nested)
@@ -134,17 +137,15 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             std::filesystem::path live_path;
         };
         const std::vector<scenario> scenarios = {
-            { r.fixtures / "css" / "real", map_table, r.fixtures / "live" / "live_real.txt" },
+            { r.fixtures / "css" / "real", map_table,  r.fixtures / "live" / "live_real.txt" },
             { r.fixtures / "css" / "edge", edge_table, r.fixtures / "live" / "live_edge.txt" },
         };
 
-        for (const auto& item : scenarios)
-        {
+        for (const auto& item : scenarios) {
             const auto live = read_live(item.live_path);
             const auto files = list_files(item.css_dir, ".css");
             REQUIRE_FALSE(files.empty());
-            for (const auto& file : files)
-            {
+            for (const auto& file : files) {
                 INFO("css fixture: " << file.filename().string());
                 auto remapper = make_remapper(item.table, live);
                 REQUIRE(remapper.active());
@@ -170,17 +171,15 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             std::filesystem::path live_path;
         };
         const std::vector<scenario> scenarios = {
-            { r.fixtures / "js" / "real", map_table, r.fixtures / "live" / "live_real.txt" },
+            { r.fixtures / "js" / "real", map_table,  r.fixtures / "live" / "live_real.txt" },
             { r.fixtures / "js" / "edge", edge_table, r.fixtures / "live" / "live_edge.txt" },
         };
 
-        for (const auto& item : scenarios)
-        {
+        for (const auto& item : scenarios) {
             const auto live = read_live(item.live_path);
             const auto files = list_files(item.js_dir, ".js");
             REQUIRE_FALSE(files.empty());
-            for (const auto& file : files)
-            {
+            for (const auto& file : files) {
                 INFO("js fixture: " << file.filename().string());
                 auto remapper = make_remapper(item.table, live);
                 REQUIRE(remapper.active());
@@ -211,7 +210,10 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
         const std::string edge_table = read_bin(r.fixtures / "tables" / "edge.json");
         const auto live_edge = read_live(r.fixtures / "live" / "live_edge.txt");
 
-        const auto read_table = [&](const std::string& name) { return read_bin(r.fixtures / "tables" / name); };
+        const auto read_table = [&](const std::string& name)
+        {
+            return read_bin(r.fixtures / "tables" / name);
+        };
 
         struct exact_case
         {
@@ -220,28 +222,27 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             std::filesystem::path live_path;
         };
         const std::vector<exact_case> exact_cases = {
-            { "real_active", map_table, r.fixtures / "live" / "live_real.txt" },
-            { "real_outdated", map_table, r.fixtures / "live" / "live_subset.txt" },
-            { "real_none_match", map_table, r.fixtures / "live" / "live_none_match.txt" },
-            { "edge_active", edge_table, r.fixtures / "live" / "live_edge.txt" },
-            { "missing_build", read_table("missing_build.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "no_table", std::string{}, r.fixtures / "live" / "live_edge.txt" },
-            { "live_empty", edge_table, r.fixtures / "live" / "live_empty.txt" },
-            { "empty_map", read_table("empty_map.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "map_array", read_table("map_array.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "map_wrong_type", read_table("map_wrong_type.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "map_string", read_table("map_string.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "map_null", read_table("map_null.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "multi_null", read_table("multi_null.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "multi_array", read_table("multi_array.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "names_array", read_table("names_array.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "names_null", read_table("names_null.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "build_float", read_table("build_float.json"), r.fixtures / "live" / "live_edge.txt" },
-            { "build_big", read_table("build_big.json"), r.fixtures / "live" / "live_edge.txt" },
+            { "real_active",     map_table,                         r.fixtures / "live" / "live_real.txt"       },
+            { "real_outdated",   map_table,                         r.fixtures / "live" / "live_subset.txt"     },
+            { "real_none_match", map_table,                         r.fixtures / "live" / "live_none_match.txt" },
+            { "edge_active",     edge_table,                        r.fixtures / "live" / "live_edge.txt"       },
+            { "missing_build",   read_table("missing_build.json"),  r.fixtures / "live" / "live_edge.txt"       },
+            { "no_table",        std::string{},                     r.fixtures / "live" / "live_edge.txt"       },
+            { "live_empty",      edge_table,                        r.fixtures / "live" / "live_empty.txt"      },
+            { "empty_map",       read_table("empty_map.json"),      r.fixtures / "live" / "live_edge.txt"       },
+            { "map_array",       read_table("map_array.json"),      r.fixtures / "live" / "live_edge.txt"       },
+            { "map_wrong_type",  read_table("map_wrong_type.json"), r.fixtures / "live" / "live_edge.txt"       },
+            { "map_string",      read_table("map_string.json"),     r.fixtures / "live" / "live_edge.txt"       },
+            { "map_null",        read_table("map_null.json"),       r.fixtures / "live" / "live_edge.txt"       },
+            { "multi_null",      read_table("multi_null.json"),     r.fixtures / "live" / "live_edge.txt"       },
+            { "multi_array",     read_table("multi_array.json"),    r.fixtures / "live" / "live_edge.txt"       },
+            { "names_array",     read_table("names_array.json"),    r.fixtures / "live" / "live_edge.txt"       },
+            { "names_null",      read_table("names_null.json"),     r.fixtures / "live" / "live_edge.txt"       },
+            { "build_float",     read_table("build_float.json"),    r.fixtures / "live" / "live_edge.txt"       },
+            { "build_big",       read_table("build_big.json"),      r.fixtures / "live" / "live_edge.txt"       },
         };
 
-        for (const auto& item : exact_cases)
-        {
+        for (const auto& item : exact_cases) {
             INFO("status case: " << item.name);
             auto remapper = make_remapper(item.table, read_live(item.live_path));
             const std::string expected = read_bin(r.fixtures / "status" / (std::string(item.name) + ".status"));
@@ -250,10 +251,9 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             CHECK(remapper.active() == expected.starts_with("active"));
         }
 
-        const char* error_status_cases[] = { "bad_json", "missing_map", "map_value_wrong_type", "map_number", "wrong_build_type",
-                                             "multi_wrong_type", "multi_string", "names_missing", "root_array" };
-        for (const char* name : error_status_cases)
-        {
+        const char* error_status_cases[] = { "bad_json",         "missing_map",  "map_value_wrong_type", "map_number", "wrong_build_type",
+                                             "multi_wrong_type", "multi_string", "names_missing",        "root_array" };
+        for (const char* name : error_status_cases) {
             INFO("error status case: " << name);
             const std::string prefix = read_bin(r.fixtures / "status" / (std::string(name) + ".prefix"));
             auto remapper = make_remapper(read_table(std::string(name) + ".json"), live_edge);
@@ -264,13 +264,26 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
         }
 
         {
-            theme_class_remapper throwing_table([]() -> std::string { throw std::runtime_error("table loader exploded"); }, [live_edge]() { return live_edge; });
+            theme_class_remapper throwing_table(
+                []() -> std::string
+            {
+                throw std::runtime_error("table loader exploded");
+            }, [live_edge]()
+            {
+                return live_edge;
+            });
             CHECK_FALSE(throwing_table.active());
             CHECK(throwing_table.status() == "inactive, failed to load the class table: table loader exploded");
         }
         {
-            theme_class_remapper throwing_live([edge_table]() { return edge_table; },
-                                               []() -> std::unordered_set<std::string> { throw std::runtime_error("live loader exploded"); });
+            theme_class_remapper throwing_live(
+                [edge_table]()
+            {
+                return edge_table;
+            }, []() -> std::unordered_set<std::string>
+            {
+                throw std::runtime_error("live loader exploded");
+            });
             CHECK_FALSE(throwing_live.active());
             // The original propagated live-loader exceptions out of active(); the shim keeps
             // the remapper inactive and reports the error through status instead.
@@ -278,7 +291,14 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             CHECK(throwing_live.status().find("live loader exploded") != std::string::npos);
         }
         {
-            theme_class_remapper throwing_unknown([]() -> std::string { throw 42; }, [live_edge]() { return live_edge; });
+            theme_class_remapper throwing_unknown(
+                []() -> std::string
+            {
+                throw 42;
+            }, [live_edge]()
+            {
+                return live_edge;
+            });
             CHECK_FALSE(throwing_unknown.active());
             CHECK(throwing_unknown.status().starts_with("inactive, failed to load the class table: "));
         }
@@ -290,14 +310,14 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
         REQUIRE_FALSE(r.fixtures.empty());
         const auto files = list_files(r.fixtures / "scan", ".css");
         REQUIRE_FALSE(files.empty());
-        for (const auto& file : files)
-        {
+        for (const auto& file : files) {
             INFO("scan fixture: " << file.filename().string());
             const auto found = theme_class_remapper::scan_class_tokens(read_bin(file));
             std::vector<std::string> sorted(found.begin(), found.end());
             std::sort(sorted.begin(), sorted.end());
             std::string expected;
-            for (const auto& token : sorted) expected += token + "\n";
+            for (const auto& token : sorted)
+                expected += token + "\n";
             REQUIRE(expected == read_bin(file.parent_path() / (file.stem().string() + ".tokens")));
         }
     }
@@ -381,8 +401,14 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
         {
             const auto root = make_steam_ui("millennium_rust_parity_remap_webpack", "<script defer=\"defer\" src=\"/library.js\"></script>", false);
             CHECK(theme_class_remapper::scan_steam_ui(root).empty());
-            auto remapper = theme_class_remapper([table = read_bin(roots().fixtures / "tables" / "edge.json")]() { return table; },
-                                                 [root]() { return theme_class_remapper::scan_steam_ui(root); });
+            auto remapper = theme_class_remapper(
+                [table = read_bin(roots().fixtures / "tables" / "edge.json")]()
+            {
+                return table;
+            }, [root]()
+            {
+                return theme_class_remapper::scan_steam_ui(root);
+            });
             CHECK_FALSE(remapper.active());
             std::filesystem::remove_all(root);
         }
@@ -426,14 +452,11 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             std::atomic<int> failures = 0;
             std::vector<std::thread> workers;
             workers.reserve(thread_count);
-            for (int t = 0; t < thread_count; ++t)
-            {
+            for (int t = 0; t < thread_count; ++t) {
                 workers.emplace_back([&, t]()
                 {
-                    try
-                    {
-                        for (int iteration = 0; iteration < iterations; ++iteration)
-                        {
+                    try {
+                        for (int iteration = 0; iteration < iterations; ++iteration) {
                             if (!shared.active()) ++failures;
                             if (shared.status() != expected_status) ++failures;
 
@@ -445,25 +468,24 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
                             const std::string js_out = shared.rewrite_script(js_input, &st, expand);
                             const auto& expected_stats = expand ? js_stats : js_stats_flat;
                             if (js_out != (expand ? js_expected : js_expected_flat) || st.remapped != expected_stats.remapped || st.expanded != expected_stats.expanded ||
-                                st.unmapped != expected_stats.unmapped)
-                            {
+                                st.unmapped != expected_stats.unmapped) {
                                 ++failures;
                             }
                         }
-                    }
-                    catch (...)
-                    {
+                    } catch (...) {
                         ++failures;
                     }
                 });
             }
-            for (auto& worker : workers) worker.join();
+            for (auto& worker : workers)
+                worker.join();
             CHECK(failures.load() == 0);
         }
         {
             std::atomic<int> table_calls = 0;
             std::atomic<int> live_calls = 0;
-            theme_class_remapper fresh([&]() -> std::string
+            theme_class_remapper fresh(
+                [&]() -> std::string
             {
                 table_calls.fetch_add(1);
                 return edge_table;
@@ -479,22 +501,17 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
             std::atomic<int> failures = 0;
             std::vector<std::thread> workers;
             workers.reserve(thread_count);
-            for (int t = 0; t < thread_count; ++t)
-            {
+            for (int t = 0; t < thread_count; ++t) {
                 workers.emplace_back([&, t]()
                 {
                     ready.fetch_add(1);
-                    while (!go.load()) {}
-                    try
-                    {
-                        for (int iteration = 0; iteration < 10; ++iteration)
-                        {
-                            if ((t + iteration) % 2 == 0)
-                            {
+                    while (!go.load()) {
+                    }
+                    try {
+                        for (int iteration = 0; iteration < 10; ++iteration) {
+                            if ((t + iteration) % 2 == 0) {
                                 if (fresh.status() != expected_status) ++failures;
-                            }
-                            else if (!fresh.active())
-                            {
+                            } else if (!fresh.active()) {
                                 ++failures;
                             }
                             theme_class_remapper::stats st;
@@ -503,16 +520,16 @@ TEST_CASE("rust_parity/class_remapper", "[rust_parity][class_remapper]")
                             if (fresh.rewrite_script(js_input, &st, true) != js_expected) ++failures;
                             if (st.remapped != js_stats.remapped || st.expanded != js_stats.expanded || st.unmapped != js_stats.unmapped) ++failures;
                         }
-                    }
-                    catch (...)
-                    {
+                    } catch (...) {
                         ++failures;
                     }
                 });
             }
-            while (ready.load() < thread_count) {}
+            while (ready.load() < thread_count) {
+            }
             go.store(true);
-            for (auto& worker : workers) worker.join();
+            for (auto& worker : workers)
+                worker.join();
 
             CHECK(failures.load() == 0);
             CHECK(table_calls.load() == 1);

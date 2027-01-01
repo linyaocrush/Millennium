@@ -50,7 +50,9 @@ class cdp_protocol_error : public std::runtime_error
 {
   public:
     cdp_protocol_error(const std::string& message, std::optional<int> code, std::string method, std::string target_id, std::string session_id)
-        : std::runtime_error(message), code(code), method(std::move(method)), target_id(std::move(target_id)), session_id(std::move(session_id)) {}
+        : std::runtime_error(message), code(code), method(std::move(method)), target_id(std::move(target_id)), session_id(std::move(session_id))
+    {
+    }
 
     const std::optional<int> code;
     const std::string method;

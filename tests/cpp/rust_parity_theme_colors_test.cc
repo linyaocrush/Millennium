@@ -53,10 +53,14 @@ TEST_CASE("Saved theme color CSS matches legacy output for mixed large maps", "[
         auto colors = nlohmann::json::object();
         for (size_t index = count; index > 0; --index) {
             const auto name = std::format("--color-{:04}", index);
-            if (index % 7 == 0) colors[name] = nullptr;
-            else if (index % 5 == 0) colors[name] = index;
-            else if (index % 3 == 0) colors[name] = "";
-            else colors[name] = "rgba(20, 40, 60, 0.75)";
+            if (index % 7 == 0)
+                colors[name] = nullptr;
+            else if (index % 5 == 0)
+                colors[name] = index;
+            else if (index % 3 == 0)
+                colors[name] = "";
+            else
+                colors[name] = "rgba(20, 40, 60, 0.75)";
         }
         CAPTURE(count);
         REQUIRE(head::css_parser::generate_theme_colors_css(colors) == reference_theme_colors(colors));

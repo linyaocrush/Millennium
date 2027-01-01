@@ -53,7 +53,11 @@ TEST_CASE("Only opt-in leaf frontends may skip the startup gate", "[plugins][sta
     plugin_manager::plugin_t leaf{};
     leaf.plugin_name = "leaf";
     leaf.format = plugin_manager::plugin_format::star;
-    leaf.plugin_json = { { "startup", { { "blocking", false } } }, { "requires", { "base@1.0.0" } }, { "dependencies", { "optional" } } };
+    leaf.plugin_json = {
+        { "startup",      { { "blocking", false } } },
+        { "requires",     { "base@1.0.0" }          },
+        { "dependencies", { "optional" }            }
+    };
     auto base = leaf;
     base.plugin_name = "base";
     auto optional = leaf;
@@ -121,7 +125,8 @@ void write_loose_plugin(const fs::path& root, const std::string& directory, cons
 
 void append_u64_offset(std::vector<uint8_t>& out, size_t offset, uint64_t value)
 {
-    for (int i = 0; i < 8; ++i) out[offset + i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
+    for (int i = 0; i < 8; ++i)
+        out[offset + i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
 }
 
 std::vector<uint8_t> build_plugin_star(const nlohmann::json& metadata, bool with_backend = true)
@@ -180,8 +185,17 @@ TEST_CASE("plugin_manager: scans loose plugins and ignores invalid directories",
     temp_plugin_env env;
     reset_enabled_plugins();
 
-    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" }, { "description", "Alpha plugin" }, { "common_name", "Alpha" }, { "backend", "backend" } });
-    write_loose_plugin(env.root(), "missing-name", { { "description", "Invalid" } });
+    write_loose_plugin(env.root(), "alpha",
+                       {
+                           { "name",        "alpha"        },
+                           { "description", "Alpha plugin" },
+                           { "common_name", "Alpha"        },
+                           { "backend",     "backend"      }
+    });
+    write_loose_plugin(env.root(), "missing-name",
+                       {
+                           { "description", "Invalid" }
+    });
     fs::create_directories(env.root() / "not-a-plugin");
     {
         std::ofstream stray(env.root() / "not-a-plugin" / "readme.txt");
@@ -263,13 +277,45 @@ TEST_CASE("plugin_manager: resolves star plugin dependencies and reports unmet s
     temp_plugin_env env;
     reset_enabled_plugins();
 
-    write_star_plugin(env.root(), "base.star", { { "id", "base" }, { "name", "Base" }, { "version", "1.2.0" }, { "entry", "main.lua" } });
-    write_star_plugin(env.root(), "mid.star", { { "id", "mid" }, { "name", "Mid" }, { "version", "1.0.0" }, { "entry", "main.lua" }, { "requires", { "base@>=1.0.0" } } });
-    write_star_plugin(env.root(), "top.star", { { "id", "top" }, { "name", "Top" }, { "version", "1.0.0" }, { "entry", "main.lua" }, { "requires", { "mid@>=1.0.0" } } });
+    write_star_plugin(env.root(), "base.star",
+                      {
+                          { "id",      "base"     },
+                          { "name",    "Base"     },
+                          { "version", "1.2.0"    },
+                          { "entry",   "main.lua" }
+    });
+    write_star_plugin(env.root(), "mid.star",
+                      {
+                          { "id",       "mid"              },
+                          { "name",     "Mid"              },
+                          { "version",  "1.0.0"            },
+                          { "entry",    "main.lua"         },
+                          { "requires", { "base@>=1.0.0" } }
+    });
+    write_star_plugin(env.root(), "top.star",
+                      {
+                          { "id",       "top"             },
+                          { "name",     "Top"             },
+                          { "version",  "1.0.0"           },
+                          { "entry",    "main.lua"        },
+                          { "requires", { "mid@>=1.0.0" } }
+    });
     write_star_plugin(env.root(), "badver.star",
-                      { { "id", "badver" }, { "name", "Bad Version" }, { "version", "1.0.0" }, { "entry", "main.lua" }, { "requires", { "base@>=2.0.0" } } });
+                      {
+                          { "id",       "badver"           },
+                          { "name",     "Bad Version"      },
+                          { "version",  "1.0.0"            },
+                          { "entry",    "main.lua"         },
+                          { "requires", { "base@>=2.0.0" } }
+    });
     write_star_plugin(env.root(), "soft.star",
-                      { { "id", "soft" }, { "name", "Soft" }, { "version", "1.0.0" }, { "entry", "main.lua" }, { "dependencies", { "not-installed" } } });
+                      {
+                          { "id",           "soft"              },
+                          { "name",         "Soft"              },
+                          { "version",      "1.0.0"             },
+                          { "entry",        "main.lua"          },
+                          { "dependencies", { "not-installed" } }
+    });
 
     plugin_manager manager;
     auto all = manager.get_all_plugins();
@@ -310,7 +356,8 @@ TEST_CASE("plugin_manager: resolves star plugin dependencies and reports unmet s
     /* Backends are ordered dependency-first and unrunnable plugins are dropped. */
     auto backends = manager.get_enabled_backends();
     std::vector<std::string> backend_names;
-    for (const auto& plugin : backends) backend_names.push_back(plugin.plugin_name);
+    for (const auto& plugin : backends)
+        backend_names.push_back(plugin.plugin_name);
     CHECK(std::find(backend_names.begin(), backend_names.end(), "badver") == backend_names.end());
     CHECK(std::find(backend_names.begin(), backend_names.end(), "base") != backend_names.end());
     CHECK(std::find(backend_names.begin(), backend_names.end(), "mid") != backend_names.end());
@@ -325,9 +372,29 @@ TEST_CASE("plugin_manager: remove_unrunnable cascades when a dependency is unava
     temp_plugin_env env;
     reset_enabled_plugins();
 
-    write_star_plugin(env.root(), "base.star", { { "id", "base" }, { "name", "Base" }, { "version", "1.0.0" }, { "entry", "main.lua" } });
-    write_star_plugin(env.root(), "mid.star", { { "id", "mid" }, { "name", "Mid" }, { "version", "1.0.0" }, { "entry", "main.lua" }, { "requires", { "base" } } });
-    write_star_plugin(env.root(), "top.star", { { "id", "top" }, { "name", "Top" }, { "version", "1.0.0" }, { "entry", "main.lua" }, { "requires", { "mid" } } });
+    write_star_plugin(env.root(), "base.star",
+                      {
+                          { "id",      "base"     },
+                          { "name",    "Base"     },
+                          { "version", "1.0.0"    },
+                          { "entry",   "main.lua" }
+    });
+    write_star_plugin(env.root(), "mid.star",
+                      {
+                          { "id",       "mid"      },
+                          { "name",     "Mid"      },
+                          { "version",  "1.0.0"    },
+                          { "entry",    "main.lua" },
+                          { "requires", { "base" } }
+    });
+    write_star_plugin(env.root(), "top.star",
+                      {
+                          { "id",       "top"      },
+                          { "name",     "Top"      },
+                          { "version",  "1.0.0"    },
+                          { "entry",    "main.lua" },
+                          { "requires", { "mid" }  }
+    });
 
     plugin_manager manager;
     auto all = manager.get_all_plugins();
@@ -349,15 +416,27 @@ TEST_CASE("plugin snapshots reuse unchanged entries while old generations remain
 {
     temp_plugin_env env;
     reset_enabled_plugins();
-    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" }, { "version", "1" } });
-    write_loose_plugin(env.root(), "beta", { { "name", "beta" }, { "version", "1" } });
+    write_loose_plugin(env.root(), "alpha",
+                       {
+                           { "name",    "alpha" },
+                           { "version", "1"     }
+    });
+    write_loose_plugin(env.root(), "beta",
+                       {
+                           { "name",    "beta" },
+                           { "version", "1"    }
+    });
     plugin_manager manager;
     const auto first = manager.get_plugin_snapshot();
     REQUIRE(first->size() == 2);
     CHECK(manager.get_plugin_snapshot() == first);
     const auto* old_alpha = first->find("alpha");
     const auto* old_beta = first->find("beta");
-    write_loose_plugin(env.root(), "beta", { { "name", "beta" }, { "version", "changed-and-longer" } });
+    write_loose_plugin(env.root(), "beta",
+                       {
+                           { "name",    "beta"               },
+                           { "version", "changed-and-longer" }
+    });
     const auto second = manager.get_plugin_snapshot();
     REQUIRE(second != first);
     CHECK(second->metadata_revision > first->metadata_revision);
@@ -380,7 +459,11 @@ TEST_CASE("plugin revisions track effective external enabled changes exactly onc
 {
     temp_plugin_env env;
     reset_enabled_plugins();
-    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" }, { "backendType", "lua" } });
+    write_loose_plugin(env.root(), "alpha",
+                       {
+                           { "name",        "alpha" },
+                           { "backendType", "lua"   }
+    });
     plugin_manager manager;
     const auto metadata = manager.get_plugin_snapshot();
     const auto first = manager.get_runtime_snapshot(metadata);
@@ -401,7 +484,11 @@ TEST_CASE("plugin revisions track effective external enabled changes exactly onc
     CHECK(manager.plugins_revision() == revision);
     CHECK(manager.enabled_revision() == enabled_revision);
     CHECK(manager.get_runtime_snapshot(metadata) == enabled);
-    CONFIG.set({ "plugins" }, { { "enabledPlugins", nlohmann::json::array() } });
+    CONFIG.set(
+        {
+            "plugins"
+    },
+        { { "enabledPlugins", nlohmann::json::array() } });
     CHECK_FALSE(manager.is_enabled("alpha"));
     CHECK(manager.plugins_revision() == revision + 1);
     CHECK(manager.get_plugin_snapshot() == metadata);
@@ -411,18 +498,27 @@ TEST_CASE("plugin snapshot root failures preserve only the matching roots data",
 {
     temp_plugin_env env;
     reset_enabled_plugins();
-    write_loose_plugin(env.root(), "alpha", { { "name", "alpha" } });
+    write_loose_plugin(env.root(), "alpha",
+                       {
+                           { "name", "alpha" }
+    });
     plugin_manager manager;
     const auto first = manager.get_plugin_snapshot();
     const auto bad_root = env.root() / "a-file";
-    { std::ofstream file(bad_root); file << "not a directory"; }
+    {
+        std::ofstream file(bad_root);
+        file << "not a directory";
+    }
     temp_plugin_env::set_env("MILLENNIUM__PLUGINS_PATH", bad_root.string());
     CHECK(manager.get_plugin_snapshot()->empty());
     temp_plugin_env::set_env("MILLENNIUM__PLUGINS_PATH", env.root().string());
     CHECK(manager.get_plugin_snapshot() == first);
     const auto moved = env.root().parent_path() / (env.root().filename().string() + "-moved");
     fs::rename(env.root(), moved);
-    { std::ofstream file(env.root()); file << "temporarily inaccessible root"; }
+    {
+        std::ofstream file(env.root());
+        file << "temporarily inaccessible root";
+    }
     CHECK(manager.get_plugin_snapshot() == first);
     fs::remove(env.root());
     fs::rename(moved, env.root());
@@ -433,8 +529,20 @@ TEST_CASE("runtime snapshot caches preserve subset ordering and invalid backend 
 {
     temp_plugin_env env;
     reset_enabled_plugins();
-    write_star_plugin(env.root(), "base.star", { { "id", "base" }, { "name", "Base" }, { "version", "1.0.0" }, { "entry", "main.lua" } });
-    write_star_plugin(env.root(), "leaf.star", { { "id", "leaf" }, { "name", "Leaf" }, { "entry", "main.lua" }, { "requires", { "base" } } });
+    write_star_plugin(env.root(), "base.star",
+                      {
+                          { "id",      "base"     },
+                          { "name",    "Base"     },
+                          { "version", "1.0.0"    },
+                          { "entry",   "main.lua" }
+    });
+    write_star_plugin(env.root(), "leaf.star",
+                      {
+                          { "id",       "leaf"     },
+                          { "name",     "Leaf"     },
+                          { "entry",    "main.lua" },
+                          { "requires", { "base" } }
+    });
     plugin_manager manager;
     manager.set_plugin_enabled("leaf", true);
     const auto metadata = manager.get_plugin_snapshot();
@@ -454,7 +562,11 @@ TEST_CASE("runtime snapshot caches preserve subset ordering and invalid backend 
     CHECK(subset.front().plugin_name == "leaf");
     manager.remove_unrunnable(subset);
     CHECK(subset.empty());
-    write_loose_plugin(env.root(), "broken", { { "name", "broken" }, { "useBackend", "invalid bool" } });
+    write_loose_plugin(env.root(), "broken",
+                       {
+                           { "name",       "broken"       },
+                           { "useBackend", "invalid bool" }
+    });
     manager.set_plugin_enabled("broken", true);
     CHECK_NOTHROW(manager.get_enabled_plugin_names());
     CHECK_THROWS(manager.get_enabled_backends());
@@ -475,8 +587,21 @@ TEST_CASE("offline plugin snapshot and dependency benchmark", "[.benchmark][plug
         for (size_t index = 0; index < count; ++index) {
             const auto name = "plugin-" + std::to_string(index);
             enabled.push_back(name);
-            if (index % 2 == 0) write_loose_plugin(env.root(), name, { { "name", name }, { "backendType", "lua" }, { "description", std::string(1024, 'x') } });
-            else write_star_plugin(env.root(), name + ".star", { { "id", name }, { "name", name }, { "entry", "main.lua" }, { "requires", { enabled[index - 1] } } });
+            if (index % 2 == 0)
+                write_loose_plugin(env.root(), name,
+                                   {
+                                       { "name", name },
+                                       { "backendType", "lua" },
+                                       { "description", std::string(1024, 'x') }
+                });
+            else
+                write_star_plugin(env.root(), name + ".star",
+                                  {
+                                      { "id",       name                   },
+                                      { "name",     name                   },
+                                      { "entry",    "main.lua"             },
+                                      { "requires", { enabled[index - 1] } }
+                });
         }
         CONFIG.set({ "plugins", "enabledPlugins" }, enabled);
         plugin_manager manager;
@@ -498,11 +623,17 @@ TEST_CASE("offline plugin snapshot and dependency benchmark", "[.benchmark][plug
         }
         auto previous = initial;
         for (size_t sample = 0; sample < samples; ++sample) {
-            write_loose_plugin(env.root(), "plugin-0", { { "name", "plugin-0" }, { "backendType", "lua" }, { "version", std::string(sample + 2, 'v') } });
+            write_loose_plugin(env.root(), "plugin-0",
+                               {
+                                   { "name", "plugin-0" },
+                                   { "backendType", "lua" },
+                                   { "version", std::string(sample + 2, 'v') }
+            });
             auto start = std::chrono::steady_clock::now();
             const auto next = manager.get_plugin_snapshot();
             changed.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
-            for (const auto& plugin : *previous) if (next->find(plugin.plugin_name) == &plugin) ++entry_reused;
+            for (const auto& plugin : *previous)
+                if (next->find(plugin.plugin_name) == &plugin) ++entry_reused;
             previous = next;
             manager.set_plugin_enabled("plugin-0", sample % 2 == 0);
             start = std::chrono::steady_clock::now();
@@ -510,8 +641,11 @@ TEST_CASE("offline plugin snapshot and dependency benchmark", "[.benchmark][plug
             enabled_changes.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count());
         }
         std::cout << "layer=C++ plugin snapshots, 50% loose/STAR, plugins=" << count << " samples=" << samples << " no Steam\n";
-        report("snapshot_warm", warm); report("vector_compat_copy", legacy); report("derived_cache_hit", runtime);
-        report("single_manifest_change", changed); report("enabled_derived_rebuild", enabled_changes);
+        report("snapshot_warm", warm);
+        report("vector_compat_copy", legacy);
+        report("derived_cache_hit", runtime);
+        report("single_manifest_change", changed);
+        report("enabled_derived_rebuild", enabled_changes);
         std::cout << "snapshot_reuse=" << reused << "/" << samples << " unchanged_entry_reuse=" << entry_reused << "/" << samples * (count - 1) << "\n";
         CHECK(reused == samples);
         CHECK(entry_reused == samples * (count - 1));

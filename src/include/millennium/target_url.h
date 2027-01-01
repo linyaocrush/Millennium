@@ -6,8 +6,9 @@
 #include <cstdint>
 #include "millennium/http_hooks.h"
 
-class target_url {
-public:
+class target_url
+{
+  public:
     explicit target_url(const std::string& url);
     ~target_url();
 
@@ -23,11 +24,20 @@ public:
 
     static bool is_domain_match(std::string_view host, std::string_view domain);
 
-    const std::string& scheme() const { return m_scheme; }
-    const std::string& host() const { return m_host; }
-    const std::string& raw_url() const { return m_raw_url; }
+    const std::string& scheme() const
+    {
+        return m_scheme;
+    }
+    const std::string& host() const
+    {
+        return m_host;
+    }
+    const std::string& raw_url() const
+    {
+        return m_raw_url;
+    }
 
-private:
+  private:
     bool m_valid = false;
     bool m_network_safe = false;
     bool m_js_safe = false;

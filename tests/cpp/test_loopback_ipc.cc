@@ -9,7 +9,10 @@
 
 using json = nlohmann::json;
 
-std::string platform::environment::get(std::string) { return "."; }
+std::string platform::environment::get(std::string)
+{
+    return ".";
+}
 
 int main()
 {
@@ -33,7 +36,9 @@ int main()
     const std::string large(128 * 1024, 'x');
     auto publish = [&](const char* find)
     {
-        patch_registry_set("test", { { "test", "app.js", find, { { "x", large } } } });
+        patch_registry_set("test", {
+                                       { "test", "app.js", find, { { "x", large } } }
+        });
         patch_update_notifier::instance().notify();
     };
 
@@ -44,8 +49,14 @@ int main()
     // Both frames exceed the socket buffer. The host must read the reply
     // before the Helper can read another list.
     publish("second");
-    reply({ { "type", "patch_event" }, { "event_type", "match" }, { "detail", large } });
-    const json ready{ { "type", "patch_list_ready" } };
+    reply({
+        { "type",       "patch_event" },
+        { "event_type", "match"       },
+        { "detail",     large         }
+    });
+    const json ready{
+        { "type", "patch_list_ready" }
+    };
     reply(ready);
     if (receive().at("patches")[0].at("find") != "second") return 1;
 
@@ -54,9 +65,15 @@ int main()
     {
         std::promise<void> idle;
         auto& recorder = mep::patch_stream_recorder::instance();
-        const int id = recorder.add_listener("test", [&](const auto&) { idle.set_value(); });
+        const int id = recorder.add_listener("test", [&](const auto&)
+        {
+            idle.set_value();
+        });
         reply(ready);
-        reply({ { "type", "patch_event" }, { "event_type", "url_seen" } });
+        reply({
+            { "type",       "patch_event" },
+            { "event_type", "url_seen"    }
+        });
         idle.get_future().wait();
         recorder.remove_listener(id);
     };
@@ -68,7 +85,9 @@ int main()
     if (receive().at("patches")[0].at("find") != "latest") return 1;
 
     // An oversized list gets no reply. The next change must still reach this Helper.
-    patch_registry_set("test", { { "test", "app.js", "too big", { { "x", std::string(8 * 1024 * 1024, 'x') } } } });
+    patch_registry_set("test", {
+                                   { "test", "app.js", "too big", { { "x", std::string(8 * 1024 * 1024, 'x') } } }
+    });
     patch_update_notifier::instance().notify();
     acknowledge();
     publish("recovered");

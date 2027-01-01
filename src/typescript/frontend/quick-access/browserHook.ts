@@ -50,10 +50,10 @@ export class BrowserManagerHook {
 	private async captureBrowserSnapshot() {
 		const targetInfos: any = await ChromeDevToolsProtocol.send('Target.getTargets');
 
-        const browserTarget = targetInfos?.targetInfos?.find((target: any) => target?.url === MainWindowBrowserManager.m_URL);
-        if (!browserTarget) {
-            Logger.Error("Failed to find main browser target")
-        }
+		const browserTarget = targetInfos?.targetInfos?.find((target: any) => target?.url === MainWindowBrowserManager.m_URL);
+		if (!browserTarget) {
+			Logger.Error('Failed to find main browser target');
+		}
 
 		const attachedTarget: any = await ChromeDevToolsProtocol.send('Target.attachToTarget', {
 			targetId: browserTarget?.targetId,

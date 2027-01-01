@@ -53,7 +53,6 @@
 
 #include "millennium/mime_types.h"
 
-
 extern std::atomic<unsigned long long> g_hookedModuleId;
 std::string get_cdp_isolated_ctx_script();
 
@@ -179,8 +178,7 @@ class network_hook_ctl
         bool has_file_stamp = false;
     };
 
-    bool lookup_vfs_cache(const std::string& key, bool has_stamp, uint64_t file_size, int64_t file_mtime, std::string& out_base64,
-                          mime::file_type& out_type) const;
+    bool lookup_vfs_cache(const std::string& key, bool has_stamp, uint64_t file_size, int64_t file_mtime, std::string& out_base64, mime::file_type& out_type) const;
     void store_vfs_cache(const std::string& key, vfs_cache_entry entry);
     void clear_vfs_cache();
 

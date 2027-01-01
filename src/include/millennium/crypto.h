@@ -42,4 +42,4 @@ bool is_encrypted(const std::string& value);
 
 /** Stream a file through SHA-256 and return its lowercase hexadecimal digest. */
 std::string sha256_file(const std::filesystem::path& path);
-}
+} // namespace Crypto

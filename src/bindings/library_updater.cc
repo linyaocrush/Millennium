@@ -172,8 +172,8 @@ std::optional<json> head::library_updater::fetch_updates_from_network()
         /* Do not cache — allow the next call to retry after a transient failure. */
         return json{
             { "themes",      { { "error", e.what() } } },
-            { "plugins",     json::array()              },
-            { "starPlugins", json::array()              }
+            { "plugins",     json::array()             },
+            { "starPlugins", json::array()             }
         };
     }
 }

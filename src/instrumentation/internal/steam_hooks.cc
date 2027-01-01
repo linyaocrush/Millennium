@@ -514,10 +514,12 @@ static std::wstring utf8_to_wide(const std::string& utf8)
 static bool is_hook_blocking_layer(const std::wstring& layer)
 {
     /** the first one is "Disable fullscreen optimizations" */
-    constexpr const wchar_t* blocking_layers[] = { L"DisableDXMaximizedWindowedMode", L"DXAllowModeChangeOnLaunchL", L"DXAllowModeChangeOnLaunchM",
-                                                   L"DXAllowModeChangeOnLaunchH" };
+    constexpr const wchar_t* blocking_layers[] = { L"DisableDXMaximizedWindowedMode", L"DXAllowModeChangeOnLaunchL", L"DXAllowModeChangeOnLaunchM", L"DXAllowModeChangeOnLaunchH" };
 
-    return std::any_of(std::begin(blocking_layers), std::end(blocking_layers), [&](const wchar_t* name) { return _wcsicmp(layer.c_str(), name) == 0; });
+    return std::any_of(std::begin(blocking_layers), std::end(blocking_layers), [&](const wchar_t* name)
+    {
+        return _wcsicmp(layer.c_str(), name) == 0;
+    });
 }
 
 /**
@@ -567,7 +569,8 @@ static std::optional<std::wstring> environment_without_blocking_layers(const std
     const auto copy_block = [&block](const wchar_t* env)
     {
         const wchar_t* end = env;
-        while (*end) end += std::wcslen(end) + 1;
+        while (*end)
+            end += std::wcslen(end) + 1;
         block.assign(env, end);
     };
 
@@ -581,7 +584,8 @@ static std::optional<std::wstring> environment_without_blocking_layers(const std
     } else {
         const char* env = static_cast<const char*>(lpEnvironment);
         const char* end = env;
-        while (*end) end += std::strlen(end) + 1;
+        while (*end)
+            end += std::strlen(end) + 1;
 
         const int size = static_cast<int>(end - env);
         block.resize(static_cast<size_t>(size));

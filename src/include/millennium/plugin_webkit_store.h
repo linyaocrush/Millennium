@@ -24,6 +24,7 @@ class plugin_webkit_store
     void add(const item& webkit_item);
     bool remove(const item& webkit_item);
     void clear();
+
   private:
     struct impl;
     std::unique_ptr<impl> m_impl;

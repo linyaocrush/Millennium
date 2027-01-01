@@ -13,4 +13,6 @@ export interface BBCodeParserProps {
 
 /** @component React Components */
 export const BBCodeParser = (nativeInternal('BBCodeParser') ??
-	findModuleExport((e: Export) => typeof e === 'function' && sourceOf(e).includes('ElementAccumulator') && sourceOf(e).includes('parser.ParseBBCode'))) as FC<BBCodeParserProps>;
+	findModuleExport(
+		(e: Export) => typeof e === 'function' && sourceOf(e).includes('ElementAccumulator') && sourceOf(e).includes('parser.ParseBBCode'),
+	)) as FC<BBCodeParserProps>;

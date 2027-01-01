@@ -21,7 +21,9 @@ class Bootstrap {
 	init(versionToken: string) {
 		try {
 			if (startupTracingEnabled()) (window as any).__millennium_startup_mark__ = traceStartup;
-		} catch { /* Diagnostic property access must not affect startup. */ }
+		} catch {
+			/* Diagnostic property access must not affect startup. */
+		}
 		traceStartup('sdk_bootstrap');
 		this.millenniumVersionToken = versionToken;
 

@@ -17,4 +17,5 @@ export interface MarqueeProps {
 }
 
 /** @component React Components */
-export const Marquee: FC<MarqueeProps> = nativeInternal('Marquee') ?? findModuleExport((e: Export) => sourceOf(e).includes('.Marquee') && sourceOf(e).includes('--fade-length'));
+export const Marquee: FC<MarqueeProps> =
+	nativeInternal('Marquee') ?? findModuleExport((e: Export) => sourceOf(e).includes('.Marquee') && sourceOf(e).includes('--fade-length'));

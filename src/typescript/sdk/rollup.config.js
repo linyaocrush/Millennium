@@ -74,10 +74,7 @@ export default {
 				for (const [fileName, chunk] of Object.entries(bundle)) {
 					if (chunk.type === 'chunk' && chunk.code) {
 						const absMapPath = path.resolve(outDir, fileName + '.map').replace(/\\/g, '/');
-						chunk.code = chunk.code.replace(
-							/\/\/# sourceMappingURL=\S+\s*$/,
-							`//# sourceMappingURL=file:///${absMapPath}`,
-						);
+						chunk.code = chunk.code.replace(/\/\/# sourceMappingURL=\S+\s*$/, `//# sourceMappingURL=file:///${absMapPath}`);
 					}
 				}
 			},

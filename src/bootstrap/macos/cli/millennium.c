@@ -42,7 +42,8 @@
 extern NDR_record_t NDR_record;
 
 #pragma pack(4)
-typedef struct {
+typedef struct
+{
     mach_msg_header_t Head;
     mach_msg_body_t body;
     mach_msg_port_descriptor_t thread;
@@ -104,7 +105,7 @@ static void drop_debug_marker(const char* steam_path)
     snprintf(dir, sizeof(dir), "%s", steam_path);
     char marker[PATH_MAX];
     snprintf(marker, sizeof(marker), "%s/%s", dirname(dir), DEBUG_MARKER);
-    unlink(marker);  // keep Steam's TCP debug port closed
+    unlink(marker); // keep Steam's TCP debug port closed
 }
 
 #if defined(__aarch64__)
@@ -118,7 +119,7 @@ static void drop_debug_marker(const char* steam_path)
 // faults into the exception port and lets load_into reap the thread.
 static kern_return_t start_loader_thread(task_t task, thread_act_t th, void* spawn, void* dlopen_fn, mach_vm_address_t path, mach_vm_address_t stack_top)
 {
-    const uint64_t tid_slot = path + 0x800;  // scratch space in the path's page
+    const uint64_t tid_slot = path + 0x800; // scratch space in the path's page
 #if defined(__aarch64__)
     (void)task;
     arm_thread_state64_t state;
@@ -173,8 +174,7 @@ static int load_into(pid_t pid, const char* dylib)
     mach_port_t task = MACH_PORT_NULL;
     kern_return_t kr = task_for_pid(mach_task_self(), pid, &task);
     if (kr != KERN_SUCCESS) {
-        fprintf(stderr, "millennium: task_for_pid(%d) failed: %s — is the binary signed with cs.debugger?\n",
-                pid, mach_error_string(kr));
+        fprintf(stderr, "millennium: task_for_pid(%d) failed: %s — is the binary signed with cs.debugger?\n", pid, mach_error_string(kr));
         return 1;
     }
 
@@ -200,8 +200,7 @@ static int load_into(pid_t pid, const char* dylib)
 
     mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &exc);
     mach_port_insert_right(mach_task_self(), exc, exc, MACH_MSG_TYPE_MAKE_SEND);
-    thread_set_exception_ports(th, EXC_MASK_BAD_ACCESS | EXC_MASK_BAD_INSTRUCTION, exc,
-                               EXCEPTION_DEFAULT | MACH_EXCEPTION_CODES, THREAD_FLAVOR);
+    thread_set_exception_ports(th, EXC_MASK_BAD_ACCESS | EXC_MASK_BAD_INSTRUCTION, exc, EXCEPTION_DEFAULT | MACH_EXCEPTION_CODES, THREAD_FLAVOR);
 
     kr = start_loader_thread(task, th, (void*)pthread_create_from_mach_thread, (void*)dlopen, path_region, (stack + 0x200000 - 0x1000) & ~0xFULL);
     if (kr != KERN_SUCCESS) {
@@ -273,11 +272,7 @@ static void on_steam_launch(pid_t pid)
 }
 
 static const char* kPayload[] = {
-    "libmillennium.dylib",
-    "libmillennium_bootstrap.dylib",
-    "libmillennium_child_hook.dylib",
-    "libmillennium_hhx64.dylib",
-    "millennium",
+    "libmillennium.dylib", "libmillennium_bootstrap.dylib", "libmillennium_child_hook.dylib", "libmillennium_hhx64.dylib", "millennium",
 };
 
 static int is_luavm(const char* name)
@@ -341,12 +336,14 @@ static int payload_hash(const char* from, char list[][NAME_MAX + 1], size_t n, c
         }
         CC_SHA256_Update(&ctx, list[i], (CC_LONG)strlen(list[i]) + 1);
         size_t got;
-        while ((got = fread(buf, 1, sizeof(buf), f)) > 0) CC_SHA256_Update(&ctx, buf, (CC_LONG)got);
+        while ((got = fread(buf, 1, sizeof(buf), f)) > 0)
+            CC_SHA256_Update(&ctx, buf, (CC_LONG)got);
         fclose(f);
     }
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256_Final(digest, &ctx);
-    for (int i = 0; i < 8; i++) snprintf(out + i * 2, 3, "%02x", digest[i]);
+    for (int i = 0; i < 8; i++)
+        snprintf(out + i * 2, 3, "%02x", digest[i]);
     return 0;
 }
 
@@ -368,8 +365,7 @@ static void prune(const char* runtime, const char* keep)
     if (!d) return;
     struct dirent* e;
     while ((e = readdir(d))) {
-        int stale = (strncmp(e->d_name, "release-", 8) == 0 && strcmp(e->d_name, keep) != 0) ||
-                    strncmp(e->d_name, ".stage.", 7) == 0 || strncmp(e->d_name, ".current.", 9) == 0;
+        int stale = (strncmp(e->d_name, "release-", 8) == 0 && strcmp(e->d_name, keep) != 0) || strncmp(e->d_name, ".stage.", 7) == 0 || strncmp(e->d_name, ".current.", 9) == 0;
         if (!stale) continue;
         char path[PATH_MAX];
         snprintf(path, sizeof(path), "%s/%s", runtime, e->d_name);
@@ -541,8 +537,7 @@ static int cmd_uninstall(void)
     char cli[PATH_MAX], link[PATH_MAX];
     snprintf(cli, sizeof(cli), "%s/current/millennium", runtime);
     const ssize_t len = readlink(PATH_LINK, link, sizeof(link) - 1);
-    if (len >= 0 && (link[len] = '\0', strcmp(link, cli) == 0) && unlink(PATH_LINK) != 0)
-        fprintf(stderr, "millennium: run `sudo rm %s` to remove the command\n", PATH_LINK);
+    if (len >= 0 && (link[len] = '\0', strcmp(link, cli) == 0) && unlink(PATH_LINK) != 0) fprintf(stderr, "millennium: run `sudo rm %s` to remove the command\n", PATH_LINK);
     if (lock >= 0) {
         remove_tree(runtime);
         close(lock);
@@ -553,20 +548,19 @@ static int cmd_uninstall(void)
 
 static int usage(void)
 {
-    fprintf(stderr,
-            "usage: millennium <command>\n"
-            "  install [--from DIR] stage the runtime and register autostart\n"
-            "  setup [--from DIR]   stage the runtime\n"
-            "  load                 request a load into Steam\n"
-            "  watch                watch Steam launches and exits\n"
-            "  status               show runtime + Steam state\n"
-            "  uninstall            remove the staged runtime + autostart\n");
+    fprintf(stderr, "usage: millennium <command>\n"
+                    "  install [--from DIR] stage the runtime and register autostart\n"
+                    "  setup [--from DIR]   stage the runtime\n"
+                    "  load                 request a load into Steam\n"
+                    "  watch                watch Steam launches and exits\n"
+                    "  status               show runtime + Steam state\n"
+                    "  uninstall            remove the staged runtime + autostart\n");
     return 2;
 }
 
 int main(int argc, char** argv)
 {
-    setlinebuf(stdout);  // keep progress lines in order with errors when piped
+    setlinebuf(stdout); // keep progress lines in order with errors when piped
     if (argc < 2) return usage();
     const char* cmd = argv[1];
     if (strcmp(cmd, "install") == 0 || strcmp(cmd, "setup") == 0) {

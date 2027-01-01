@@ -257,7 +257,8 @@ static size_t json_msgpack_size_estimate(const json& value)
     if (value.is_string()) return value.get_ref<const std::string&>().size() + 5;
     if (value.is_array()) {
         size_t size = 5;
-        for (const auto& item : value) size += json_msgpack_size_estimate(item);
+        for (const auto& item : value)
+            size += json_msgpack_size_estimate(item);
         return size;
     }
     if (value.is_object()) {
@@ -679,7 +680,9 @@ int main(int argc, char* argv[])
 
 #if defined(__linux__)
     g_expected_ppid = getppid();
-    struct sigaction sa{};
+    struct sigaction sa
+    {
+    };
     sa.sa_handler = handle_parent_death_signal;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESTART;

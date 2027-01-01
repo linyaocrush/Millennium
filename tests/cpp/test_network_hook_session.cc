@@ -44,19 +44,28 @@ struct mock_cdp_env
         });
     }
 
-    ~mock_cdp_env() { client->shutdown(); }
+    ~mock_cdp_env()
+    {
+        client->shutdown();
+    }
 
     bool wait_until(std::function<bool(const std::vector<json>&)> predicate, std::chrono::milliseconds timeout = 2s)
     {
         std::unique_lock<std::mutex> lock(mtx);
-        return cv.wait_for(lock, timeout, [&]() { return predicate(sent); });
+        return cv.wait_for(lock, timeout, [&]()
+        {
+            return predicate(sent);
+        });
     }
 };
 
 struct cdp_shutdown_guard
 {
     std::shared_ptr<cdp_client> cdp;
-    ~cdp_shutdown_guard() { cdp->shutdown(); }
+    ~cdp_shutdown_guard()
+    {
+        cdp->shutdown();
+    }
 };
 } // namespace
 
@@ -68,15 +77,24 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
         const std::string method = msg.value("method", "");
         const int id = msg.value("id", 0);
         if (method == "Fetch.enable") {
-            cdp.handle_message(json{ { "id", id }, { "result", json::object() } }.dump());
+            cdp.handle_message(json{
+                { "id",     id             },
+                { "result", json::object() }
+            }
+                                   .dump());
         } else if (method == "Fetch.getResponseBody") {
             if (fail_body_read.load()) {
-                cdp.handle_message(json{ { "id", id }, { "error", { { "code", -32000 }, { "message", "body unavailable" } } } }.dump());
+                cdp.handle_message(json{
+                    { "id",    id                                                        },
+                    { "error", { { "code", -32000 }, { "message", "body unavailable" } } }
+                }
+                                       .dump());
             } else {
                 cdp.handle_message(json{
-                    { "id", id },
+                    { "id",     id                                                                                                          },
                     { "result", { { "body", "<html><head><title>Steam</title></head><body>ok</body></html>" }, { "base64Encoded", false } } }
-                }.dump());
+                }
+                                       .dump());
             }
         }
     });
@@ -84,7 +102,10 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
     network_hook_ctl hooks(nullptr);
     cdp_shutdown_guard shutdown_before_hooks{ env.client };
     hooks.set_cdp_client(env.client);
-    hooks.register_virtual_resource("https://millennium.ftp/test-token/millennium.js", []() { return "export default {};"; });
+    hooks.register_virtual_resource("https://millennium.ftp/test-token/millennium.js", []()
+    {
+        return "export default {};";
+    });
     hooks.add_hook({ "Steam-Enhanced/core/core.js", std::regex("https://(store|checkout)\\.steampowered\\.com/.*"), network_hook_ctl::JAVASCRIPT });
     hooks.add_hook({ "Steam-Enhanced/web/checkout/page.css", std::regex("https://checkout\\.steampowered\\.com/.*"), network_hook_ctl::STYLESHEET });
     hooks.init();
@@ -103,10 +124,11 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
 
     for (const char* sid : { "sess-store", "sess-community" }) {
         env.client->handle_message(json{
-            { "method", "Fetch.requestPaused" },
-            { "sessionId", sid },
-            { "params", { { "requestId", "shared-req-1" }, { "request", { { "url", "https://millennium.ftp/test-token/millennium.js" } } }, { "resourceType", "Script" } } }
-        }.dump());
+            { "method",    "Fetch.requestPaused"                                                                                                                              },
+            { "sessionId", sid                                                                                                                                                },
+            { "params",    { { "requestId", "shared-req-1" }, { "request", { { "url", "https://millennium.ftp/test-token/millennium.js" } } }, { "resourceType", "Script" } } }
+        }
+                                       .dump());
     }
 
     REQUIRE(env.wait_until([](const std::vector<json>& msgs)
@@ -122,12 +144,16 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
 
     // 2. Checkout document injects CSS only (never JS) on the originating session
     env.client->handle_message(json{
-        { "method", "Fetch.requestPaused" },
-        { "sessionId", "sess-store" },
-        { "params", {
-            { "requestId", "req-checkout" }, { "request", { { "url", "https://checkout.steampowered.com/cart/" } } },
-            { "resourceType", "Document" }, { "responseStatusCode", 200 }, { "responseStatusText", "OK" }, { "responseHeaders", json::array() }
-        } }
+        { "method",    "Fetch.requestPaused" },
+        { "sessionId", "sess-store"          },
+        { "params",
+         { { "requestId", "req-checkout" },
+            { "request", { { "url", "https://checkout.steampowered.com/cart/" } } },
+            { "resourceType", "Document" },
+            { "responseStatusCode", 200 },
+            { "responseStatusText", "OK" },
+            { "responseHeaders",
+              json::array() } }              }
     }.dump());
 
     REQUIRE(env.wait_until([](const std::vector<json>& msgs)
@@ -135,8 +161,7 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
         for (const auto& msg : msgs) {
             if (msg.value("method", "") != "Fetch.fulfillRequest" || msg["params"].value("requestId", "") != "req-checkout") continue;
             const std::string decoded = Base64Decode(msg["params"].value("body", ""));
-            return msg.value("sessionId", "") == "sess-store" &&
-                   decoded.find("Steam-Enhanced/web/checkout/page.css") != std::string::npos &&
+            return msg.value("sessionId", "") == "sess-store" && decoded.find("Steam-Enhanced/web/checkout/page.css") != std::string::npos &&
                    decoded.find("Steam-Enhanced/core/core.js") == std::string::npos;
         }
         return false;
@@ -144,8 +169,13 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
 
     // 3. A refused request is answered on the session it came from
     env.client->handle_message(json{
-        { "method", "Fetch.requestPaused" }, { "sessionId", "sess-store" },
-        { "params", { { "requestId", "req-refused" }, { "request", { { "url", "https://millennium.ftp/test-token/millennium.js" }, { "headers", { { "Origin", "https://example.com" } } } } }, { "resourceType", "Script" } } }
+        { "method",    "Fetch.requestPaused" },
+        { "sessionId", "sess-store"          },
+        { "params",
+         { { "requestId", "req-refused" },
+            { "request", { { "url", "https://millennium.ftp/test-token/millennium.js" }, { "headers", { { "Origin", "https://example.com" } } } } },
+            { "resourceType",
+              "Script" } }                   }
     }.dump());
 
     REQUIRE(env.wait_until([](const std::vector<json>& msgs)
@@ -160,20 +190,48 @@ TEST_CASE("network_hook_ctl routes session-scoped Fetch commands and handles err
     // 4. Body-read failure, network error, redirect, and browser-level (root) events resume cleanly
     fail_body_read.store(true);
     env.client->handle_message(json{
-        { "method", "Fetch.requestPaused" }, { "sessionId", "sess-store" },
-        { "params", { { "requestId", "req-body-err" }, { "request", { { "url", "https://store.steampowered.com/" } } }, { "resourceType", "Document" }, { "responseStatusCode", 200 }, { "responseStatusText", "OK" }, { "responseHeaders", json::array() } } }
+        { "method",    "Fetch.requestPaused" },
+        { "sessionId", "sess-store"          },
+        { "params",
+         { { "requestId", "req-body-err" },
+            { "request", { { "url", "https://store.steampowered.com/" } } },
+            { "resourceType", "Document" },
+            { "responseStatusCode", 200 },
+            { "responseStatusText", "OK" },
+            { "responseHeaders",
+              json::array() } }              }
     }.dump());
     env.client->handle_message(json{
-        { "method", "Fetch.requestPaused" }, { "sessionId", "sess-store" },
-        { "params", { { "requestId", "req-net-err" }, { "request", { { "url", "https://store.steampowered.com/" } } }, { "resourceType", "Document" }, { "responseErrorReason", "InternetDisconnected" } } }
-    }.dump());
+        { "method",    "Fetch.requestPaused"                    },
+        { "sessionId", "sess-store"                             },
+        { "params",
+         { { "requestId", "req-net-err" },
+            { "request", { { "url", "https://store.steampowered.com/" } } },
+            { "resourceType", "Document" },
+            { "responseErrorReason", "InternetDisconnected" } } }
+    }
+                                   .dump());
     env.client->handle_message(json{
-        { "method", "Fetch.requestPaused" }, { "sessionId", "sess-store" },
-        { "params", { { "requestId", "req-redir" }, { "request", { { "url", "https://store.steampowered.com/" } } }, { "resourceType", "Document" }, { "responseStatusCode", 302 }, { "responseStatusText", "Found" } } }
+        { "method",    "Fetch.requestPaused" },
+        { "sessionId", "sess-store"          },
+        { "params",
+         { { "requestId", "req-redir" },
+            { "request", { { "url", "https://store.steampowered.com/" } } },
+            { "resourceType", "Document" },
+            { "responseStatusCode", 302 },
+            { "responseStatusText",
+              "Found" } }                    }
     }.dump());
     env.client->handle_message(json{
         { "method", "Fetch.requestPaused" },
-        { "params", { { "requestId", "req-root-1" }, { "request", { { "url", "https://steamcommunity.com/" } } }, { "resourceType", "Document" }, { "responseStatusCode", 200 }, { "responseStatusText", "OK" }, { "responseHeaders", json::array() } } }
+        { "params",
+         { { "requestId", "req-root-1" },
+            { "request", { { "url", "https://steamcommunity.com/" } } },
+            { "resourceType", "Document" },
+            { "responseStatusCode", 200 },
+            { "responseStatusText", "OK" },
+            { "responseHeaders",
+              json::array() } }           }
     }.dump());
 
     REQUIRE(env.wait_until([](const std::vector<json>& msgs)
@@ -204,21 +262,51 @@ TEST_CASE("webkit_world_mgr manages macOS session Fetch across attach, retry, na
         const int id = msg.value("id", 0);
         if (method == "Target.attachToTarget") {
             const std::string new_sid = "sess-" + std::to_string(++attach_counter);
-            cdp.handle_message(json{ { "id", id }, { "result", { { "sessionId", new_sid } } } }.dump());
+            cdp.handle_message(json{
+                { "id",     id                           },
+                { "result", { { "sessionId", new_sid } } }
+            }
+                                   .dump());
         } else if (method == "Page.getFrameTree") {
-            json frame = { { "id", "frame-" + sid } };
+            json frame = {
+                { "id", "frame-" + sid }
+            };
             if (sid == "sess-nested") frame["parentId"] = "frame-parent";
-            cdp.handle_message(json{ { "id", id }, { "result", { { "frameTree", { { "frame", frame } } } } } }.dump());
+            cdp.handle_message(json{
+                { "id",     id                                          },
+                { "result", { { "frameTree", { { "frame", frame } } } } }
+            }
+                                   .dump());
         } else if (method == "Fetch.enable" && msg.contains("sessionId") && fail_first_fetch_enable.exchange(false)) {
-            cdp.handle_message(json{ { "id", id }, { "error", { { "code", -32000 }, { "message", "Fetch enable failed" } } } }.dump());
+            cdp.handle_message(json{
+                { "id",    id                                                           },
+                { "error", { { "code", -32000 }, { "message", "Fetch enable failed" } } }
+            }
+                                   .dump());
         } else if (method == "Page.createIsolatedWorld") {
-            cdp.handle_message(json{ { "id", id }, { "result", { { "executionContextId", 1 } } } }.dump());
+            cdp.handle_message(json{
+                { "id",     id                              },
+                { "result", { { "executionContextId", 1 } } }
+            }
+                                   .dump());
         } else if (method == "Target.getTargetInfo") {
-            cdp.handle_message(json{ { "id", id }, { "result", { { "targetInfo", { { "targetId", msg["params"]["targetId"] } } } } } }.dump());
+            cdp.handle_message(json{
+                { "id",     id                                                                  },
+                { "result", { { "targetInfo", { { "targetId", msg["params"]["targetId"] } } } } }
+            }
+                                   .dump());
         } else if (method == "Page.addScriptToEvaluateOnNewDocument") {
-            cdp.handle_message(json{ { "id", id }, { "result", { { "identifier", "script-" + sid } } } }.dump());
+            cdp.handle_message(json{
+                { "id",     id                                    },
+                { "result", { { "identifier", "script-" + sid } } }
+            }
+                                   .dump());
         } else if (id > 0) {
-            cdp.handle_message(json{ { "id", id }, { "result", json::object() } }.dump());
+            cdp.handle_message(json{
+                { "id",     id             },
+                { "result", json::object() }
+            }
+                                   .dump());
         }
     });
 
@@ -235,9 +323,10 @@ TEST_CASE("webkit_world_mgr manages macOS session Fetch across attach, retry, na
     auto emit_target = [&](const char* method, const char* tid, const char* url)
     {
         env.client->handle_message(json{
-            { "method", method },
+            { "method", method                                                                                      },
             { "params", { { "targetInfo", { { "targetId", tid }, { "url", url }, { "canAccessOpener", false } } } } }
-        }.dump());
+        }
+                                       .dump());
     };
 
     // 1. Failed Fetch.enable detaches sess-1 without reloading; retry attaches sess-2 with getFrameTree -> Fetch.enable -> reload
@@ -251,7 +340,8 @@ TEST_CASE("webkit_world_mgr manages macOS session Fetch across attach, retry, na
     }));
     {
         std::lock_guard<std::mutex> lock(env.mtx);
-        for (const auto& msg : env.sent) REQUIRE_FALSE(msg.value("method", "") == "Page.reload");
+        for (const auto& msg : env.sent)
+            REQUIRE_FALSE(msg.value("method", "") == "Page.reload");
     }
 
     emit_target("Target.targetInfoChanged", "target-store", "https://store.steampowered.com/");
@@ -281,7 +371,8 @@ TEST_CASE("webkit_world_mgr manages macOS session Fetch across attach, retry, na
     }));
 
     // 3. The session, and Fetch with it, survives navigating to checkout, loopback, an external page and back
-    for (const char* url : { "https://checkout.steampowered.com/cart/", "https://steamloopback.host/index.html", "https://example.com/page", "https://store.steampowered.com/app/400" }) {
+    for (const char* url :
+         { "https://checkout.steampowered.com/cart/", "https://steamloopback.host/index.html", "https://example.com/page", "https://store.steampowered.com/app/400" }) {
         emit_target("Target.targetInfoChanged", "target-store", url);
     }
     REQUIRE(env.wait_until([](const std::vector<json>& msgs)

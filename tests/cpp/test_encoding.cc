@@ -8,15 +8,26 @@ namespace
 {
 class grouped_numbers : public std::numpunct<char>
 {
-    std::string do_grouping() const override { return "\3"; }
-    char do_thousands_sep() const override { return ','; }
+    std::string do_grouping() const override
+    {
+        return "\3";
+    }
+    char do_thousands_sep() const override
+    {
+        return ',';
+    }
 };
 
 struct locale_restore
 {
     std::locale previous;
-    explicit locale_restore(const std::locale& replacement) : previous(std::locale::global(replacement)) {}
-    ~locale_restore() { std::locale::global(previous); }
+    explicit locale_restore(const std::locale& replacement) : previous(std::locale::global(replacement))
+    {
+    }
+    ~locale_restore()
+    {
+        std::locale::global(previous);
+    }
 };
 
 bool is_hex_digit(char value)
@@ -33,7 +44,7 @@ bool is_uuid_v4(const std::string& value)
     }
     return value[14] == '4' && (value[19] == '8' || value[19] == '9' || value[19] == 'a' || value[19] == 'b');
 }
-}
+} // namespace
 
 TEST_CASE("GenerateUUID produces version 4 identifiers", "[encoding][uuid]")
 {
@@ -50,7 +61,8 @@ TEST_CASE("GenerateUUID ignores the global locale", "[encoding][uuid]")
     identifiers.reserve(128);
     {
         locale_restore restore(std::locale(std::locale::classic(), new grouped_numbers));
-        for (int index = 0; index < 128; ++index) identifiers.push_back(GenerateUUID());
+        for (int index = 0; index < 128; ++index)
+            identifiers.push_back(GenerateUUID());
     }
 
     for (const std::string& uuid : identifiers) {

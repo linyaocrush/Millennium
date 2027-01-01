@@ -37,13 +37,13 @@ nlohmann::json new_get_colors()
     return head::css_parser::generate_theme_colors_css(CONFIG.get({ "themes", "themeColors", "benchmark" }));
 }
 
-template <typename Before, typename After>
-void compare(const std::string& label, size_t iterations, Before before, After after)
+template <typename Before, typename After> void compare(const std::string& label, size_t iterations, Before before, After after)
 {
     const auto measure = [&](const auto& operation)
     {
         const auto started = std::chrono::steady_clock::now();
-        for (size_t iteration = 0; iteration < iterations; ++iteration) checksum += operation();
+        for (size_t iteration = 0; iteration < iterations; ++iteration)
+            checksum += operation();
         return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - started).count() / static_cast<double>(iterations);
     };
     for (size_t warmup = 0; warmup < 5; ++warmup) {
@@ -61,9 +61,11 @@ void compare(const std::string& label, size_t iterations, Before before, After a
         }
     }
     std::cout << label << " iterations=" << iterations << " samples_us before=[";
-    for (const auto sample : old_samples) std::cout << sample << ',';
+    for (const auto sample : old_samples)
+        std::cout << sample << ',';
     std::cout << "] after=[";
-    for (const auto sample : new_samples) std::cout << sample << ',';
+    for (const auto sample : new_samples)
+        std::cout << sample << ',';
     std::sort(old_samples.begin(), old_samples.end());
     std::sort(new_samples.begin(), new_samples.end());
     std::cout << "] median/p95 before=" << old_samples[15] << '/' << old_samples[29] << "us after=" << new_samples[15] << '/' << new_samples[29] << "us\n";
@@ -85,20 +87,32 @@ int main()
         std::cout << "5 warmups, 31 alternating samples; real CONFIG get + JSON snapshot + C ABI packing/render/copy/free + JSON string. No HTTP/CEF/Steam.\n";
         for (const size_t count : { size_t(0), size_t(8), size_t(128), size_t(1024) }) {
             auto colors = nlohmann::json::object();
-            for (size_t index = 0; index < count; ++index) colors[std::format("--color-{:04}", index)] = "rgba(20, 40, 60, 0.75)";
+            for (size_t index = 0; index < count; ++index)
+                colors[std::format("--color-{:04}", index)] = "rgba(20, 40, 60, 0.75)";
             config.set({ "themes", "themeColors", "benchmark" }, colors, true);
             if (old_get_colors() != new_get_colors()) throw std::runtime_error("theme color output mismatch");
             compare(std::format("theme-colors count={}", count), count <= 8 ? 1000 : 100,
-                    [] { return old_get_colors().get_ref<const std::string&>().size(); },
-                    [] { return new_get_colors().get_ref<const std::string&>().size(); });
+                    []
+            {
+                return old_get_colors().get_ref<const std::string&>().size();
+            }, []
+            {
+                return new_get_colors().get_ref<const std::string&>().size();
+            });
         }
         // Candidate audit: compare the existing in-place merge against only the
         // input serialization required by a JSON ABI. Parsing/output are extra.
         const auto defaults = head::get_default_config();
         auto current = defaults;
         compare("default-config existing merge vs JSON-input-serialization lower-bound", 1000,
-                [&] { config.merge_default_config(current, defaults, ""); return current.size(); },
-                [&] { return current.dump().size() + defaults.dump().size(); });
+                [&]
+        {
+            config.merge_default_config(current, defaults, "");
+            return current.size();
+        }, [&]
+        {
+            return current.dump().size() + defaults.dump().size();
+        });
         if (checksum == 0) throw std::runtime_error("benchmark produced no output");
         std::filesystem::remove_all(config_root);
         return 0;

@@ -46,16 +46,11 @@ struct task_holder
 void task_invoke(void* userdata)
 {
     auto* holder = static_cast<task_holder*>(userdata);
-    try
-    {
+    try {
         if (holder->fn) holder->fn();
-    }
-    catch (const std::exception& ex)
-    {
+    } catch (const std::exception& ex) {
         logger.log(std::string("ThreadPool worker exception: ") + ex.what());
-    }
-    catch (...)
-    {
+    } catch (...) {
         logger.log("ThreadPool worker exception: unknown");
     }
 }
@@ -74,16 +69,14 @@ struct thread_pool::impl
 thread_pool::thread_pool(size_t numThreads) : m_impl(std::make_unique<impl>())
 {
     m_impl->handle = m_thread_pool_create(numThreads);
-    if (m_impl->handle == nullptr)
-    {
+    if (m_impl->handle == nullptr) {
         throw std::system_error(std::make_error_code(std::errc::resource_unavailable_try_again), "thread_pool: failed to start worker threads");
     }
 }
 
 thread_pool::~thread_pool()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_thread_pool_destroy(m_impl->handle);
         m_impl->handle = nullptr;
     }
@@ -91,16 +84,14 @@ thread_pool::~thread_pool()
 
 void thread_pool::shutdown()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_thread_pool_shutdown(m_impl->handle);
     }
 }
 
 void thread_pool::enqueue(std::function<void()> f)
 {
-    if (!m_impl || m_impl->handle == nullptr)
-    {
+    if (!m_impl || m_impl->handle == nullptr) {
         return;
     }
     auto* holder = new task_holder();

@@ -32,7 +32,7 @@
 #include <mutex>
 #include <unordered_map>
 
-static std::mutex                                         g_mu;
+static std::mutex g_mu;
 static std::unordered_map<std::string, std::vector<PatchEntry>> g_patches;
 
 void patch_registry_set(const std::string& plugin, std::vector<PatchEntry> patches)
@@ -50,14 +50,17 @@ void patch_registry_remove(const std::string& plugin)
 nlohmann::json patch_registry_to_json()
 {
     using json = nlohmann::json;
-    json list  = json::array();
+    json list = json::array();
 
     std::lock_guard<std::mutex> lock(g_mu);
     for (const auto& [plugin, entries] : g_patches) {
         for (const auto& e : entries) {
             json transforms = json::array();
             for (const auto& t : e.transforms) {
-                transforms.push_back({ { "match", t.match }, { "replace", t.replace } });
+                transforms.push_back({
+                    { "match",   t.match   },
+                    { "replace", t.replace }
+                });
             }
             list.push_back({
                 { "plugin",     e.plugin              },

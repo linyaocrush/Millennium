@@ -164,10 +164,7 @@ export class RenderPluginComponent extends Component<PluginComponentProps, Rende
 			return {
 				type: TooltipType.Warning,
 				content: (
-					<DesktopTooltip
-						toolTipContent={formatString(locale.pluginRequirementsTooltip, unmetRequirements.join(', '))}
-						direction="top"
-					>
+					<DesktopTooltip toolTipContent={formatString(locale.pluginRequirementsTooltip, unmetRequirements.join(', '))} direction="top">
 						<IconsModule.ExclamationPoint color="#ffc82c" />
 					</DesktopTooltip>
 				),

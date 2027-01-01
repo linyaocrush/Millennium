@@ -21,7 +21,8 @@ class sdk_ready_bus
     int add_listener(listener_fn fn, bool replay_last = true);
     void remove_listener(int id);
     std::optional<sdk_ready_event> get_last() const;
+
   private:
     sdk_ready_bus() = default;
 };
-}
+} // namespace mep

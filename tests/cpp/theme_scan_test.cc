@@ -17,7 +17,7 @@ namespace fs = std::filesystem;
 std::string utf8(const fs::path& path)
 {
     const auto text = path.generic_u8string();
-    return {reinterpret_cast<const char*>(text.data()), text.size()};
+    return { reinterpret_cast<const char*>(text.data()), text.size() };
 }
 
 struct theme_fixture
@@ -57,9 +57,9 @@ struct theme_fixture
 
 std::string native(const MThemeScanEntry& row)
 {
-    return {reinterpret_cast<const char*>(row.native_data), row.native_len};
+    return { reinterpret_cast<const char*>(row.native_data), row.native_len };
 }
-}
+} // namespace
 
 TEST_CASE("Rust theme scanner preserves UTF-8 names, stable ordering and original skin member order", "[theme_scan]")
 {
@@ -108,11 +108,22 @@ TEST_CASE("Rust theme scanner preserves UTF-8 names, stable ordering and origina
 TEST_CASE("Rust theme validation matches nlohmann JSON acceptance", "[theme_scan]")
 {
     theme_fixture fixture;
-    const std::vector<std::string> cases{
-        R"({"second":2,"first":[true,null,-1.5e3]})", "true", "null", "[]", "{} trailing", "{broken}", "[1,]", "1e99999", "1e-99999",
-        R"("\ud83d\ude00")", R"("\ud800")", R"("\udc00")", R"("\\ud800")", std::string("\xef\xbb\xbf") + "{}", std::string("\"\xff\"", 3),
-        std::string(1000, '[') + "0" + std::string(1000, ']')
-    };
+    const std::vector<std::string> cases{ R"({"second":2,"first":[true,null,-1.5e3]})",
+                                          "true",
+                                          "null",
+                                          "[]",
+                                          "{} trailing",
+                                          "{broken}",
+                                          "[1,]",
+                                          "1e99999",
+                                          "1e-99999",
+                                          R"("\ud83d\ude00")",
+                                          R"("\ud800")",
+                                          R"("\udc00")",
+                                          R"("\\ud800")",
+                                          std::string("\xef\xbb\xbf") + "{}",
+                                          std::string("\"\xff\"", 3),
+                                          std::string(1000, '[') + "0" + std::string(1000, ']') };
     const auto path = utf8(fixture.root / "theme" / "skin.json");
     for (const auto& json : cases) {
         CAPTURE(json);
@@ -131,7 +142,7 @@ TEST_CASE("Rust theme names keep native filesystem ordering across incremental s
     const std::string supplementary = "\xF0\x9F\x98\x80";
     fixture.write(bmp, "{}");
     fixture.write(supplementary, "{}");
-    std::vector<fs::path> expected{fs::u8path(bmp), fs::u8path(supplementary)};
+    std::vector<fs::path> expected{ fs::u8path(bmp), fs::u8path(supplementary) };
     std::sort(expected.begin(), expected.end());
     const MThemeScanEntry* rows = nullptr;
     size_t count = 0;

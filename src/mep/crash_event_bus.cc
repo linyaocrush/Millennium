@@ -39,17 +39,14 @@ const uint8_t* bytes_of(const std::string& value)
 void invoke_listener(void* userdata, const MepCrashEvent* event)
 {
     auto* holder = static_cast<listener_holder*>(userdata);
-    try
-    {
+    try {
         crash_event out;
         out.plugin_name = make_string(event->plugin_name, event->plugin_name_len);
         out.exit_code = static_cast<unsigned long>(event->exit_code);
         out.crash_dump_dir = make_string(event->crash_dump_dir, event->crash_dump_dir_len);
         out.display_name = make_string(event->display_name, event->display_name_len);
         holder->fn(out);
-    }
-    catch (...)
-    {
+    } catch (...) {
     }
 }
 
@@ -68,8 +65,8 @@ struct blob_reader
     {
         need(4);
         if (!ok) return 0;
-        uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) |
-                         (static_cast<uint32_t>(cursor[3]) << 24);
+        uint32_t value =
+            static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
         cursor += 4;
         return value;
     }
@@ -79,7 +76,8 @@ struct blob_reader
         need(8);
         if (!ok) return 0;
         uint64_t value = 0;
-        for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
+        for (int i = 0; i < 8; ++i)
+            value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
         cursor += 8;
         return value;
     }
@@ -136,20 +134,17 @@ std::vector<crash_event> crash_event_bus::get_pending_crashes() const
     std::vector<crash_event> events;
     uint8_t* data = nullptr;
     size_t len = 0;
-    if (m_mep_crash_bus_get_pending(&data, &len) != 0)
-    {
+    if (m_mep_crash_bus_get_pending(&data, &len) != 0) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return events;
     }
-    if (data == nullptr || len < 4)
-    {
+    if (data == nullptr || len < 4) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return events;
     }
     blob_reader reader{ data, data + len, true };
     const uint32_t count = reader.u32();
-    for (uint32_t i = 0; i < count && reader.ok; ++i)
-    {
+    for (uint32_t i = 0; i < count && reader.ok; ++i) {
         crash_event event;
         event.plugin_name = reader.str();
         event.exit_code = static_cast<unsigned long>(reader.u64());

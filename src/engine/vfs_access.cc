@@ -47,7 +47,10 @@ std::optional<std::filesystem::path> vfs_access::confine(const std::filesystem::
         const auto [base_it, it] = std::mismatch(base.begin(), base.end(), normal.begin(), normal.end(), same_component);
         if (base_it != base.end() || it == normal.end()) continue;
 
-        if (std::all_of(it, normal.end(), [](const auto& part) { return is_plain_component(part.native()); })) {
+        if (std::all_of(it, normal.end(), [](const auto& part)
+        {
+            return is_plain_component(part.native());
+        })) {
             return normal;
         }
     }

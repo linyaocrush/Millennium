@@ -35,14 +35,16 @@
 
 namespace
 {
-template <typename Function, typename... Args>
-update_release::json call_json(Function function, Args... args)
+template <typename Function, typename... Args> update_release::json call_json(Function function, Args... args)
 {
     uint8_t* data = nullptr;
     size_t len = 0;
     char error[256] = {};
     const auto status = function(args..., &data, &len, error, sizeof(error));
-    const auto release = [len](uint8_t* ptr) { m_update_release_free(ptr, len); };
+    const auto release = [len](uint8_t* ptr)
+    {
+        m_update_release_free(ptr, len);
+    };
     const std::unique_ptr<uint8_t, decltype(release)> buffer(data, release);
     if (status != 0 || !data) throw std::runtime_error(error[0] ? error : "Missing update result");
     return update_release::json::parse(data, data + len);
@@ -89,7 +91,8 @@ std::optional<json> select_latest(const json& releases, std::string_view channel
     size_t out_len = 0;
     uint8_t found = 0;
     char err_buf[256] = {};
-    const int32_t status = m_update_release_select_latest(releases_text.data(), releases_text.size(), channel.data(), channel.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    const int32_t status =
+        m_update_release_select_latest(releases_text.data(), releases_text.size(), channel.data(), channel.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
     if (status != 0) {
         m_update_release_free(out_data, out_len);
         return std::nullopt;
@@ -104,7 +107,8 @@ std::optional<json> find_platform_asset(const json& release, std::string_view pl
     size_t out_len = 0;
     uint8_t found = 0;
     char err_buf[256] = {};
-    const int32_t status = m_update_release_find_platform_asset(release_text.data(), release_text.size(), platform_suffix.data(), platform_suffix.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    const int32_t status = m_update_release_find_platform_asset(release_text.data(), release_text.size(), platform_suffix.data(), platform_suffix.size(), &out_data, &out_len,
+                                                                &found, err_buf, sizeof(err_buf));
     if (status != 0) {
         m_update_release_free(out_data, out_len);
         return std::nullopt;
@@ -120,7 +124,8 @@ std::optional<json> find_checksum_asset(const json& release, const json& platfor
     size_t out_len = 0;
     uint8_t found = 0;
     char err_buf[256] = {};
-    const int32_t status = m_update_release_find_checksum_asset(release_text.data(), release_text.size(), asset_text.data(), asset_text.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
+    const int32_t status =
+        m_update_release_find_checksum_asset(release_text.data(), release_text.size(), asset_text.data(), asset_text.size(), &out_data, &out_len, &found, err_buf, sizeof(err_buf));
     if (status != 0) {
         m_update_release_free(out_data, out_len);
         return std::nullopt;

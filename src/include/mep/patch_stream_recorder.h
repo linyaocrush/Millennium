@@ -27,7 +27,8 @@ class patch_stream_recorder
     std::vector<patch_event> get_recent(const std::string& plugin, std::size_t max = 200) const;
     int add_listener(const std::string& plugin, listener_fn fn);
     void remove_listener(int id);
+
   private:
     patch_stream_recorder() = default;
 };
-}
+} // namespace mep

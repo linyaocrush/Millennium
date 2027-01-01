@@ -63,9 +63,10 @@ std::optional<plugin_manager::plugin_t> parse_star_file(const std::filesystem::p
 
     const auto parsed = nlohmann::json::parse(out_data, out_data + out_len, nullptr, false);
     if (out_data != nullptr) m_star_free(out_data, out_len);
-    if (parsed.is_discarded() || !parsed.is_object() || !parsed.contains("plugin_json") || !parsed["plugin_json"].is_object() || !parsed.contains("plugin_name") || !parsed["plugin_name"].is_string() ||
-        !parsed.contains("is_trusted") || !parsed["is_trusted"].is_boolean() || !parsed.contains("has_frontend_js") || !parsed["has_frontend_js"].is_boolean() ||
-        !parsed.contains("has_webkit_js") || !parsed["has_webkit_js"].is_boolean() || !parsed.contains("backend_entry") || !parsed["backend_entry"].is_string()) {
+    if (parsed.is_discarded() || !parsed.is_object() || !parsed.contains("plugin_json") || !parsed["plugin_json"].is_object() || !parsed.contains("plugin_name") ||
+        !parsed["plugin_name"].is_string() || !parsed.contains("is_trusted") || !parsed["is_trusted"].is_boolean() || !parsed.contains("has_frontend_js") ||
+        !parsed["has_frontend_js"].is_boolean() || !parsed.contains("has_webkit_js") || !parsed["has_webkit_js"].is_boolean() || !parsed.contains("backend_entry") ||
+        !parsed["backend_entry"].is_string()) {
         LOG_ERROR("star: {} produced an invalid plugin metadata response", star_path.string());
         return std::nullopt;
     }

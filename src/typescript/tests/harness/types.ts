@@ -39,11 +39,7 @@ export interface EndpointFixture<Args extends unknown[], Ret> {
 }
 
 export type BackendFixtures<T extends BackendShape> = {
-	[K in keyof T]: T[K] extends FFICall<infer A, infer R>
-		? EndpointFixture<A, R>
-		: T[K] extends BackendShape
-			? BackendFixtures<T[K]>
-			: never;
+	[K in keyof T]: T[K] extends FFICall<infer A, infer R> ? EndpointFixture<A, R> : T[K] extends BackendShape ? BackendFixtures<T[K]> : never;
 };
 
 export interface EndpointReport {

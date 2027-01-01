@@ -9,7 +9,9 @@ import { execSync } from 'child_process';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 let gitCommit = 'unknown';
-try { gitCommit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(); } catch {}
+try {
+	gitCommit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+} catch {}
 
 export default {
 	input: 'src/index.ts',

@@ -37,7 +37,8 @@ namespace
 uint32_t read_u32_le(const uint8_t*& cursor, const uint8_t* end)
 {
     if (static_cast<size_t>(end - cursor) < 4) return 0;
-    const uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
+    const uint32_t value =
+        static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
     cursor += 4;
     return value;
 }

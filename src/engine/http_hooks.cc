@@ -161,8 +161,7 @@ bool network_hook_ctl::is_vfs_request(const nlohmann::basic_json<>& message)
     return false;
 }
 
-bool network_hook_ctl::lookup_vfs_cache(const std::string& key, bool has_stamp, uint64_t file_size, int64_t file_mtime, std::string& out_base64,
-                                        mime::file_type& out_type) const
+bool network_hook_ctl::lookup_vfs_cache(const std::string& key, bool has_stamp, uint64_t file_size, int64_t file_mtime, std::string& out_base64, mime::file_type& out_type) const
 {
     std::lock_guard<std::mutex> lock(m_vfs_cache_mutex);
     auto it = m_vfs_cache.find(key);
@@ -235,7 +234,10 @@ static std::string get_request_origin(const nlohmann::basic_json<>& message)
 
     for (const auto& [name, value] : request["headers"].items()) {
         std::string lowered = name;
-        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c)
+        {
+            return static_cast<char>(std::tolower(c));
+        });
         if (lowered == "origin" && value.is_string()) return value.get<std::string>();
     }
     return {};
@@ -544,7 +546,7 @@ network_hook_ctl::processed_hooks network_hook_ctl::apply_user_webkit_hooks(cons
 
     for (const auto& hook : *hookList) {
         if (!std::regex_match(target.raw_url(), hook.hook.url_pattern)) continue;
-        
+
         if (hook.hook.type == TagTypes::JAVASCRIPT && !safe_for_js) {
             continue;
         }
@@ -693,13 +695,11 @@ network_hook_ctl::network_hook_ctl(std::shared_ptr<plugin_manager> plugin_manage
     : m_plugin_manager(std::move(plugin_manager)), m_thread_pool(std::make_unique<thread_pool>(std::thread::hardware_concurrency())),
       m_hook_list_ptr(std::make_shared<const std::vector<hook_item>>())
 {
-    m_class_remapper = std::make_unique<theme_class_remapper>(
-        []()
+    m_class_remapper = std::make_unique<theme_class_remapper>([]()
     {
         const auto entry = INTERNAL_FTP_CALL_DATA.find(std::format("https://millennium.ftp/{}/theme-class-map.json", GetScrambledApiPathToken()));
         return entry == INTERNAL_FTP_CALL_DATA.end() ? std::string{} : entry->second();
-    },
-        platform::get_steam_path() / "steamui");
+    }, platform::get_steam_path() / "steamui");
 }
 
 bool network_hook_ctl::should_remap_theme_classes(const nlohmann::basic_json<>& message, const std::filesystem::path& local_file_path) const
@@ -708,7 +708,10 @@ bool network_hook_ctl::should_remap_theme_classes(const nlohmann::basic_json<>& 
     if (!m_class_remapper) return false;
 
     static std::once_flag status_logged;
-    std::call_once(status_logged, [this]() { logger.log("theme class remapper: {}", m_class_remapper->status()); });
+    std::call_once(status_logged, [this]()
+    {
+        logger.log("theme class remapper: {}", m_class_remapper->status());
+    });
     if (!m_class_remapper->active()) return false;
 
     const std::string relative = platform::path_to_utf8(local_file_path.lexically_relative(platform::get_millennium_path() / "themes"));
@@ -720,7 +723,10 @@ bool network_hook_ctl::should_remap_theme_classes(const nlohmann::basic_json<>& 
     if (request.contains("headers") && request["headers"].is_object()) {
         for (const auto& [name, value] : request["headers"].items()) {
             std::string lowered = name;
-            std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c)
+            {
+                return static_cast<char>(std::tolower(c));
+            });
             if (lowered != "referer" || !value.is_string()) continue;
 
             const std::string referer = value.get<std::string>();

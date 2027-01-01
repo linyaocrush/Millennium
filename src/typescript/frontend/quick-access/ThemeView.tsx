@@ -87,11 +87,5 @@ export const ThemeSelectorView = () => {
 		return null; /** let parent component handle empty state */
 	}
 
-	return (
-		<PanelSection title={locale.strThemeSettings}>
-			{(themes as ThemeItem[])?.map((theme) => (
-				<RenderThemeViews key={theme.native} theme={theme} />
-			))}
-		</PanelSection>
-	);
+	return <PanelSection title={locale.strThemeSettings}>{(themes as ThemeItem[])?.map((theme) => <RenderThemeViews key={theme.native} theme={theme} />)}</PanelSection>;
 };

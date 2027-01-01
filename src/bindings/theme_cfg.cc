@@ -251,16 +251,20 @@ std::vector<network_hook_ctl::hook_t> head::theme_config_store::get_webkit_hooks
 
     for (const auto& item : cssItems) {
         if (theme["data"].contains(item) && theme["data"][item].is_string()) {
-            hooks.push_back({ platform::path_to_utf8(theme_folder / platform::path_from_utf8(theme["data"][item].get<std::string>())), std::regex(".*"), network_hook_ctl::TagTypes::STYLESHEET });
+            hooks.push_back({ platform::path_to_utf8(theme_folder / platform::path_from_utf8(theme["data"][item].get<std::string>())), std::regex(".*"),
+                              network_hook_ctl::TagTypes::STYLESHEET });
         }
     }
 
     if (theme["data"].contains("webkitJS") && theme["data"]["webkitJS"].is_string()) {
-        hooks.push_back({ platform::path_to_utf8(theme_folder / platform::path_from_utf8(theme["data"]["webkitJS"].get<std::string>())), std::regex(".*"), network_hook_ctl::TagTypes::JAVASCRIPT });
+        hooks.push_back({ platform::path_to_utf8(theme_folder / platform::path_from_utf8(theme["data"]["webkitJS"].get<std::string>())), std::regex(".*"),
+                          network_hook_ctl::TagTypes::JAVASCRIPT });
     }
 
-    if (selected_patches) m_theme_webkit_mgr->add_selected_patches(*selected_patches, name, hooks);
-    else m_theme_webkit_mgr->add_conditional_data(theme["data"], name, hooks);
+    if (selected_patches)
+        m_theme_webkit_mgr->add_selected_patches(*selected_patches, name, hooks);
+    else
+        m_theme_webkit_mgr->add_conditional_data(theme["data"], name, hooks);
     return hooks;
 }
 

@@ -26,11 +26,10 @@ export interface ProgressBarWithInfoProps extends ProgressBarItemProps {
 }
 
 /** @component React Components */
-export const ProgressBar = (nativeInternal('ProgressBar') ??
-  findModuleExport((e: Export) => /\.ProgressBar,[\w$]+=="standard/.test(sourceOf(e)))) as FC<ProgressBarProps>;
+export const ProgressBar = (nativeInternal('ProgressBar') ?? findModuleExport((e: Export) => /\.ProgressBar,[\w$]+=="standard/.test(sourceOf(e)))) as FC<ProgressBarProps>;
 /** @component React Components */
 export const ProgressBarWithInfo = (nativeInternal('ProgressBarItem') ??
-  findModuleExport((e: Export) => sourceOf(e).includes('.ProgressBarFieldStatus') && sourceOf(e).includes('.OperationText'))) as FC<ProgressBarWithInfoProps>;
+	findModuleExport((e: Export) => sourceOf(e).includes('.ProgressBarFieldStatus') && sourceOf(e).includes('.OperationText'))) as FC<ProgressBarWithInfoProps>;
 
 const progressBarItemRegex = createPropListRegex(['indeterminate', 'nTransitionSec', 'nProgress']);
 /** @component React Components */

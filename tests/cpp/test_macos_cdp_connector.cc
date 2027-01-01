@@ -38,8 +38,14 @@ struct connector_session
         setenv("MILLENNIUM_LOOPBACK_SOCKET", loopback_path().c_str(), 1);
     }
 
-    std::string cdp_path() const { return dir + "/cdp.sock"; }
-    std::string loopback_path() const { return dir + "/loopback.sock"; }
+    std::string cdp_path() const
+    {
+        return dir + "/cdp.sock";
+    }
+    std::string loopback_path() const
+    {
+        return dir + "/loopback.sock";
+    }
 
     void start()
     {
@@ -93,7 +99,10 @@ struct helper_socket
         FAIL("Timed out connecting to " << path);
     }
 
-    ~helper_socket() { exit(); }
+    ~helper_socket()
+    {
+        exit();
+    }
 
     json read_message()
     {
@@ -148,7 +157,9 @@ TEST_CASE("macOS connector exits without a Helper", "[macos][cdp]")
 TEST_CASE("macOS CDP can connect and stop with a full loopback socket", "[macos][cdp]")
 {
     connector_session session;
-    patch_registry_set("test", { { "test", "sp.js", "original", { { "original", std::string(128 * 1024, 'x') } } } });
+    patch_registry_set("test", {
+                                   { "test", "sp.js", "original", { { "original", std::string(128 * 1024, 'x') } } }
+    });
     session.start();
     helper_socket browser(session.cdp_path());
     helper_socket patches(session.loopback_path());

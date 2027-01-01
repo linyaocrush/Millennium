@@ -26,7 +26,8 @@ class ffi_recorder
     std::vector<ffi_call_entry> get_recent(const std::string& plugin, std::size_t max = 200) const;
     int add_listener(const std::string& plugin, listener_fn fn);
     void remove_listener(int id);
+
   private:
     ffi_recorder() = default;
 };
-}
+} // namespace mep

@@ -76,7 +76,7 @@ static void apply_proxy(CURL* curl)
 
     if (!username.empty()) {
         const std::string password = Crypto::is_encrypted(stored_pw) ? Crypto::decrypt(stored_pw) : stored_pw;
-        const std::string userpwd  = username + ":" + password;
+        const std::string userpwd = username + ":" + password;
         curl_easy_setopt(curl, CURLOPT_PROXYUSERPWD, userpwd.c_str());
     }
 }

@@ -85,14 +85,10 @@ struct client_subscriptions
                 cancel_fns.push_back(fn);
             cancel_map.clear();
         }
-        for (auto& fn : cancel_fns)
-        {
-            try
-            {
+        for (auto& fn : cancel_fns) {
+            try {
                 fn();
-            }
-            catch (...)
-            {
+            } catch (...) {
             }
         }
     }
@@ -135,8 +131,8 @@ void emit_response(const response_t& response, MepEmitFn emit, void* emit_ctx)
     char err[128] = {};
     const std::string_view error_view = response.error ? std::string_view(*response.error) : std::string_view{};
     const int32_t status = m_mep_encode_response_msgpack(reinterpret_cast<const uint8_t*>(response.id.data()), response.id.size(), result.data(), result.size(),
-                                                         reinterpret_cast<const uint8_t*>(error_view.data()), error_view.size(), response.error.has_value() ? 1 : 0,
-                                                         &encoded.data, &encoded.len, err, sizeof(err));
+                                                         reinterpret_cast<const uint8_t*>(error_view.data()), error_view.size(), response.error.has_value() ? 1 : 0, &encoded.data,
+                                                         &encoded.len, err, sizeof(err));
     if (status == 0) {
         // emit sends synchronously while the Rust-owned payload is alive.
         // Avoid copying it into C++ and then back into the Rust worker.
@@ -170,44 +166,34 @@ struct server::impl
 
 bool server::restrict_endpoint(const uint8_t* path, size_t path_len) noexcept
 {
-    try
-    {
+    try {
         return plugin_ipc::restrict_endpoint_to_owner(std::string(reinterpret_cast<const char*>(path), path_len));
-    }
-    catch (...)
-    {
+    } catch (...) {
         return false;
     }
 }
 
 bool server::peer_is_same_user(size_t fd) noexcept
 {
-    try
-    {
+    try {
         return plugin_ipc::peer_is_same_user(static_cast<plugin_ipc::socket_fd>(fd));
-    }
-    catch (...)
-    {
+    } catch (...) {
         return false;
     }
 }
 
-int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t* id, size_t id_len, const uint8_t* method, size_t method_len,
-                                 const uint8_t* params_mp, size_t params_len, MepEmitFn emit, void* emit_ctx) noexcept
+int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t* id, size_t id_len, const uint8_t* method, size_t method_len, const uint8_t* params_mp,
+                                 size_t params_len, MepEmitFn emit, void* emit_ctx) noexcept
 {
     auto* self = static_cast<impl*>(userdata);
-    try
-    {
+    try {
         request_t request;
         if (id != nullptr && id_len > 0) request.id.assign(reinterpret_cast<const char*>(id), id_len);
         if (method != nullptr && method_len > 0) request.method.assign(reinterpret_cast<const char*>(method), method_len);
 
-        try
-        {
+        try {
             request.params = nlohmann::json::from_msgpack(params_mp, params_mp + params_len);
-        }
-        catch (...)
-        {
+        } catch (...) {
             emit_response(response_t::err("", "invalid msgpack"), emit, emit_ctx);
             return 1;
         }
@@ -216,12 +202,9 @@ int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t
         {
             std::lock_guard<std::mutex> lock(self->ctx_mutex);
             auto it = self->conns.find(conn);
-            if (it != self->conns.end())
-            {
+            if (it != self->conns.end()) {
                 ctx = it->second.ctx;
-            }
-            else
-            {
+            } else {
                 auto life = std::make_shared<conn_lifetime>();
                 life->conn = conn;
                 life->key = reinterpret_cast<std::uintptr_t>(conn);
@@ -236,13 +219,10 @@ int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t
                 ctx->push = [life](const nlohmann::json& event) -> bool
                 {
                     if (life->closed.load(std::memory_order_acquire)) return false;
-                    try
-                    {
+                    try {
                         const std::vector<uint8_t> payload = nlohmann::json::to_msgpack(event);
                         return m_mep_conn_send_payload(life->conn, payload.data(), payload.size()) != 0;
-                    }
-                    catch (...)
-                    {
+                    } catch (...) {
                         return false;
                     }
                 };
@@ -261,15 +241,10 @@ int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t
         const response_t response = self->router.dispatch(request, ctx);
         emit_response(response, emit, emit_ctx);
         return 0;
-    }
-    catch (...)
-    {
-        try
-        {
+    } catch (...) {
+        try {
             emit_response(response_t::err("", "internal error"), emit, emit_ctx);
-        }
-        catch (...)
-        {
+        } catch (...) {
         }
         return 1;
     }
@@ -277,27 +252,22 @@ int32_t server::dispatch_request(void* userdata, const void* conn, const uint8_t
 
 void server::connection_closed(void* userdata, const void* conn) noexcept
 {
-    try
-    {
+    try {
         auto* self = static_cast<impl*>(userdata);
         std::shared_ptr<conn_lifetime> life;
         {
             std::lock_guard<std::mutex> lock(self->ctx_mutex);
             auto it = self->conns.find(conn);
-            if (it != self->conns.end())
-            {
+            if (it != self->conns.end()) {
                 life = it->second.life;
                 self->conns.erase(it);
             }
         }
-        if (life)
-        {
+        if (life) {
             life->closed.store(true, std::memory_order_release);
             life->subs->cancel_all();
         }
-    }
-    catch (...)
-    {
+    } catch (...) {
     }
 }
 
@@ -315,16 +285,14 @@ server::server(router& r, std::string socket_path) : m_impl(std::make_unique<imp
     char err[256] = {};
     m_impl->handle = m_mep_server_create(&server::dispatch_request, &server::connection_closed, &server::restrict_endpoint, &server::peer_is_same_user, m_impl.get(),
                                          reinterpret_cast<const uint8_t*>(m_impl->socket_path.data()), m_impl->socket_path.size(), err, sizeof(err));
-    if (m_impl->handle == nullptr)
-    {
+    if (m_impl->handle == nullptr) {
         throw std::runtime_error(err[0] != '\0' ? err : "mep: failed to create server");
     }
 }
 
 server::~server()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_mep_server_destroy(m_impl->handle);
         m_impl->handle = nullptr;
     }
@@ -332,8 +300,7 @@ server::~server()
 
 void server::start()
 {
-    if (!m_impl || m_impl->handle == nullptr)
-    {
+    if (!m_impl || m_impl->handle == nullptr) {
         throw std::runtime_error("mep: server is unavailable");
     }
 
@@ -341,8 +308,7 @@ void server::start()
     char err[256] = {};
     const int32_t status = m_mep_server_start(m_impl->handle, &error_code, err, sizeof(err));
     if (status == 0) return;
-    if (status == -2)
-    {
+    if (status == -2) {
         throw std::runtime_error(err[0] != '\0' ? err : "mep: failed to restrict socket permissions");
     }
 #ifdef _WIN32
@@ -354,8 +320,7 @@ void server::start()
 
 void server::stop()
 {
-    if (m_impl && m_impl->handle != nullptr)
-    {
+    if (m_impl && m_impl->handle != nullptr) {
         m_mep_server_stop(m_impl->handle);
     }
 }

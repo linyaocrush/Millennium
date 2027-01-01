@@ -20,7 +20,14 @@ std::string table_json()
 
 theme_class_remapper make(std::unordered_set<std::string> live)
 {
-    return theme_class_remapper([]() { return table_json(); }, [live]() { return live; });
+    return theme_class_remapper(
+        []()
+    {
+        return table_json();
+    }, [live]()
+    {
+        return live;
+    });
 }
 
 std::unordered_set<std::string> beta_live()
@@ -106,7 +113,8 @@ TEST_CASE("rewrites rules nested in container at-rules but not their prelude", "
 TEST_CASE("leaves keyframes and font faces alone", "[theme_class_remapper]")
 {
     auto remapper = make(beta_live());
-    const std::string css = "@keyframes spin { from { transform: rotate(0deg) } 50% { opacity: .5 } to { transform: rotate(360deg) } }@font-face { font-family: x; src: url(a.woff2) }";
+    const std::string css =
+        "@keyframes spin { from { transform: rotate(0deg) } 50% { opacity: .5 } to { transform: rotate(360deg) } }@font-face { font-family: x; src: url(a.woff2) }";
     CHECK(remapper.rewrite(css) == css);
 }
 
@@ -207,10 +215,24 @@ TEST_CASE("rewrite returns the input unchanged when inactive", "[theme_class_rem
 
 TEST_CASE("stays inactive when no table is bundled or it is corrupt", "[theme_class_remapper]")
 {
-    theme_class_remapper empty([]() { return std::string{}; }, []() { return beta_live(); });
+    theme_class_remapper empty(
+        []()
+    {
+        return std::string{};
+    }, []()
+    {
+        return beta_live();
+    });
     CHECK_FALSE(empty.active());
 
-    theme_class_remapper corrupt([]() { return std::string("{not json"); }, []() { return beta_live(); });
+    theme_class_remapper corrupt(
+        []()
+    {
+        return std::string("{not json");
+    }, []()
+    {
+        return beta_live();
+    });
     CHECK_FALSE(corrupt.active());
 }
 
@@ -329,7 +351,14 @@ TEST_CASE("scan_steam_ui ignores leftover module files in a webpack UI", "[theme
 {
     const auto root = make_steam_ui("millennium_remap_webpack_ui", "<script defer=\"defer\" src=\"/library.js\"></script>");
     CHECK(theme_class_remapper::scan_steam_ui(root).empty());
-    auto remapper = theme_class_remapper([]() { return table_json(); }, [root]() { return theme_class_remapper::scan_steam_ui(root); });
+    auto remapper = theme_class_remapper(
+        []()
+    {
+        return table_json();
+    }, [root]()
+    {
+        return theme_class_remapper::scan_steam_ui(root);
+    });
     CHECK_FALSE(remapper.active());
     std::filesystem::remove_all(root);
 }
@@ -343,11 +372,22 @@ TEST_CASE("path remapper initializes lazily and preserves the callback snapshot"
 {
     const auto root = make_steam_ui("millennium_remap_native_lazy", "<script defer></script>");
     size_t calls = 0;
-    auto native = theme_class_remapper([&]() { ++calls; return table_json(); }, root);
+    auto native = theme_class_remapper([&]()
+    {
+        ++calls;
+        return table_json();
+    }, root);
     CHECK(calls == 0);
     // The filesystem must be observed on first use, not construction.
     std::ofstream(root / "index.html") << "<script type=\"module\"></script>";
-    const auto expected = theme_class_remapper([]() { return table_json(); }, [root]() { return theme_class_remapper::scan_steam_ui(root); });
+    const auto expected = theme_class_remapper(
+        []()
+    {
+        return table_json();
+    }, [root]()
+    {
+        return theme_class_remapper::scan_steam_ui(root);
+    });
     REQUIRE(native.active());
     CHECK(native.status() == expected.status());
     CHECK(native.rewrite("." + k_stable_a + " .Solo {}") == expected.rewrite("." + k_stable_a + " .Solo {}"));
@@ -356,7 +396,10 @@ TEST_CASE("path remapper initializes lazily and preserves the callback snapshot"
     CHECK(native.active());
     CHECK(native.status() == expected.status());
     CHECK(calls == 1);
-    const auto fresh = theme_class_remapper([]() { return table_json(); }, root);
+    const auto fresh = theme_class_remapper([]()
+    {
+        return table_json();
+    }, root);
     CHECK_FALSE(fresh.active());
 }
 
@@ -392,7 +435,14 @@ TEST_CASE("rewrite_script replaces mapped hashes inside template expressions", "
 TEST_CASE("a letter-only stable hash is recognised and remapped in scripts", "[theme_class_remapper]")
 {
     const std::string letters = "NEMXhMlqXOCJwfgWlHXhT";
-    auto remapper = theme_class_remapper([letters]() { return std::string(R"({"build":1,"map":{")") + letters + R"(":"jxUdB556VLE-"},"names":{}})"; }, []() { return std::unordered_set<std::string>{ "jxUdB556VLE-" }; });
+    auto remapper = theme_class_remapper(
+        [letters]()
+    {
+        return std::string(R"({"build":1,"map":{")") + letters + R"(":"jxUdB556VLE-"},"names":{}})";
+    }, []()
+    {
+        return std::unordered_set<std::string>{ "jxUdB556VLE-" };
+    });
     REQUIRE(remapper.active());
     CHECK(remapper.rewrite("." + letters + " { a: b }") == ".jxUdB556VLE- { a: b }");
     CHECK(remapper.rewrite_script("q('." + letters + "')") == "q('.jxUdB556VLE-')");

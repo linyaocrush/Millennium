@@ -35,13 +35,16 @@ static void buffer_snapshots()
         {
             start.arrive_and_wait();
             for (int i = 0; i < 300; ++i) {
-                if (i % 3 == 0) logger.log(message, true, 42, "test.lua", i);
-                else if (i % 3 == 1) logger.warn(message, true, 42, "test.lua", i);
-                else logger.error(message, true, 42, "test.lua", i);
+                if (i % 3 == 0)
+                    logger.log(message, true, 42, "test.lua", i);
+                else if (i % 3 == 1)
+                    logger.warn(message, true, 42, "test.lua", i);
+                else
+                    logger.error(message, true, 42, "test.lua", i);
             }
         });
     }
-    std::atomic<bool> valid{true};
+    std::atomic<bool> valid{ true };
     std::thread reader([&]
     {
         start.arrive_and_wait();
@@ -51,7 +54,8 @@ static void buffer_snapshots()
             }
         }
     });
-    for (auto& writer : writers) writer.join();
+    for (auto& writer : writers)
+        writer.join();
     reader.join();
     require(valid, "Corrupted log snapshot");
     require(logger.collect_logs().size() == 600, "Concurrent writes lost log entries");
@@ -70,8 +74,8 @@ static void registry_snapshots()
             }
         });
     }
-    std::atomic<bool> done{false};
-    std::atomic<bool> valid{true};
+    std::atomic<bool> done{ false };
+    std::atomic<bool> valid{ true };
     std::thread reader([&]
     {
         start.arrive_and_wait();
@@ -82,13 +86,15 @@ static void registry_snapshots()
             }
         }
     });
-    for (auto& writer : writers) writer.join();
+    for (auto& writer : writers)
+        writer.join();
     done = true;
     reader.join();
     require(valid, "Invalid logger in registry snapshot");
     const auto loggers = get_plugin_logger_mgr();
     require(loggers.size() == 4, "Concurrent creation produced duplicate or lost loggers");
-    for (auto* logger : loggers) require(logger->collect_logs().size() == 32, "Registry logger lost messages");
+    for (auto* logger : loggers)
+        require(logger->collect_logs().size() == 32, "Registry logger lost messages");
 }
 
 static void reentrant_listeners()
@@ -115,7 +121,7 @@ static void reentrant_listeners()
 
 int main(int argc, char** argv)
 {
-    const rlimit no_core{0, 0};
+    const rlimit no_core{ 0, 0 };
     setrlimit(RLIMIT_CORE, &no_core);
     std::promise<void> done;
     auto completion = done.get_future();
@@ -130,10 +136,14 @@ int main(int argc, char** argv)
     try {
         require(argc == 2, "Expected a test mode");
         const std::string mode(argv[1]);
-        if (mode == "buffer") buffer_snapshots();
-        else if (mode == "registry") registry_snapshots();
-        else if (mode == "listeners") reentrant_listeners();
-        else throw std::runtime_error("Unknown test mode");
+        if (mode == "buffer")
+            buffer_snapshots();
+        else if (mode == "registry")
+            registry_snapshots();
+        else if (mode == "listeners")
+            reentrant_listeners();
+        else
+            throw std::runtime_error("Unknown test mode");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         status = EXIT_FAILURE;

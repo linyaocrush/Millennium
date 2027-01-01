@@ -103,7 +103,10 @@ TEST_CASE("mep_router: a blocked handler does not block other dispatches or regi
         std::unique_lock<std::mutex> lock(mutex);
         entered = true;
         cv.notify_all();
-        cv.wait_for(lock, 2s, [&] { return release; });
+        cv.wait_for(lock, 2s, [&]
+        {
+            return release;
+        });
         return mep::response_t::ok("block", "released");
     });
 
@@ -119,7 +122,10 @@ TEST_CASE("mep_router: a blocked handler does not block other dispatches or regi
 
     {
         std::unique_lock<std::mutex> lock(mutex);
-        REQUIRE(cv.wait_for(lock, 2s, [&] { return entered; }));
+        REQUIRE(cv.wait_for(lock, 2s, [&]
+        {
+            return entered;
+        }));
     }
 
     /* While "block" is still executing, dispatch and registration must proceed. */

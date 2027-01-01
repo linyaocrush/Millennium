@@ -28,24 +28,20 @@
  * SOFTWARE.
  */
 
-import { describe, expect, test } from "bun:test";
-import {
-    runContractSuite,
-    formatContractReport,
-    type FFIStub,
-} from "@steambrew/test";
-import { backend } from "../../frontend/utils/ffi";
-import { fixtures } from "./backend.fixtures";
+import { describe, expect, test } from 'bun:test';
+import { runContractSuite, formatContractReport, type FFIStub } from '@steambrew/test';
+import { backend } from '../../frontend/utils/ffi';
+import { fixtures } from './backend.fixtures';
 
 const stub: FFIStub = (globalThis as any).__steambrew_test_stub__;
 
-describe("FFI contract: frontend ↔ C++ backend", () => {
-    test("every backend endpoint round-trips correctly", async () => {
-        const report = await runContractSuite(backend, fixtures, stub);
-        if (report.failed > 0) {
-            throw new Error("\n" + formatContractReport(report));
-        }
-        expect(report.failed).toBe(0);
-        expect(report.passed).toBeGreaterThan(0);
-    });
+describe('FFI contract: frontend ↔ C++ backend', () => {
+	test('every backend endpoint round-trips correctly', async () => {
+		const report = await runContractSuite(backend, fixtures, stub);
+		if (report.failed > 0) {
+			throw new Error('\n' + formatContractReport(report));
+		}
+		expect(report.failed).toBe(0);
+		expect(report.passed).toBeGreaterThan(0);
+	});
 });

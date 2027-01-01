@@ -262,13 +262,7 @@ export class RenderThemeEditor extends React.Component<ThemeEditorProps> {
 			backend.themes.colorOptions(this.props.theme.native).then(setThemeColors);
 		}, []);
 
-		return (
-			<>
-				{themeColors?.map?.((color, index) => (
-					<this.RenderColorComponent color={color} index={index} />
-				))}
-			</>
-		);
+		return <>{themeColors?.map?.((color, index) => <this.RenderColorComponent color={color} index={index} />)}</>;
 	};
 
 	RenderSidebarEditor = ({ pages, activeTheme }: { pages: (SidebarNavigationPage | 'separator')[]; activeTheme: ThemeItem }) => {

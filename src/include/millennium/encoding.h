@@ -142,6 +142,6 @@ inline std::string GenerateUUID()
     for (int i = 0; i < 4; ++i)
         data[i] = dis(gen);
 
-    return std::format("{:08x}-{:04x}-{:04x}-{:04x}-{:04x}{:08x}", data[0], (data[1] >> 16) & 0xFFFF,
-                       ((data[1] >> 0) & 0x0FFF) | 0x4000, ((data[2] >> 16) & 0x3FFF) | 0x8000, data[2] & 0xFFFF, data[3]);
+    return std::format("{:08x}-{:04x}-{:04x}-{:04x}-{:04x}{:08x}", data[0], (data[1] >> 16) & 0xFFFF, ((data[1] >> 0) & 0x0FFF) | 0x4000, ((data[2] >> 16) & 0x3FFF) | 0x8000,
+                       data[2] & 0xFFFF, data[3]);
 }

@@ -31,12 +31,4 @@
 export { installFFIStub, type FFIStub } from './ffi-stub';
 export { runContractSuite, formatContractReport } from './contract';
 
-export type {
-    BackendShape,
-    BackendFixtures,
-    EndpointFixture,
-    ContractReport,
-    EndpointReport,
-    CapturedCall,
-    FFICall
-} from './types';
+export type { BackendShape, BackendFixtures, EndpointFixture, ContractReport, EndpointReport, CapturedCall, FFICall } from './types';

@@ -230,10 +230,7 @@ function pluginNameInjections(ns: string): Transform[] {
 	];
 }
 
-const PLUGIN_NAME_INJECTIONS: Transform[] = [
-	...pluginNameInjections('client'),
-	...pluginNameInjections('sdk'),
-];
+const PLUGIN_NAME_INJECTIONS: Transform[] = [...pluginNameInjections('client'), ...pluginNameInjections('sdk')];
 
 function frontendTransforms(ns: string): Transform[] {
 	return [
@@ -252,10 +249,7 @@ function frontendTransforms(ns: string): Transform[] {
 	];
 }
 
-const FRONTEND_TRANSFORMS: Transform[] = [
-	...frontendTransforms('client'),
-	...frontendTransforms('sdk'),
-];
+const FRONTEND_TRANSFORMS: Transform[] = [...frontendTransforms('client'), ...frontendTransforms('sdk')];
 
 const WEBKIT_TRANSFORMS: Transform[] = [
 	/* inject plugin name */

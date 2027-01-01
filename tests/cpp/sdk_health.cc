@@ -302,7 +302,9 @@ int main(int argc, char* argv[])
     std::print("connecting to MEP...");
     sock_fd = socket(AF_UNIX, SOCK_STREAM, 0);
     {
-        struct sockaddr_un addr{};
+        struct sockaddr_un addr
+        {
+        };
         addr.sun_family = AF_UNIX;
         strncpy(addr.sun_path, mep_socket.c_str(), sizeof(addr.sun_path) - 1);
 

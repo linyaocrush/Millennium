@@ -18,9 +18,7 @@ describe('list sorting', () => {
 	});
 
 	test('keeps enabled groups in the same locale order', () => {
-		expect(sortListItems(items, ListSortOrder.EnabledFirst, name, enabled)).toEqual(
-			[...items].sort((a, b) => Number(b.enabled) - Number(a.enabled) || byName(a, b)),
-		);
+		expect(sortListItems(items, ListSortOrder.EnabledFirst, name, enabled)).toEqual([...items].sort((a, b) => Number(b.enabled) - Number(a.enabled) || byName(a, b)));
 	});
 
 	test('preserves the source order and object identities', () => {

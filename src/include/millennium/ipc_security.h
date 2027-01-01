@@ -103,7 +103,9 @@ inline int64_t peer_process_id(socket_fd fd)
     }
     return static_cast<int64_t>(pid);
 #elif defined(__linux__)
-    struct ucred credentials {};
+    struct ucred credentials
+    {
+    };
     socklen_t length = sizeof(credentials);
     if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0) {
         return -1;
@@ -161,7 +163,9 @@ inline bool peer_is_same_user(socket_fd fd)
     ::CloseHandle(peer_process);
     return same_user;
 #elif defined(__linux__)
-    struct ucred credentials {};
+    struct ucred credentials
+    {
+    };
     socklen_t length = sizeof(credentials);
     if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0) {
         return false;

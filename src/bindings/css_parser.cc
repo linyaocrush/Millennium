@@ -208,7 +208,10 @@ std::string head::css_parser::generate_theme_colors_css(const nlohmann::json& sa
     size_t length = 0;
     char error[CSS_ERR_BUF_SIZE]{};
     const auto status = m_theme_colors_css(entries.data(), entries.size(), &output, &length, error, sizeof(error));
-    const auto free_output = [length](uint8_t* data) { m_engine_free(data, length); };
+    const auto free_output = [length](uint8_t* data)
+    {
+        m_engine_free(data, length);
+    };
     const std::unique_ptr<uint8_t, decltype(free_output)> owned(output, free_output);
     if (status != 0) throw_css_internal_error(status, error, "theme color rendering failed");
     return std::string(reinterpret_cast<const char*>(output), length);
@@ -218,8 +221,7 @@ std::string head::css_parser::trim(const std::string& str)
 {
     css_rust_buffer out;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
-    const int32_t status = m_css_trim(
-        reinterpret_cast<const uint8_t*>(str.data()), str.size(), &out.data, &out.len, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_trim(reinterpret_cast<const uint8_t*>(str.data()), str.size(), &out.data, &out.len, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_internal_error(status, err_buf, "css trim failed");
     return out.copy_string();
 }
@@ -230,8 +232,8 @@ std::optional<std::string> head::css_parser::convert_from_hex(const std::string&
     char err_buf[CSS_ERR_BUF_SIZE] = {};
     uint8_t has_value = 0;
     uint8_t error_kind = 0;
-    const int32_t status = m_css_convert_from_hex(
-        reinterpret_cast<const uint8_t*>(color.data()), color.size(), static_cast<int32_t>(type), &has_value, &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_convert_from_hex(reinterpret_cast<const uint8_t*>(color.data()), color.size(), static_cast<int32_t>(type), &has_value, &out.data, &out.len,
+                                                  &error_kind, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_ffi_error(status, error_kind, err_buf, "css convert_from_hex failed");
     if (has_value == 0) return std::nullopt;
     return out.copy_string();
@@ -243,8 +245,8 @@ std::optional<std::string> head::css_parser::convert_to_hex(const std::string& c
     char err_buf[CSS_ERR_BUF_SIZE] = {};
     uint8_t has_value = 0;
     uint8_t error_kind = 0;
-    const int32_t status = m_css_convert_to_hex(
-        reinterpret_cast<const uint8_t*>(color.data()), color.size(), static_cast<int32_t>(type), &has_value, &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_convert_to_hex(reinterpret_cast<const uint8_t*>(color.data()), color.size(), static_cast<int32_t>(type), &has_value, &out.data, &out.len,
+                                                &error_kind, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_ffi_error(status, error_kind, err_buf, "css convert_to_hex failed");
     if (has_value == 0) return std::nullopt;
     return out.copy_string();
@@ -254,8 +256,7 @@ std::string head::css_parser::expand_shorthand_hex(const std::string& shortHex)
 {
     css_rust_buffer out;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
-    const int32_t status = m_css_expand_shorthand_hex(
-        reinterpret_cast<const uint8_t*>(shortHex.data()), shortHex.size(), &out.data, &out.len, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_expand_shorthand_hex(reinterpret_cast<const uint8_t*>(shortHex.data()), shortHex.size(), &out.data, &out.len, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_internal_error(status, err_buf, "css expand_shorthand_hex failed");
     return out.copy_string();
 }
@@ -264,8 +265,7 @@ head::color_type head::css_parser::try_raw_parse(const std::string& color)
 {
     int32_t out_type = 0;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
-    const int32_t status = m_css_try_raw_parse(
-        reinterpret_cast<const uint8_t*>(color.data()), color.size(), &out_type, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_try_raw_parse(reinterpret_cast<const uint8_t*>(color.data()), color.size(), &out_type, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_internal_error(status, err_buf, "css try_raw_parse failed");
     return static_cast<color_type>(out_type);
 }
@@ -274,8 +274,7 @@ head::color_type head::css_parser::parse_color(const std::string& color)
 {
     int32_t out_type = 0;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
-    const int32_t status = m_css_parse_color(
-        reinterpret_cast<const uint8_t*>(color.data()), color.size(), &out_type, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_parse_color(reinterpret_cast<const uint8_t*>(color.data()), color.size(), &out_type, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_internal_error(status, err_buf, "css parse_color failed");
     return static_cast<color_type>(out_type);
 }
@@ -287,8 +286,8 @@ json head::css_parser::generate_color_metadata(const std::map<std::string, std::
     css_rust_buffer out;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
     uint8_t error_kind = 0;
-    const int32_t status = m_css_generate_color_metadata(
-        encoded_properties.data(), encoded_properties.size(), encoded_property_map.data(), encoded_property_map.size(), &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_generate_color_metadata(encoded_properties.data(), encoded_properties.size(), encoded_property_map.data(), encoded_property_map.size(), &out.data,
+                                                         &out.len, &error_kind, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_ffi_error(status, error_kind, err_buf, "css generate_color_metadata failed");
     return parse_json_output(out);
 }
@@ -297,8 +296,7 @@ std::string head::css_parser::extract_root_block(const std::string& fileContent)
 {
     css_rust_buffer out;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
-    const int32_t status = m_css_extract_root_block(
-        reinterpret_cast<const uint8_t*>(fileContent.data()), fileContent.size(), &out.data, &out.len, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_extract_root_block(reinterpret_cast<const uint8_t*>(fileContent.data()), fileContent.size(), &out.data, &out.len, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_internal_error(status, err_buf, "css extract_root_block failed");
     return out.copy_string();
 }
@@ -309,9 +307,8 @@ void head::css_parser::parse_properties(const std::string& block, std::map<std::
     css_rust_buffer properties_buf;
     css_rust_buffer property_map_buf;
     char err_buf[CSS_ERR_BUF_SIZE] = {};
-    const int32_t status = m_css_parse_properties(
-        reinterpret_cast<const uint8_t*>(block.data()), block.size(), &properties_buf.data, &properties_buf.len, &property_map_buf.data, &property_map_buf.len, err_buf,
-        sizeof(err_buf));
+    const int32_t status = m_css_parse_properties(reinterpret_cast<const uint8_t*>(block.data()), block.size(), &properties_buf.data, &properties_buf.len, &property_map_buf.data,
+                                                  &property_map_buf.len, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_internal_error(status, err_buf, "css parse_properties failed");
 
     auto parsed_properties = decode_properties(properties_buf);
@@ -328,8 +325,7 @@ nlohmann::json head::css_parser::parse_root_colors(const std::filesystem::path& 
     char err_buf[CSS_ERR_BUF_SIZE] = {};
     uint8_t error_kind = 0;
     const auto utf8 = filePath.u8string();
-    const int32_t status = m_css_parse_root_colors(
-        reinterpret_cast<const uint8_t*>(utf8.data()), utf8.size(), &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
+    const int32_t status = m_css_parse_root_colors(reinterpret_cast<const uint8_t*>(utf8.data()), utf8.size(), &out.data, &out.len, &error_kind, err_buf, sizeof(err_buf));
     if (status != 0) throw_css_ffi_error(status, error_kind, err_buf, "css parse_root_colors failed");
     return parse_json_output(out);
 }

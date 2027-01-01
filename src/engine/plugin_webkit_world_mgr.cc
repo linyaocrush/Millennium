@@ -76,7 +76,6 @@ void webkit_world_mgr::initialize()
     }
 }
 
-
 bool webkit_world_mgr::is_valid_target_url(const std::string& url) const
 {
     return target_url(url).allows_webkit_injection(m_network_hook_ctl->get_hook_list());
@@ -88,7 +87,12 @@ void webkit_world_mgr::detach_session(const std::string& session_id)
         return;
     }
     try {
-        (void)m_client->send_host("Target.detachFromTarget", json{ { "sessionId", session_id } }).get();
+        (void)m_client
+            ->send_host("Target.detachFromTarget",
+                        json{
+                            { "sessionId", session_id }
+        })
+            .get();
     } catch (const cdp_cancelled&) {
     } catch (const std::exception& e) {
         LOG_ERROR("webkit_world_mgr: failed to detach session {}: {}", session_id, e.what());
@@ -186,7 +190,12 @@ std::string webkit_world_mgr::attach_to_target(const std::string& target_id, con
         }
         expose_millennium_to_ctx(session_id, can_reload, is_steam_page);
 
-        const auto target = m_client->send_host("Target.getTargetInfo", { { "targetId", target_id } }).get();
+        const auto target = m_client
+                                ->send_host("Target.getTargetInfo",
+                                            {
+                                                { "targetId", target_id }
+        })
+                                .get();
         const std::string current_url = target.at("targetInfo").value("url", url);
         if (is_valid_target_url(current_url) && !target_url(current_url).is_steam_owned()) {
             m_network_hook_ctl->permit_page(current_url);
@@ -219,7 +228,8 @@ std::string webkit_world_mgr::compile_domain_guard(const json& domains)
 std::string webkit_world_mgr::compile_steam_guard()
 {
     json domains = json::array();
-    for (const char* domain : k_steam_tlds) domains.push_back(domain);
+    for (const char* domain : k_steam_tlds)
+        domains.push_back(domain);
 
     return std::format("{} && !{}", compile_domain_guard(domains), compile_domain_guard(json::array({ k_steam_checkout })));
 }
@@ -273,7 +283,8 @@ import('{1}')
     const std::string ftp_base = m_ftp_url + GetScrambledApiPathToken();
     const std::string hide_binding = scope != shim_scope::page ? "" : std::format("delete globalThis.{};", ffi_constants::binding_name);
 
-    return std::format(m_api_shim_script, location, ftp_path, plugins, scope == shim_scope::page ? modules : "", scope == shim_scope::isolated ? modules : "", ftp_base, guard, hide_binding);
+    return std::format(m_api_shim_script, location, ftp_path, plugins, scope == shim_scope::page ? modules : "", scope == shim_scope::isolated ? modules : "", ftp_base, guard,
+                       hide_binding);
 }
 
 std::string webkit_world_mgr::compile_star_shim(const std::string& guard, const std::string& plugin_name)
@@ -393,7 +404,7 @@ void webkit_world_mgr::run_in_isolated_world(const std::string& session_id, cons
         };
         const auto world = m_client->send_host("Page.createIsolatedWorld", create_params, session_id).get();
         const json eval_params = {
-            { "expression", script                       },
+            { "expression", script                      },
             { "contextId",  world["executionContextId"] }
         };
         m_client->send_host("Runtime.evaluate", eval_params, session_id).get();
@@ -523,8 +534,10 @@ void webkit_world_mgr::setup_event_listeners()
         const auto session = params["sessionId"].get<std::string>();
         std::lock_guard<std::mutex> lock(m_targets_mutex);
         for (auto it = m_attached_targets.begin(); it != m_attached_targets.end();) {
-            if (it->second.session_id == session) it = m_attached_targets.erase(it);
-            else ++it;
+            if (it->second.session_id == session)
+                it = m_attached_targets.erase(it);
+            else
+                ++it;
         }
     }));
     m_listener_tokens.push_back(m_client->on("Target.targetInfoChanged", std::bind(&webkit_world_mgr::target_change_hdlr, this, std::placeholders::_1)));

@@ -57,7 +57,8 @@ bool target_url::allows_webkit_injection(const std::vector<network_hook_ctl::hoo
     if (gate == M_URL_POLICY_GATE_ALLOW) return true;
     if (gate != M_URL_POLICY_GATE_CHECK_HOOKS) return false;
 
-    return std::any_of(hooks.begin(), hooks.end(), [this](const auto& hook_item) {
+    return std::any_of(hooks.begin(), hooks.end(), [this](const auto& hook_item)
+    {
         return std::regex_match(m_raw_url, hook_item.hook.url_pattern);
     });
 }
@@ -69,7 +70,8 @@ bool target_url::allows_webkit_injection(const std::shared_ptr<const std::vector
     if (gate != M_URL_POLICY_GATE_CHECK_HOOKS) return false;
     if (!hooks) return false;
 
-    return std::any_of(hooks->begin(), hooks->end(), [this](const auto& hook_item) {
+    return std::any_of(hooks->begin(), hooks->end(), [this](const auto& hook_item)
+    {
         return std::regex_match(m_raw_url, hook_item.hook.url_pattern);
     });
 }

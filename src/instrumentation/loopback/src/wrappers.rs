@@ -12,7 +12,12 @@ const WEBPACK_MODULE_WINDOW: usize = 400_000;
 pub const DESKTOP_ROUTER: &str = "DesktopRouter";
 pub const ROOT_MENU_CONTENT: &str = "RootMenuContent";
 
-const ROUTER_ANCHORS: &[&str] = &[".IsMainDesktopWindow()", "bShowTitleBarControls:", "bShowSuperNav:", "bShowDesktopUIContent:"];
+const ROUTER_ANCHORS: &[&str] = &[
+    ".IsMainDesktopWindow()",
+    "bShowTitleBarControls:",
+    "bShowSuperNav:",
+    "bShowDesktopUIContent:",
+];
 
 pub struct Wrapper {
     pub key: &'static str,
@@ -23,13 +28,16 @@ pub struct Wrapper {
 fn root_menu_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
-        Regex::new(r#"title:(?:`Steam`|"Steam"),menuContent:\(0,[\w$]+\.jsxs?\)\(([\w$]+),"#).expect("root menu pattern must compile")
+        Regex::new(r#"title:(?:`Steam`|"Steam"),menuContent:\(0,[\w$]+\.jsxs?\)\(([\w$]+),"#)
+            .expect("root menu pattern must compile")
     })
 }
 
 fn react_hook_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| Regex::new(r"([\w$]+)\.useState\(").expect("react hook pattern must compile"))
+    PATTERN.get_or_init(|| {
+        Regex::new(r"([\w$]+)\.useState\(").expect("react hook pattern must compile")
+    })
 }
 
 pub fn has_candidate(text: &str) -> bool {
@@ -85,7 +93,9 @@ pub fn react_alias(program: &Program, text: &str) -> Option<String> {
 fn find_router(program: &Program, text: &str) -> Vec<Wrapper> {
     let mut found = Vec::new();
     for statement in &program.body {
-        let Statement::FunctionDeclaration(function) = statement else { continue };
+        let Statement::FunctionDeclaration(function) = statement else {
+            continue;
+        };
         let Some(id) = &function.id else { continue };
         let start = function.span.start as usize;
         let end = function.span.end as usize;
@@ -94,7 +104,11 @@ fn find_router(program: &Program, text: &str) -> Vec<Wrapper> {
         }
         let source = &text[start..end];
         if ROUTER_ANCHORS.iter().all(|anchor| source.contains(anchor)) {
-            found.push(Wrapper { key: DESKTOP_ROUTER, binding: id.name.to_string(), rename: (id.span.start as usize, id.span.end as usize) });
+            found.push(Wrapper {
+                key: DESKTOP_ROUTER,
+                binding: id.name.to_string(),
+                rename: (id.span.start as usize, id.span.end as usize),
+            });
         }
     }
     found
@@ -105,14 +119,27 @@ fn find_declaration(program: &Program, binding: &str) -> Vec<(usize, usize)> {
     for statement in &program.body {
         match statement {
             Statement::FunctionDeclaration(function) => {
-                if let Some(id) = function.id.as_ref().filter(|id| id.name.as_str() == binding) {
+                if let Some(id) = function
+                    .id
+                    .as_ref()
+                    .filter(|id| id.name.as_str() == binding)
+                {
                     spans.push((id.span.start as usize, id.span.end as usize));
                 }
             }
             Statement::VariableDeclaration(declaration) => {
                 for declarator in &declaration.declarations {
-                    let named = declarator.id.get_identifier_name().is_some_and(|name| name.as_str() == binding);
-                    let callable = matches!(declarator.init, Some(Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)));
+                    let named = declarator
+                        .id
+                        .get_identifier_name()
+                        .is_some_and(|name| name.as_str() == binding);
+                    let callable = matches!(
+                        declarator.init,
+                        Some(
+                            Expression::ArrowFunctionExpression(_)
+                                | Expression::FunctionExpression(_)
+                        )
+                    );
                     if named && callable {
                         let span = declarator.id.span();
                         spans.push((span.start as usize, span.end as usize));
@@ -126,12 +153,20 @@ fn find_declaration(program: &Program, binding: &str) -> Vec<(usize, usize)> {
 }
 
 fn find_root_menu(program: &Program, text: &str) -> Vec<Wrapper> {
-    let bindings: HashSet<&str> = root_menu_pattern().captures_iter(text).filter_map(|capture| capture.get(1)).map(|item| item.as_str()).collect();
+    let bindings: HashSet<&str> = root_menu_pattern()
+        .captures_iter(text)
+        .filter_map(|capture| capture.get(1))
+        .map(|item| item.as_str())
+        .collect();
     let mut found = Vec::new();
     for binding in bindings {
         let spans = find_declaration(program, binding);
         if spans.len() == 1 {
-            found.push(Wrapper { key: ROOT_MENU_CONTENT, binding: binding.to_string(), rename: spans[0] });
+            found.push(Wrapper {
+                key: ROOT_MENU_CONTENT,
+                binding: binding.to_string(),
+                rename: spans[0],
+            });
         }
     }
     found
@@ -139,7 +174,10 @@ fn find_root_menu(program: &Program, text: &str) -> Vec<Wrapper> {
 
 pub fn find(program: &Program, text: &str) -> Vec<Wrapper> {
     let mut all = Vec::new();
-    for (key, candidates) in [(DESKTOP_ROUTER, find_router(program, text)), (ROOT_MENU_CONTENT, find_root_menu(program, text))] {
+    for (key, candidates) in [
+        (DESKTOP_ROUTER, find_router(program, text)),
+        (ROOT_MENU_CONTENT, find_root_menu(program, text)),
+    ] {
         match candidates.len() {
             0 => {}
             1 => all.extend(candidates),
@@ -152,18 +190,25 @@ pub fn find(program: &Program, text: &str) -> Vec<Wrapper> {
 fn webpack_root_menu_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
-        Regex::new(r#"title:(?:`Steam`|"Steam"),menuContent:\(0,[\w$]+\.jsxs?\)\(([\w$]+),"#).expect("webpack root menu pattern must compile")
+        Regex::new(r#"title:(?:`Steam`|"Steam"),menuContent:\(0,[\w$]+\.jsxs?\)\(([\w$]+),"#)
+            .expect("webpack root menu pattern must compile")
     })
 }
 
 fn webpack_module_header_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| Regex::new(r"[,{]\d{2,7}:\(\(?[\w$]+,[\w$]+,([\w$]+)\)=>\{").expect("webpack module header pattern must compile"))
+    PATTERN.get_or_init(|| {
+        Regex::new(r"[,{]\d{2,7}:\(\(?[\w$]+,[\w$]+,([\w$]+)\)=>\{")
+            .expect("webpack module header pattern must compile")
+    })
 }
 
 fn webpack_react_hook_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| Regex::new(r"([\w$]+)\.use(?:State|Callback|Effect|LayoutEffect|Memo|Ref|Context)\(").expect("webpack react hook pattern must compile"))
+    PATTERN.get_or_init(|| {
+        Regex::new(r"([\w$]+)\.use(?:State|Callback|Effect|LayoutEffect|Memo|Ref|Context)\(")
+            .expect("webpack react hook pattern must compile")
+    })
 }
 
 fn react_alias_in_module(text: &str, position: usize) -> Option<String> {
@@ -172,22 +217,39 @@ fn react_alias_in_module(text: &str, position: usize) -> Option<String> {
         window_start += 1;
     }
     let window = &text[window_start..position];
-    let header = webpack_module_header_pattern().captures_iter(window).last()?;
+    let header = webpack_module_header_pattern()
+        .captures_iter(window)
+        .last()?;
     let require = header.get(1)?.as_str();
     let body = &window[header.get(0)?.start()..];
 
-    let declaration = Regex::new(&format!(r"[,;{{ ]([\w$]+)={}\(\d+\)", regex::escape(require))).ok()?;
-    let declared: HashSet<&str> = declaration.captures_iter(body).filter_map(|capture| capture.get(1)).map(|alias| alias.as_str()).collect();
+    let declaration = Regex::new(&format!(
+        r"[,;{{ ]([\w$]+)={}\(\d+\)",
+        regex::escape(require)
+    ))
+    .ok()?;
+    let declared: HashSet<&str> = declaration
+        .captures_iter(body)
+        .filter_map(|capture| capture.get(1))
+        .map(|alias| alias.as_str())
+        .collect();
 
     let mut uses: HashMap<&str, usize> = HashMap::new();
     for capture in webpack_react_hook_pattern().captures_iter(body) {
-        if let Some(alias) = capture.get(1).map(|alias| alias.as_str()).filter(|alias| declared.contains(alias)) {
+        if let Some(alias) = capture
+            .get(1)
+            .map(|alias| alias.as_str())
+            .filter(|alias| declared.contains(alias))
+        {
             *uses.entry(alias).or_default() += 1;
         }
     }
 
     let best = uses.values().copied().max()?;
-    let mut leaders = uses.into_iter().filter(|(_, count)| *count == best).map(|(alias, _)| alias);
+    let mut leaders = uses
+        .into_iter()
+        .filter(|(_, count)| *count == best)
+        .map(|(alias, _)| alias);
     let alias = leaders.next()?;
     if leaders.next().is_some() {
         return None;
@@ -212,7 +274,12 @@ pub fn patch_webpack_root_menu(text: &str) -> Option<String> {
     let mut out = String::with_capacity(text.len() + 1024);
     out.push_str(&webpack_prelude());
     out.push_str(&text[..binding.start()]);
-    out.push_str(&format!("__millennium_wrap_component(\"{}\",{},{})", ROOT_MENU_CONTENT, binding.as_str(), react));
+    out.push_str(&format!(
+        "__millennium_wrap_component(\"{}\",{},{})",
+        ROOT_MENU_CONTENT,
+        binding.as_str(),
+        react
+    ));
     out.push_str(&text[binding.end()..]);
     Some(out)
 }
@@ -227,7 +294,10 @@ fn webpack_prelude() -> String {
         "const w=r.wrappers[key];return w?w(original,...a):original(...a)};",
         "cache.set(key,{original,wrapped});return wrapped}})();"
     ));
-    prelude.push_str(&format!("globalThis.__millennium_registry.available.{}=true;\n", ROOT_MENU_CONTENT));
+    prelude.push_str(&format!(
+        "globalThis.__millennium_registry.available.{}=true;\n",
+        ROOT_MENU_CONTENT
+    ));
     prelude
 }
 
@@ -281,7 +351,10 @@ pub fn apply(text: &str, wrappers: &[Wrapper], react: &str) -> String {
     out.push_str(&registry_prelude());
     for wrapper in wrappers {
         out.push_str(&wrapper_function(wrapper, react));
-        out.push_str(&format!("globalThis.__millennium_registry.available.{}=true;", wrapper.key));
+        out.push_str(&format!(
+            "globalThis.__millennium_registry.available.{}=true;",
+            wrapper.key
+        ));
     }
     out.push('\n');
     out
@@ -306,7 +379,10 @@ mod tests {
         let allocator = Allocator::default();
         let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
         assert!(parsed.errors.is_empty(), "test source must parse");
-        (find(&parsed.program, source), react_alias(&parsed.program, source))
+        (
+            find(&parsed.program, source),
+            react_alias(&parsed.program, source),
+        )
     }
 
     fn wrapped(source: &str) -> Option<String> {
@@ -320,7 +396,12 @@ mod tests {
     fn assert_parses(source: &str) {
         let allocator = Allocator::default();
         let parsed = Parser::new(&allocator, source, SourceType::mjs()).parse();
-        assert!(!parsed.panicked && parsed.errors.is_empty(), "output must parse: {:?}\n{}", parsed.errors, source);
+        assert!(
+            !parsed.panicked && parsed.errors.is_empty(),
+            "output must parse: {:?}\n{}",
+            parsed.errors,
+            source
+        );
     }
 
     #[test]
@@ -354,7 +435,9 @@ mod tests {
 
     #[test]
     fn ignores_an_alias_that_is_not_a_top_level_binding() {
-        let source = (0..12).map(|i| format!("z.useState({});", i)).collect::<String>();
+        let source = (0..12)
+            .map(|i| format!("z.useState({});", i))
+            .collect::<String>();
         let (_, react) = analyse(&source);
         assert_eq!(react, None);
     }
@@ -389,25 +472,37 @@ mod tests {
     #[test]
     fn defines_the_registry_once_with_a_register_function() {
         let out = wrapped(&format!("{}{}{}", react_source(), ROUTER, ROOT_MENU)).unwrap();
-        assert_eq!(out.matches("globalThis.__millennium_registry??=").count(), 1);
+        assert_eq!(
+            out.matches("globalThis.__millennium_registry??=").count(),
+            1
+        );
         assert!(out.contains("r.register=(n,f)=>"));
     }
 
     #[test]
     fn does_not_wrap_when_a_router_anchor_is_missing() {
         let source = ROUTER.replace("bShowSuperNav:", "bShowNothing:");
-        assert!(analyse(&format!("{}{}", react_source(), source)).0.is_empty());
+        assert!(analyse(&format!("{}{}", react_source(), source))
+            .0
+            .is_empty());
     }
 
     #[test]
     fn does_not_wrap_a_root_menu_whose_component_is_not_a_callable_declaration() {
         let source = ROOT_MENU.replace("var ZBi=e=>{return 1},", "var ZBi=5,");
-        assert!(analyse(&format!("{}{}", react_source(), source)).0.is_empty());
+        assert!(analyse(&format!("{}{}", react_source(), source))
+            .0
+            .is_empty());
     }
 
     #[test]
     fn refuses_to_wrap_ambiguous_routers() {
-        let source = format!("{}{}{}", react_source(), ROUTER, ROUTER.replace("U4i", "V5j"));
+        let source = format!(
+            "{}{}{}",
+            react_source(),
+            ROUTER,
+            ROUTER.replace("U4i", "V5j")
+        );
         assert!(analyse(&source).0.is_empty());
     }
 
@@ -418,7 +513,9 @@ mod tests {
 
     #[test]
     fn wraps_the_real_beta_main_chunk() {
-        let Ok(dir) = std::env::var("MILLENNIUM_STEAMUI_DIR") else { return };
+        let Ok(dir) = std::env::var("MILLENNIUM_STEAMUI_DIR") else {
+            return;
+        };
         let mut wrapped_files = 0;
         for entry in std::fs::read_dir(&dir).unwrap().flatten() {
             let path = entry.path();
@@ -441,7 +538,16 @@ mod tests {
             let react = react_alias(&parsed.program, &text).expect("react alias");
             let started = std::time::Instant::now();
             let out = apply(&text, &wrappers, &react);
-            println!("{}: react={} wrappers={:?} apply={}ms", path.display(), react, wrappers.iter().map(|w| format!("{}={}", w.key, w.binding)).collect::<Vec<_>>(), started.elapsed().as_millis());
+            println!(
+                "{}: react={} wrappers={:?} apply={}ms",
+                path.display(),
+                react,
+                wrappers
+                    .iter()
+                    .map(|w| format!("{}={}", w.key, w.binding))
+                    .collect::<Vec<_>>(),
+                started.elapsed().as_millis()
+            );
             assert_parses(&out);
             wrapped_files += 1;
         }
@@ -453,7 +559,9 @@ mod tests {
     #[test]
     fn wraps_the_webpack_root_menu_at_the_call_site() {
         let out = patch_webpack_root_menu(WEBPACK_MENU).expect("should patch");
-        assert!(out.contains("menuContent:(0,e.jsx)(__millennium_wrap_component(\"RootMenuContent\",pe,d),{bOSX:1})"));
+        assert!(out.contains(
+            "menuContent:(0,e.jsx)(__millennium_wrap_component(\"RootMenuContent\",pe,d),{bOSX:1})"
+        ));
         assert!(out.starts_with("globalThis.__millennium_registry??="));
         assert!(out.contains("globalThis.__millennium_registry.available.RootMenuContent=true;"));
         assert_parses(&out);
@@ -479,11 +587,17 @@ mod tests {
 
     #[test]
     fn patches_the_real_stable_bundle() {
-        let Ok(dir) = std::env::var("MILLENNIUM_STABLE_STEAMUI_DIR") else { return };
+        let Ok(dir) = std::env::var("MILLENNIUM_STABLE_STEAMUI_DIR") else {
+            return;
+        };
         let text = std::fs::read_to_string(std::path::Path::new(&dir).join("sp.js")).unwrap();
         let started = std::time::Instant::now();
         let out = patch_webpack_root_menu(&text).expect("sp.js should be patched");
-        println!("patched sp.js in {} ms, +{} bytes", started.elapsed().as_millis(), out.len() - text.len());
+        println!(
+            "patched sp.js in {} ms, +{} bytes",
+            started.elapsed().as_millis(),
+            out.len() - text.len()
+        );
         let marker = "__millennium_wrap_component(\"RootMenuContent\",";
         let at = out.find(marker).unwrap();
         println!("{}", &out[at - 60..at + 90]);

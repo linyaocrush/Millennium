@@ -241,10 +241,15 @@ TEST_CASE("mep_server: dispatches requests, rejects malformed frames and handles
         auto client = connect_unix_socket(path);
         REQUIRE(client.get() != plugin_ipc::INVALID_FD);
 
-        auto echo = send_request(client.get(), "1", "echo", { { "hello", "world" } });
+        auto echo = send_request(client.get(), "1", "echo",
+                                 {
+                                     { "hello", "world" }
+        });
         REQUIRE(echo.is_object());
         CHECK(echo["id"] == "1");
-        CHECK(echo["result"] == nlohmann::json({ { "hello", "world" } }));
+        CHECK(echo["result"] == nlohmann::json({
+                                    { "hello", "world" }
+        }));
         CHECK(echo["error"].is_null());
 
         auto unknown = send_request(client.get(), "2", "missing");
@@ -303,7 +308,10 @@ TEST_CASE("mep_server: subscriptions can be unsubscribed and are cancelled on di
     mep::router router;
     router.register_handler("watch", [cancel_count, next_subscription](const mep::request_t& request, const std::shared_ptr<mep::client_context>& ctx)
     {
-        const std::string id = ctx->subscribe([cancel_count] { cancel_count->fetch_add(1); });
+        const std::string id = ctx->subscribe([cancel_count]
+        {
+            cancel_count->fetch_add(1);
+        });
         *next_subscription = id;
         return mep::response_t::ok(request.id, id);
     });
@@ -341,7 +349,10 @@ TEST_CASE("mep_server: subscriptions can be unsubscribed and are cancelled on di
         CHECK(cancel_count->load() == 1);
         client.close_now();
 
-        wait_for([&] { return cancel_count->load() == 2; });
+        wait_for([&]
+        {
+            return cancel_count->load() == 2;
+        });
     }
 
     server.stop();
@@ -380,7 +391,11 @@ TEST_CASE("mep_server: large borrowed responses and concurrent events remain com
     REQUIRE(client.get() != plugin_ipc::INVALID_FD);
     REQUIRE(send_request(client.get(), "bind", "bind").is_object());
     const auto context = context_future.get();
-    REQUIRE(plugin_ipc::write_msg(client.get(), { { "id", "large" }, { "method", "large" }, { "params", nullptr } }));
+    REQUIRE(plugin_ipc::write_msg(client.get(), {
+                                                    { "id",     "large" },
+                                                    { "method", "large" },
+                                                    { "params", nullptr }
+    }));
     constexpr int event_count = 8;
     std::atomic<bool> events_written{ true };
     std::atomic<int> sent_events{ 0 };
@@ -392,7 +407,11 @@ TEST_CASE("mep_server: large borrowed responses and concurrent events remain com
     std::jthread watchdog([&]
     {
         std::unique_lock lock(completion_mutex);
-        if (completion.wait_for(lock, 5s, [&] { return finished; })) return;
+        if (completion.wait_for(lock, 5s, [&]
+        {
+            return finished;
+        }))
+            return;
         timed_out = true;
 #ifdef _WIN32
         ::shutdown(client_socket, SD_BOTH);
@@ -407,7 +426,11 @@ TEST_CASE("mep_server: large borrowed responses and concurrent events remain com
             return;
         }
         for (int sequence = 0; sequence < event_count; ++sequence) {
-            if (!context->push({ { "type", "event" }, { "sequence", sequence }, { "text", event_text } })) {
+            if (!context->push({
+                    { "type",     "event"    },
+                    { "sequence", sequence   },
+                    { "text",     event_text }
+            })) {
                 events_written = false;
                 return;
             }
@@ -439,12 +462,15 @@ TEST_CASE("mep_server: large borrowed responses and concurrent events remain com
         std::jthread idle_writer([&]
         {
             std::this_thread::sleep_for(20ms);
-            idle_event_written = context->push({ { "type", "event" }, { "sequence", event_count }, { "text", event_text } });
+            idle_event_written = context->push({
+                { "type",     "event"     },
+                { "sequence", event_count },
+                { "text",     event_text  }
+            });
         });
         nlohmann::json idle_event;
         if (plugin_ipc::read_msg(client.get(), idle_event)) {
-            idle_payload_matches = idle_event.value("type", "") == "event" && idle_event.value("sequence", -1) == event_count &&
-                                   idle_event.value("text", "") == event_text;
+            idle_payload_matches = idle_event.value("type", "") == "event" && idle_event.value("sequence", -1) == event_count && idle_event.value("text", "") == event_text;
         }
         idle_writer.join();
     }

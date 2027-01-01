@@ -168,7 +168,8 @@ PluginProcess::~PluginProcess()
             if (is_alive()) {
                 ::kill(m_pid, SIGKILL);
                 int status;
-                while (::waitpid(m_pid, &status, 0) < 0 && errno == EINTR) {}
+                while (::waitpid(m_pid, &status, 0) < 0 && errno == EINTR) {
+                }
             }
         }
     }
@@ -701,8 +702,8 @@ std::unique_ptr<PluginProcess> spawn_plugin_process(const std::string& plugin_na
 #elif defined(_WIN32)
     plugin_ipc::socket_fd client_fd = static_cast<plugin_ipc::socket_fd>(::accept(server_fd, nullptr, nullptr));
 #else
-plugin_ipc::socket_fd client_fd = static_cast<plugin_ipc::socket_fd>(::accept(server_fd, nullptr, nullptr));
-if (client_fd >= 0) ::fcntl(client_fd, F_SETFD, FD_CLOEXEC);
+    plugin_ipc::socket_fd client_fd = static_cast<plugin_ipc::socket_fd>(::accept(server_fd, nullptr, nullptr));
+    if (client_fd >= 0) ::fcntl(client_fd, F_SETFD, FD_CLOEXEC);
 #endif
     plugin_ipc::close_fd(server_fd);
 

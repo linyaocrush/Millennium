@@ -28,9 +28,8 @@ interface IconButtonProps {
 	tooltip?: string;
 }
 
-
 interface IconButtonWithTextProps extends IconButtonProps {
-    text?: string;
+	text?: string;
 }
 
 export function IconButton(props: IconButtonProps) {
@@ -54,11 +53,7 @@ export function IconButton(props: IconButtonProps) {
 		return button;
 	}
 
-	return (
-		<DesktopTooltip toolTipContent={tooltip}>
-			{button}
-		</DesktopTooltip>
-	);
+	return <DesktopTooltip toolTipContent={tooltip}>{button}</DesktopTooltip>;
 }
 
 export function IconButtonWithText(props: IconButtonWithTextProps) {
@@ -70,7 +65,7 @@ export function IconButtonWithText(props: IconButtonWithTextProps) {
 	/** An element, not a component: see IconButton above. */
 	const button = (
 		<DialogButton className={className} disabled={disabled} onClick={onClick} data-icon-name={name}>
-            {icon}
+			{icon}
 			{text}
 		</DialogButton>
 	);
@@ -79,9 +74,5 @@ export function IconButtonWithText(props: IconButtonWithTextProps) {
 		return button;
 	}
 
-	return (
-		<DesktopTooltip toolTipContent={tooltip}>
-			{button}
-		</DesktopTooltip>
-	);
+	return <DesktopTooltip toolTipContent={tooltip}>{button}</DesktopTooltip>;
 }

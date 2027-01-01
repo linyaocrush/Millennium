@@ -186,7 +186,7 @@ bool cdp_client::bind_session_locked(const std::string& session, const std::stri
         m_closed_sessions.insert(session);
         return false;
     }
-    m_sessions[session] = {target, parent};
+    m_sessions[session] = { target, parent };
     return true;
 }
 
@@ -235,9 +235,11 @@ void cdp_client::process_lifecycle(const std::string& method, const json& params
             const auto target = info != params.end() ? string_field(*info, "targetId") : std::string{};
             if (!bind_session_locked(child, target, parent)) invalidate_locked("", child, cancelled);
         }
-        for (const auto& request : cancelled) errors.push_back(cancellation_locked(*request, "CDP owner closed"));
+        for (const auto& request : cancelled)
+            errors.push_back(cancellation_locked(*request, "CDP owner closed"));
     }
-    for (size_t i = 0; i < cancelled.size(); ++i) fail_request(cancelled[i], errors[i]);
+    for (size_t i = 0; i < cancelled.size(); ++i)
+        fail_request(cancelled[i], errors[i]);
 }
 
 void cdp_client::track_execution_contexts(const std::string& method, json& params, const std::string& session)
@@ -297,7 +299,10 @@ std::string cdp_client::get_shared_js_session_id() const
 void cdp_client::wait_for_shared_js_session()
 {
     std::unique_lock<std::mutex> lock(m_requests_mutex);
-    m_session_cv.wait(lock, [this] { return !m_shared_js_session_id.empty() || m_shutdown.load(std::memory_order_acquire); });
+    m_session_cv.wait(lock, [this]
+    {
+        return !m_shared_js_session_id.empty() || m_shutdown.load(std::memory_order_acquire);
+    });
 }
 
 bool cdp_client::is_session_active(const std::string& session_id) const
@@ -343,7 +348,11 @@ std::future<json> cdp_client::send_host(const std::string& method, const json& p
     pending->timeout = timeout;
     auto future = pending->promise.get_future();
     /** construct the underlying CDP message */
-    json message = {{"id", id}, {"method", method}, {"params", params}};
+    json message = {
+        { "id",     id     },
+        { "method", method },
+        { "params", params }
+    };
     /**
      * add the sessionId of the request. this has to be done here as
      * this api only exposes the params, and sessionId needs to be top level
@@ -517,7 +526,9 @@ void cdp_client::process_message(const std::string& payload)
                     std::string text = "CDP Error";
                     std::optional<int> code;
                     if (detail.contains("message") && detail["message"].is_string()) text = detail["message"].get<std::string>();
-                    if (detail.contains("code") && detail["code"].is_number_integer() && detail["code"] >= std::numeric_limits<int>::min() && detail["code"] <= std::numeric_limits<int>::max()) code = detail["code"].get<int>();
+                    if (detail.contains("code") && detail["code"].is_number_integer() && detail["code"] >= std::numeric_limits<int>::min() &&
+                        detail["code"] <= std::numeric_limits<int>::max())
+                        code = detail["code"].get<int>();
                     const auto session = pending->child_session_id.empty() ? pending->session_id : pending->child_session_id;
                     const bool target_gone = text == "No target with given id found";
                     const bool session_gone = text == "No session with given id" || text == "Session with given id not found.";
@@ -536,16 +547,20 @@ void cdp_client::process_message(const std::string& payload)
                         error = cancellation_locked(*pending, "CDP attach owner closed");
                     }
                 }
-                for (const auto& request : cancelled) cancelled_errors.push_back(cancellation_locked(*request, "CDP owner closed"));
+                for (const auto& request : cancelled)
+                    cancelled_errors.push_back(cancellation_locked(*request, "CDP owner closed"));
             }
         }
-        for (size_t i = 0; i < cancelled.size(); ++i) fail_request(cancelled[i], cancelled_errors[i]);
+        for (size_t i = 0; i < cancelled.size(); ++i)
+            fail_request(cancelled[i], cancelled_errors[i]);
         if (pending) {
             if (error) {
                 fail_request(pending, error);
             } else if (!pending->completed.exchange(true, std::memory_order_acq_rel)) {
-                if (message.contains("result")) pending->promise.set_value(message["result"]);
-                else pending->promise.set_exception(std::make_exception_ptr(std::runtime_error("Invalid CDP response")));
+                if (message.contains("result"))
+                    pending->promise.set_value(message["result"]);
+                else
+                    pending->promise.set_exception(std::make_exception_ptr(std::runtime_error("Invalid CDP response")));
             }
         }
     } else if (message.contains("method") && message["method"].is_string()) {

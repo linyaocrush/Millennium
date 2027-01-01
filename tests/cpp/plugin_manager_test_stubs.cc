@@ -23,7 +23,9 @@ void config_manager::register_listener(config_manager::listener listener)
     std::lock_guard<std::recursive_mutex> lock(_mutex);
     _listeners.push_back(std::move(listener));
 }
-void config_manager::unregister_listener(config_manager::listener) {}
+void config_manager::unregister_listener(config_manager::listener)
+{
+}
 
 nlohmann::json config_manager::get(std::initializer_list<std::string> segments, const nlohmann::json& def)
 {
@@ -60,7 +62,8 @@ void config_manager::set(std::initializer_list<std::string> segments, const nloh
             if (!key.empty()) key += ".";
             key += segment;
         }
-        for (const auto& callback : _listeners) callback(key, old_value, value);
+        for (const auto& callback : _listeners)
+            callback(key, old_value, value);
     }
 }
 

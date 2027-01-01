@@ -63,15 +63,19 @@ std::vector<head::theme_webkit_mgr::webkit_item> head::theme_webkit_mgr::parse_c
     uint8_t* output = nullptr;
     size_t length = 0;
     char error[512]{};
-    const int status = m_theme_select_patches(reinterpret_cast<const uint8_t*>(definition.data()), definition.size(),
-                                              reinterpret_cast<const uint8_t*>(saved.data()), saved.size(), &output, &length, error, sizeof(error));
-    const auto free_output = [length](uint8_t* ptr) { m_engine_free(ptr, length); };
+    const int status = m_theme_select_patches(reinterpret_cast<const uint8_t*>(definition.data()), definition.size(), reinterpret_cast<const uint8_t*>(saved.data()), saved.size(),
+                                              &output, &length, error, sizeof(error));
+    const auto free_output = [length](uint8_t* ptr)
+    {
+        m_engine_free(ptr, length);
+    };
     std::unique_ptr<uint8_t, decltype(free_output)> owned(output, free_output);
     if (status < 0) throw std::runtime_error(error);
     const auto patches = nlohmann::json::parse(output, output + length);
     std::vector<webkit_item> result;
     result.reserve(patches.size());
-    for (const auto& patch : patches) result.push_back({ patch["match_pattern"], patch["path"], patch["fileType"] });
+    for (const auto& patch : patches)
+        result.push_back({ patch["match_pattern"], patch["path"], patch["fileType"] });
     return result;
 }
 
@@ -101,7 +105,12 @@ void head::theme_webkit_mgr::add_conditional_data(const nlohmann::json& data, co
     try {
         const auto patches = parse_conditional_data(data, theme_name);
         nlohmann::json selected = nlohmann::json::array();
-        for (const auto& patch : patches) selected.push_back({ { "path", patch.path }, { "match_pattern", patch.match_pattern }, { "fileType", patch.fileType } });
+        for (const auto& patch : patches)
+            selected.push_back({
+                { "path",          patch.path          },
+                { "match_pattern", patch.match_pattern },
+                { "fileType",      patch.fileType      }
+            });
         add_selected_patches(selected, theme_name, hooks);
     } catch (const std::exception& e) {
         LOG_ERROR("Error adding conditional data: {}", e.what());
@@ -117,8 +126,10 @@ void head::theme_webkit_mgr::add_selected_patches(const nlohmann::json& patches,
             const auto kind = patch["fileType"].get<std::string>();
             if (path.empty() || pattern.empty()) continue;
             const auto full_path = platform::path_to_utf8(platform::path_from_utf8(theme_name) / platform::path_from_utf8(path));
-            if (kind == "TargetCss") hooks.push_back({ full_path, std::regex(pattern), network_hook_ctl::TagTypes::STYLESHEET });
-            else if (kind == "TargetJs") hooks.push_back({ full_path, std::regex(pattern), network_hook_ctl::TagTypes::JAVASCRIPT });
+            if (kind == "TargetCss")
+                hooks.push_back({ full_path, std::regex(pattern), network_hook_ctl::TagTypes::STYLESHEET });
+            else if (kind == "TargetJs")
+                hooks.push_back({ full_path, std::regex(pattern), network_hook_ctl::TagTypes::JAVASCRIPT });
         }
     } catch (const std::exception& e) {
         LOG_ERROR("Error adding conditional data: {}", e.what());

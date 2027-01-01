@@ -57,12 +57,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
 	return ka.every((k) => deepEqual((a as any)[k], (b as any)[k]));
 }
 
-async function exerciseEndpoint(
-	fn: FFICall,
-	fixture: EndpointFixture<unknown[], unknown>,
-	path: string[],
-	stub: FFIStub,
-): Promise<EndpointReport> {
+async function exerciseEndpoint(fn: FFICall, fixture: EndpointFixture<unknown[], unknown>, path: string[], stub: FFIStub): Promise<EndpointReport> {
 	const failures: string[] = [];
 
 	stub.reset();
@@ -121,13 +116,7 @@ async function exerciseEndpoint(
 	return { path, route: fixture.route, pass: failures.length === 0, failures };
 }
 
-async function walk(
-	backend: BackendShape,
-	fixtures: Record<string, unknown>,
-	prefix: string[],
-	stub: FFIStub,
-	out: EndpointReport[],
-): Promise<void> {
+async function walk(backend: BackendShape, fixtures: Record<string, unknown>, prefix: string[], stub: FFIStub, out: EndpointReport[]): Promise<void> {
 	for (const key of Object.keys(backend)) {
 		const node = backend[key];
 		const fixture = fixtures[key];

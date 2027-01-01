@@ -39,25 +39,20 @@ const uint8_t* bytes_of(const std::string& value)
 void invoke_listener(void* userdata, const MepSdkReadyEvent* event)
 {
     auto* holder = static_cast<listener_holder*>(userdata);
-    try
-    {
+    try {
         sdk_ready_event out;
         out.sdk_version = make_string(event->sdk_version, event->sdk_version_len);
         out.millennium_version = make_string(event->millennium_version, event->millennium_version_len);
         out.api_total = event->api_total;
-        if (event->api_missing != nullptr && event->api_missing_count > 0)
-        {
+        if (event->api_missing != nullptr && event->api_missing_count > 0) {
             out.api_missing.reserve(event->api_missing_count);
-            for (size_t i = 0; i < event->api_missing_count; ++i)
-            {
+            for (size_t i = 0; i < event->api_missing_count; ++i) {
                 const auto& view = event->api_missing[i];
                 out.api_missing.push_back(make_string(view.data, view.len));
             }
         }
         holder->fn(out);
-    }
-    catch (...)
-    {
+    } catch (...) {
     }
 }
 
@@ -76,8 +71,8 @@ struct blob_reader
     {
         need(4);
         if (!ok) return 0;
-        uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) |
-                         (static_cast<uint32_t>(cursor[3]) << 24);
+        uint32_t value =
+            static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
         cursor += 4;
         return value;
     }
@@ -111,8 +106,7 @@ void sdk_ready_bus::notify(const sdk_ready_event& ev)
 {
     std::vector<MepStringView> missing_views;
     missing_views.reserve(ev.api_missing.size());
-    for (const auto& missing : ev.api_missing)
-    {
+    for (const auto& missing : ev.api_missing) {
         missing_views.push_back(MepStringView{ bytes_of(missing), missing.size() });
     }
 
@@ -145,8 +139,7 @@ std::optional<sdk_ready_event> sdk_ready_bus::get_last() const
 {
     uint8_t* data = nullptr;
     size_t len = 0;
-    if (m_mep_sdk_ready_get_last(&data, &len) == 0)
-    {
+    if (m_mep_sdk_ready_get_last(&data, &len) == 0) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return std::nullopt;
     }
@@ -156,8 +149,7 @@ std::optional<sdk_ready_event> sdk_ready_bus::get_last() const
     event.millennium_version = reader.str();
     event.api_total = reader.i32();
     const uint32_t count = reader.u32();
-    for (uint32_t i = 0; i < count && reader.ok; ++i)
-    {
+    for (uint32_t i = 0; i < count && reader.ok; ++i) {
         event.api_missing.push_back(reader.str());
     }
     if (data != nullptr) m_mep_rs_free(data, len);

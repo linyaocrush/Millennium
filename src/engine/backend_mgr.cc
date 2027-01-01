@@ -235,10 +235,10 @@ bool backend_manager::spawn_plugin(const plugin_manager::plugin_t& plugin)
         nlohmann::json index_json = nlohmann::json::array();
         for (const auto& [name, entry] : asset_index) {
             index_json.push_back({
-                { "name",                name                        },
-                { "file_offset",         entry.file_offset           },
-                { "compressed_length",   entry.compressed_length     },
-                { "uncompressed_length", entry.uncompressed_length   },
+                { "name",                name                      },
+                { "file_offset",         entry.file_offset         },
+                { "compressed_length",   entry.compressed_length   },
+                { "uncompressed_length", entry.uncompressed_length },
             });
         }
         init_params["asset_index"] = std::move(index_json);

@@ -26,7 +26,6 @@ export function getLikelyErrorSourceFromValveReactError(error: ValveReactErrorIn
 }
 
 export function getLikelyErrorSource(error?: string): ErrorSource {
-
 	const pluginMatch = error?.match(pluginErrorRegex);
 	if (pluginMatch) {
 		return [decodeURIComponent(pluginMatch[1]), true, false];

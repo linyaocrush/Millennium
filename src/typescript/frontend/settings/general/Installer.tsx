@@ -58,7 +58,7 @@ export class Installer {
 		} catch (error) {
 			throw new Error(locale.errorFailedToFetchPlugin + (error as Error).message);
 		}
-    }
+	}
 
 	async FetchThemeInfo(id: string) {
 		try {
@@ -75,24 +75,24 @@ export class Installer {
 	}
 
 	async FetchInformationFromId(id: string, type: InstallType) {
-        if (!id) {
-            throw new Error(locale.errorInvalidID);
-        }
-        const map = {
-            [InstallType.Theme]: {
-                length: 20,
-                fetch: this.FetchThemeInfo,
-            },
-            [InstallType.Plugin]: {
-                length: 12,
-                fetch: this.FetchPluginInfo,
-            },
-        };
-        if (id.length !== map[type].length) {
-            throw new Error(locale.errorInvalidID);
-        }
-        return await map[type].fetch.call(this, id);
-    }
+		if (!id) {
+			throw new Error(locale.errorInvalidID);
+		}
+		const map = {
+			[InstallType.Theme]: {
+				length: 20,
+				fetch: this.FetchThemeInfo,
+			},
+			[InstallType.Plugin]: {
+				length: 12,
+				fetch: this.FetchPluginInfo,
+			},
+		};
+		if (id.length !== map[type].length) {
+			throw new Error(locale.errorInvalidID);
+		}
+		return await map[type].fetch.call(this, id);
+	}
 
 	/**
 	 * Shows the initial "proceed with installation?" modal.

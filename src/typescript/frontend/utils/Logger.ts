@@ -28,9 +28,9 @@
  * SOFTWARE.
  */
 
-import { Logger as ClientLogger } from "@steambrew/sdk";
+import { Logger as ClientLogger } from '@steambrew/sdk';
 
-const _logger = new ClientLogger("Frontend");
+const _logger = new ClientLogger('Frontend');
 
 const Logger = {
 	Error: _logger.error,

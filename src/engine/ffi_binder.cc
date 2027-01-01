@@ -413,8 +413,12 @@ void ffi_binder::sdk_ready_hdlr(const json& params)
             }
             if (startup_trace::enabled()) {
                 try {
-                    startup_trace::mark("sdk_ready_received", { { "trace_context", payload.value("trace_context", 0.0) },
-                                                               { "api_total", ev.api_total }, { "api_missing", ev.api_missing } });
+                    startup_trace::mark("sdk_ready_received",
+                                        {
+                                            { "trace_context", payload.value("trace_context", 0.0) },
+                                            { "api_total", ev.api_total },
+                                            { "api_missing", ev.api_missing }
+                    });
                 } catch (...) {
                     // Diagnostics must not change SDK notification.
                 }
@@ -438,11 +442,11 @@ void ffi_binder::plugin_console_hdlr(const json& params)
     }
 
     const std::string plugin = payload.value("plugin", std::string{});
-    const std::string level  = payload.value("level",  std::string{"log"});
-    const std::string msg    = payload.value("message", std::string{});
-    const std::string source = payload.value("source", std::string{"frontend"});
-    const std::string file   = payload.value("file",   std::string{});
-    const int         line   = payload.value("line",   0);
+    const std::string level = payload.value("level", std::string{ "log" });
+    const std::string msg = payload.value("message", std::string{});
+    const std::string source = payload.value("source", std::string{ "frontend" });
+    const std::string file = payload.value("file", std::string{});
+    const int line = payload.value("line", 0);
 
     if (plugin.empty()) return;
 
@@ -521,7 +525,10 @@ void ffi_binder::binding_call_hdlr(const json& params)
         }
 
         const auto t0 = std::chrono::steady_clock::now();
-        if (!ffi_access::allows_message(who, payload, [this] { return m_plugin_manager->get_enabled_plugin_names(); })) {
+        if (!ffi_access::allows_message(who, payload, [this]
+        {
+            return m_plugin_manager->get_enabled_plugin_names();
+        })) {
             throw std::runtime_error("Millennium doesn't allow web pages to make this call");
         }
         auto result = m_ipc_main->process_message(payload);
@@ -544,8 +551,8 @@ void ffi_binder::binding_call_hdlr(const json& params)
                     args_json = payload["data"].dump();
                     result_json = result.dump();
                 }
-                recorder.record({ std::move(plugin), std::move(method), "fe_to_be", std::move(args_json), std::move(result_json), dur,
-                                  std::chrono::system_clock::now(), payload.value("caller", std::string{}) });
+                recorder.record({ std::move(plugin), std::move(method), "fe_to_be", std::move(args_json), std::move(result_json), dur, std::chrono::system_clock::now(),
+                                  payload.value("caller", std::string{}) });
             }
         } catch (const std::exception& e) {
             LOG_ERROR("ffi_binder: failed to record ffi call: {}", e.what());

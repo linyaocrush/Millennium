@@ -348,14 +348,16 @@ void plugin_loader::setup_webkit_shims()
     }
 }
 
-std::string plugin_loader::cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names, const std::set<std::string>& deferred)
+std::string plugin_loader::cdp_generate_bootstrap_module(const std::vector<std::string>& modules, const std::vector<std::string>& plugin_names,
+                                                         const std::set<std::string>& deferred)
 {
     const std::string preload_path = platform::get_millennium_preload_path();
     const std::string ftp_path = m_network_hook_ctl->get_ftp_url() + preload_path;
     const std::string module_list = nlohmann::json(modules).dump();
     const std::string plugin_list = nlohmann::json(plugin_names).dump();
 
-    return std::format("import('{}').then(m => (new m.default).startClient('{}', {}, {}, {}))", ftp_path, MILLENNIUM_VERSION, module_list, plugin_list, nlohmann::json(deferred).dump());
+    return std::format("import('{}').then(m => (new m.default).startClient('{}', {}, {}, {}))", ftp_path, MILLENNIUM_VERSION, module_list, plugin_list,
+                       nlohmann::json(deferred).dump());
 }
 
 std::string plugin_loader::cdp_generate_shim_module()
@@ -550,8 +552,8 @@ void plugin_loader::inject_frontend_shims(bool reload_frontend)
         }
 
         json params = {
-            { "source", (startup_trace::enabled() ? "window.__MILLENNIUM_STARTUP_TRACE__ = true;\n" : "") +
-                            std::string(get_frontend_dispatcher_script()) + "\n" + self->cdp_generate_shim_module() }
+            { "source", (startup_trace::enabled() ? "window.__MILLENNIUM_STARTUP_TRACE__ = true;\n" : "") + std::string(get_frontend_dispatcher_script()) + "\n" +
+                            self->cdp_generate_shim_module() }
         };
 
         auto result = cdp->send_host("Page.addScriptToEvaluateOnNewDocument", params, shared_session).get();

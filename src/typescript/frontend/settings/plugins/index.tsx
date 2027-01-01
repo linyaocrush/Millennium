@@ -122,7 +122,8 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 					const old = previous.get(metric.name);
 					return old?.rss_bytes === metric.rss_bytes && old?.heap_bytes === metric.heap_bytes && old?.cpu_percent === metric.cpu_percent;
 				})
-			) return;
+			)
+				return;
 			const map = new Map<string, PluginMetrics>();
 			for (const m of list) map.set(m.name, m);
 			this.setState({ metrics: map });
@@ -293,7 +294,12 @@ class PluginViewModal extends Component<{}, PluginViewModalState> {
 		if (this.sortedPlugins?.plugins === plugins && this.sortedPlugins.order === sortOrder) return this.sortedPlugins.entries;
 		const entries = plugins.map((plugin, index) => ({ plugin, index }));
 
-		const sorted = sortListItems(entries, sortOrder, ({ plugin }) => plugin.data.common_name ?? plugin.data.name, ({ plugin }) => plugin.enabled);
+		const sorted = sortListItems(
+			entries,
+			sortOrder,
+			({ plugin }) => plugin.data.common_name ?? plugin.data.name,
+			({ plugin }) => plugin.enabled,
+		);
 		this.sortedPlugins = { plugins, order: sortOrder, entries: sorted };
 		return sorted;
 	}

@@ -71,7 +71,8 @@ std::vector<plugin_logger*> get_plugin_logger_mgr()
     std::lock_guard<std::mutex> lock(registry.mutex);
     std::vector<plugin_logger*> snapshot;
     snapshot.reserve(registry.loggers.size());
-    for (const auto& logger : registry.loggers) snapshot.push_back(logger.get());
+    for (const auto& logger : registry.loggers)
+        snapshot.push_back(logger.get());
     return snapshot;
 }
 

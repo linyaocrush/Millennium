@@ -64,7 +64,9 @@ export const GeneralViewModal: React.FC = () => {
 		const Modal = () => {
 			const [value, setValue] = React.useState('');
 			const [modalInstance, setModalInstance] = React.useState<ShowModalResult | null>(null);
-			useEffect(() => { setModalInstance(modal); }, []);
+			useEffect(() => {
+				setModalInstance(modal);
+			}, []);
 
 			return (
 				<ConfirmModal
@@ -80,7 +82,10 @@ export const GeneralViewModal: React.FC = () => {
 					}
 					bHideCloseIcon={true}
 					strOKButtonText={locale.optionSet}
-					onOK={() => { onConfirm(value); modalInstance?.Close(); }}
+					onOK={() => {
+						onConfirm(value);
+						modalInstance?.Close();
+					}}
 					onCancel={() => modalInstance?.Close()}
 				/>
 			);
@@ -199,9 +204,7 @@ export const GeneralViewModal: React.FC = () => {
 				</Field>
 
 				<Field label={locale.optionProxyUsername} disabled={!config.network.proxy}>
-					{config.network.proxyUsername && (
-						<TextField disabled value={config.network.proxyUsername} />
-					)}
+					{config.network.proxyUsername && <TextField disabled value={config.network.proxyUsername} />}
 					<DialogButton
 						className={settingsClasses.SettingsDialogButton}
 						disabled={!config.network.proxy}
@@ -212,10 +215,7 @@ export const GeneralViewModal: React.FC = () => {
 						{config.network.proxyUsername ? locale.optionChangeUsername : locale.optionSetUsername}
 					</DialogButton>
 					{config.network.proxyUsername && (
-						<DialogButton
-							className={settingsClasses.SettingsDialogButton}
-							onClick={() => handleNetworkChange('proxyUsername', '')}
-						>
+						<DialogButton className={settingsClasses.SettingsDialogButton} onClick={() => handleNetworkChange('proxyUsername', '')}>
 							{locale.optionRemove}
 						</DialogButton>
 					)}
@@ -232,10 +232,7 @@ export const GeneralViewModal: React.FC = () => {
 						{config.network.proxyPassword === '__SET__' ? locale.optionChangePassword : locale.optionSetPassword}
 					</DialogButton>
 					{config.network.proxyPassword === '__SET__' && (
-						<DialogButton
-							className={settingsClasses.SettingsDialogButton}
-							onClick={() => handleNetworkChange('proxyPassword', '')}
-						>
+						<DialogButton className={settingsClasses.SettingsDialogButton} onClick={() => handleNetworkChange('proxyPassword', '')}>
 							{locale.optionRemove}
 						</DialogButton>
 					)}

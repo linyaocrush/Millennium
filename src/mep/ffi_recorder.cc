@@ -40,8 +40,7 @@ const uint8_t* bytes_of(const std::string& value)
 void invoke_listener(void* userdata, const MepFfiCallEntry* entry)
 {
     auto* holder = static_cast<listener_holder*>(userdata);
-    try
-    {
+    try {
         ffi_call_entry out;
         out.plugin = make_string(entry->plugin, entry->plugin_len);
         out.method = make_string(entry->method, entry->method_len);
@@ -49,12 +48,11 @@ void invoke_listener(void* userdata, const MepFfiCallEntry* entry)
         out.args = make_string(entry->args, entry->args_len);
         out.result = make_string(entry->result, entry->result_len);
         out.duration_ms = entry->duration_ms;
-        out.timestamp = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(static_cast<int64_t>(entry->timestamp_ns))));
+        out.timestamp = std::chrono::system_clock::time_point(
+            std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(static_cast<int64_t>(entry->timestamp_ns))));
         out.caller = make_string(entry->caller, entry->caller_len);
         holder->fn(out);
-    }
-    catch (...)
-    {
+    } catch (...) {
     }
 }
 
@@ -73,8 +71,8 @@ struct blob_reader
     {
         need(4);
         if (!ok) return 0;
-        uint32_t value = static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) |
-                         (static_cast<uint32_t>(cursor[3]) << 24);
+        uint32_t value =
+            static_cast<uint32_t>(cursor[0]) | (static_cast<uint32_t>(cursor[1]) << 8) | (static_cast<uint32_t>(cursor[2]) << 16) | (static_cast<uint32_t>(cursor[3]) << 24);
         cursor += 4;
         return value;
     }
@@ -84,7 +82,8 @@ struct blob_reader
         need(8);
         if (!ok) return 0;
         uint64_t value = 0;
-        for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
+        for (int i = 0; i < 8; ++i)
+            value |= static_cast<uint64_t>(cursor[i]) << (8 * i);
         cursor += 8;
         return value;
     }
@@ -114,8 +113,7 @@ std::vector<ffi_call_entry> decode_entries(const uint8_t* data, size_t len)
     if (data == nullptr || len < 4) return entries;
     blob_reader reader{ data, data + len, true };
     const uint32_t count = reader.u32();
-    for (uint32_t i = 0; i < count && reader.ok; ++i)
-    {
+    for (uint32_t i = 0; i < count && reader.ok; ++i) {
         ffi_call_entry entry;
         entry.plugin = reader.str();
         entry.method = reader.str();
@@ -123,7 +121,8 @@ std::vector<ffi_call_entry> decode_entries(const uint8_t* data, size_t len)
         entry.args = reader.str();
         entry.result = reader.str();
         entry.duration_ms = reader.f64();
-        entry.timestamp = std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(static_cast<int64_t>(reader.u64()))));
+        entry.timestamp =
+            std::chrono::system_clock::time_point(std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(static_cast<int64_t>(reader.u64()))));
         entry.caller = reader.str();
         if (reader.ok) entries.push_back(std::move(entry));
     }
@@ -169,8 +168,7 @@ std::vector<ffi_call_entry> ffi_recorder::get_recent(const std::string& plugin, 
 {
     uint8_t* data = nullptr;
     size_t len = 0;
-    if (m_mep_ffi_recorder_get_recent(bytes_of(plugin), plugin.size(), max, &data, &len) != 0)
-    {
+    if (m_mep_ffi_recorder_get_recent(bytes_of(plugin), plugin.size(), max, &data, &len) != 0) {
         if (data != nullptr) m_mep_rs_free(data, len);
         return {};
     }

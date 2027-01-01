@@ -70,7 +70,10 @@ struct LoopbackConn
     int stop_fd;
     bool wait_for_io(int fd, short events) const
     {
-        pollfd fds[] = { { fd, events, 0 }, { stop_fd, POLLIN, 0 } };
+        pollfd fds[] = {
+            { fd,      events, 0 },
+            { stop_fd, POLLIN, 0 }
+        };
         int result;
         do {
             result = poll(fds, 2, -1);
@@ -178,7 +181,13 @@ static bool read_frame(const LoopbackConn& conn, std::vector<uint8_t>& out)
 
 static void run_loopback_conn(LoopbackConn conn)
 {
-    enum class State { busy, pending, idle, closed };
+    enum class State
+    {
+        busy,
+        pending,
+        idle,
+        closed
+    };
     std::atomic<State> state{ State::pending };
     auto send = [&](const std::vector<uint8_t>& frame)
     {
@@ -190,7 +199,9 @@ static void run_loopback_conn(LoopbackConn conn)
 
     // notify() holds the listener lock. Only wake an idle Helper, at most once
     // until it replies. The connection thread sends the full list.
-    const auto changed = encode_frame({ { "type", "patch_list_changed" } });
+    const auto changed = encode_frame({
+        { "type", "patch_list_changed" }
+    });
     auto& notifier = patch_update_notifier::instance();
     const int listener = notifier.add_listener([&]
     {
@@ -212,7 +223,10 @@ static void run_loopback_conn(LoopbackConn conn)
             if (previous != State::pending) return;
 
             state = State::busy;
-            const auto frame = encode_frame({ { "type", "patch_list" }, { "patches", patch_registry_to_json() } });
+            const auto frame = encode_frame({
+                { "type",    "patch_list"             },
+                { "patches", patch_registry_to_json() }
+            });
             if (frame.size() <= sizeof(uint32_t) + max_payload_size) return send(frame);
 
             // Nothing went out, so there's no reply to wait for.

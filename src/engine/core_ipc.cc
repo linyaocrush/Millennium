@@ -84,9 +84,9 @@ ipc_main::javascript_evaluation_result ipc_main::evaluate_javascript_expression(
         std::tuple<json, bool> response;
 
         const json params = {
-            { "expression",    script           },
-            { "awaitPromise",  true             },
-            { "returnByValue", return_by_value  }
+            { "expression",    script          },
+            { "awaitPromise",  true            },
+            { "returnByValue", return_by_value }
         };
 
         auto result = m_cdp->send("Runtime.evaluate", params).get();

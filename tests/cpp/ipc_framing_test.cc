@@ -37,7 +37,10 @@ TEST_CASE("IPC NUL framing preserves partitions, raw bytes and incomplete suffix
         nul_handle handle(m_ipc_nul_create(), m_ipc_nul_destroy);
         REQUIRE(handle != nullptr);
         std::vector<std::string> actual;
-        for (const auto [offset, count] : { std::pair{ size_t{ 0 }, split }, std::pair{ split, input.size() - split } }) {
+        for (const auto [offset, count] : {
+                 std::pair{ size_t{ 0 }, split                },
+                 std::pair{ split,       input.size() - split }
+        }) {
             REQUIRE(m_ipc_nul_push(handle.get(), input.data() + offset, count) == 0);
             const auto frames = drain(handle.get());
             actual.insert(actual.end(), frames.begin(), frames.end());
@@ -65,7 +68,11 @@ TEST_CASE("IPC RPC frame storage reuses capacity and validates little-endian hea
     CHECK(size == 128);
     CHECK(data == first);
     CHECK(data[0] == 42);
-    for (const auto& invalid : { std::vector<uint8_t>{ 0, 0, 0, 0 }, std::vector<uint8_t>{ 1, 4, 0, 0 }, std::vector<uint8_t>{ 1, 0, 0 } }) {
+    for (const auto& invalid : {
+             std::vector<uint8_t>{ 0, 0, 0, 0 },
+             std::vector<uint8_t>{ 1, 4, 0, 0 },
+             std::vector<uint8_t>{ 1, 0, 0 }
+    }) {
         CAPTURE(invalid.size());
         REQUIRE(m_ipc_frame_buffer_prepare(handle.get(), invalid.data(), invalid.size(), &data, &size) < 0);
         CHECK(data == nullptr);

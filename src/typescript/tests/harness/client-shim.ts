@@ -29,12 +29,12 @@
  */
 
 import {
-    ffi as realFfi,
-    callable as realCallable,
-    Millennium as realMillennium,
-    BindPluginSettings as realBindPluginSettings,
-    subscribePluginConfig as realSubscribePluginConfig,
-    pluginSelf as realPluginSelf
+	ffi as realFfi,
+	callable as realCallable,
+	Millennium as realMillennium,
+	BindPluginSettings as realBindPluginSettings,
+	subscribePluginConfig as realSubscribePluginConfig,
+	pluginSelf as realPluginSelf,
 } from '@steambrew/sdk/src/millennium-api';
 
 let TEST_PLUGIN_NAME = 'core';
@@ -47,11 +47,10 @@ export function getTestPluginName(): string {
 	return TEST_PLUGIN_NAME;
 }
 
-export const ffi: <Args extends unknown[] = [], Ret = unknown>(route: string) => (...args: Args) => Promise<Ret> =
-	(route: string) => realFfi(TEST_PLUGIN_NAME, route) as any;
+export const ffi: <Args extends unknown[] = [], Ret = unknown>(route: string) => (...args: Args) => Promise<Ret> = (route: string) => realFfi(TEST_PLUGIN_NAME, route) as any;
 
-export const callable: <Args extends [Record<string, unknown>] | [] = [], Ret = unknown>(route: string) => (...args: Args) => Promise<Ret> =
-	(route: string) => realCallable(TEST_PLUGIN_NAME, route) as any;
+export const callable: <Args extends [Record<string, unknown>] | [] = [], Ret = unknown>(route: string) => (...args: Args) => Promise<Ret> = (route: string) =>
+	realCallable(TEST_PLUGIN_NAME, route) as any;
 
 export const Millennium = {
 	callServerMethod: (methodName: string, kwargs?: object) => realMillennium.callServerMethod(TEST_PLUGIN_NAME, methodName, kwargs),
@@ -61,7 +60,6 @@ export const Millennium = {
 
 export const BindPluginSettings = () => realBindPluginSettings(TEST_PLUGIN_NAME);
 
-export const subscribePluginConfig = (cb: (key: string, value: any) => void): (() => void) =>
-	realSubscribePluginConfig(TEST_PLUGIN_NAME, cb);
+export const subscribePluginConfig = (cb: (key: string, value: any) => void): (() => void) => realSubscribePluginConfig(TEST_PLUGIN_NAME, cb);
 
 export const pluginSelf = realPluginSelf;

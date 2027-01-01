@@ -37,7 +37,9 @@ inline std::string format_crash_timestamp()
 {
     char timestamp[64] = "unknown-time";
     std::time_t now = std::time(nullptr);
-    struct tm tm_now{};
+    struct tm tm_now
+    {
+    };
 
 #ifdef _WIN32
     const bool ok = localtime_s(&tm_now, &now) == 0;

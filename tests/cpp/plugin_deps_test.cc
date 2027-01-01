@@ -40,15 +40,14 @@ using plugin_list = std::vector<std::pair<std::string, std::vector<std::string>>
 TEST_CASE("plugin_deps: runtime rules cross the Rust ABI with original scan order", "[plugin_deps]")
 {
     const std::vector<plugin_deps::runtime_plugin> plugins = {
-        { "top", "1.0.0", { "mid" }, {}, true, true },
-        { "mid", "1.0.0", { "base@>=2.0.0" }, {}, true, true },
-        { "base", "1.0.0", {}, {}, true, true },
-        { "leaf", "1.0.0", {}, { "mid" }, true, true },
-        { "core", "1.0.0", {}, {}, true, true },
-        { "disabled", "1.0.0", { "base" }, {}, false, true },
+        { "top",      "1.0.0", { "mid" },          {},        true,  true },
+        { "mid",      "1.0.0", { "base@>=2.0.0" }, {},        true,  true },
+        { "base",     "1.0.0", {},                 {},        true,  true },
+        { "leaf",     "1.0.0", {},                 { "mid" }, true,  true },
+        { "core",     "1.0.0", {},                 {},        true,  true },
+        { "disabled", "1.0.0", { "base" },         {},        false, true },
     };
-    CHECK(plugin_deps::unmet_specs(plugins, { "base@>=2.0.0", "missing", "missing", "disabled" }) ==
-          std::vector<std::string>{ "base", "missing", "missing", "disabled" });
+    CHECK(plugin_deps::unmet_specs(plugins, { "base@>=2.0.0", "missing", "missing", "disabled" }) == std::vector<std::string>{ "base", "missing", "missing", "disabled" });
     CHECK(plugin_deps::enabled_dependents(plugins, "base") == std::vector<size_t>{ 1, 0 });
     CHECK(plugin_deps::deferred_frontends(plugins) == std::vector<size_t>{ 0, 3, 5 });
     const auto removed = plugin_deps::prune_unrunnable(plugins);
@@ -96,7 +95,7 @@ TEST_CASE("plugin_deps: a chain is ordered dependency-first", "[plugin_deps]")
     const plugin_list plugins = {
         { "c", { "b" } },
         { "b", { "a" } },
-        { "a", {} },
+        { "a", {}      },
     };
 
     std::vector<std::string> cycle;
@@ -110,10 +109,10 @@ TEST_CASE("plugin_deps: a diamond keeps unrelated plugins in scan order", "[plug
 {
     const plugin_list plugins = {
         { "top",   { "left", "right" } },
-        { "left",  { "base" } },
-        { "right", { "base" } },
-        { "base",  {} },
-        { "other", {} },
+        { "left",  { "base" }          },
+        { "right", { "base" }          },
+        { "base",  {}                  },
+        { "other", {}                  },
     };
 
     std::vector<std::string> cycle;
@@ -126,8 +125,8 @@ TEST_CASE("plugin_deps: a diamond keeps unrelated plugins in scan order", "[plug
 TEST_CASE("plugin_deps: version ranges in specs are ignored for ordering", "[plugin_deps]")
 {
     const plugin_list plugins = {
-        { "dependent", { "dependency@>=1.2.0" } },
-        { "dependency", {} },
+        { "dependent",  { "dependency@>=1.2.0" } },
+        { "dependency", {}                       },
     };
 
     std::vector<std::string> cycle;
@@ -141,7 +140,7 @@ TEST_CASE("plugin_deps: unknown dependency names do not affect the order", "[plu
 {
     const plugin_list plugins = {
         { "first",  { "not-installed" } },
-        { "second", {} },
+        { "second", {}                  },
     };
 
     std::vector<std::string> cycle;
@@ -155,9 +154,9 @@ TEST_CASE("plugin_deps: cycle members are appended in scan order and reported", 
 {
     const plugin_list plugins = {
         { "ouroboros", { "ouroboros" } },
-        { "ping",      { "pong" } },
-        { "pong",      { "ping" } },
-        { "normal",    {} },
+        { "ping",      { "pong" }      },
+        { "pong",      { "ping" }      },
+        { "normal",    {}              },
     };
 
     std::vector<std::string> cycle;
@@ -185,8 +184,8 @@ TEST_CASE("plugin_deps: index_by_name keeps the first plugin of a duplicated nam
 TEST_CASE("plugin_deps: duplicate plugin names resolve to the first occurrence", "[plugin_deps]")
 {
     const plugin_list plugins = {
-        { "dependent", { "twin" } },
-        { "twin",      {} },
+        { "dependent", { "twin" }      },
+        { "twin",      {}              },
         { "twin",      { "dependent" } },
     };
 

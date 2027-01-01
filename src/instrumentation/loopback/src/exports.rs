@@ -37,21 +37,31 @@ const INTERNALS: &[InternalDef] = &[
 ];
 
 const LIBRARY_CONTEXT_MENU: &str = "LibraryContextMenu";
-const LIBRARY_CONTEXT_MENU_MARKER: &str = "function __millennium_library_context_menu_marker(){return\"().LibraryContextMenu\"}";
+const LIBRARY_CONTEXT_MENU_MARKER: &str =
+    "function __millennium_library_context_menu_marker(){return\"().LibraryContextMenu\"}";
 
 fn internal_patterns() -> &'static Vec<Regex> {
     static PATTERNS: OnceLock<Vec<Regex>> = OnceLock::new();
-    PATTERNS.get_or_init(|| INTERNALS.iter().map(|def| Regex::new(def.pattern).expect("internal pattern must compile")).collect())
+    PATTERNS.get_or_init(|| {
+        INTERNALS
+            .iter()
+            .map(|def| Regex::new(def.pattern).expect("internal pattern must compile"))
+            .collect()
+    })
 }
 
 fn class_hash() -> &'static Regex {
     static HASH: OnceLock<Regex> = OnceLock::new();
-    HASH.get_or_init(|| Regex::new(r"^[A-Za-z0-9_-]{11,12}-$").expect("class hash pattern must compile"))
+    HASH.get_or_init(|| {
+        Regex::new(r"^[A-Za-z0-9_-]{11,12}-$").expect("class hash pattern must compile")
+    })
 }
 
 fn hash_literal_counter() -> &'static Regex {
     static COUNTER: OnceLock<Regex> = OnceLock::new();
-    COUNTER.get_or_init(|| Regex::new(r"`[A-Za-z0-9_-]{11,12}-`").expect("hash literal pattern must compile"))
+    COUNTER.get_or_init(|| {
+        Regex::new(r"`[A-Za-z0-9_-]{11,12}-`").expect("hash literal pattern must compile")
+    })
 }
 
 fn first_class_token(value: &str) -> Option<&str> {
@@ -62,9 +72,11 @@ fn first_class_token(value: &str) -> Option<&str> {
 fn string_value<'a>(expression: &'a Expression<'a>) -> Option<&'a str> {
     match expression {
         Expression::StringLiteral(literal) => Some(literal.value.as_str()),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
-            template.quasis.first().and_then(|quasi| quasi.value.cooked.as_ref()).map(|cooked| cooked.as_str())
-        }
+        Expression::TemplateLiteral(template) if template.expressions.is_empty() => template
+            .quasis
+            .first()
+            .and_then(|quasi| quasi.value.cooked.as_ref())
+            .map(|cooked| cooked.as_str()),
         _ => None,
     }
 }
@@ -79,18 +91,28 @@ fn has_esm_exports(text: &str) -> bool {
 
 fn is_component_like(expression: &Expression) -> bool {
     match expression {
-        Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_) | Expression::ClassExpression(_) => true,
+        Expression::FunctionExpression(_)
+        | Expression::ArrowFunctionExpression(_)
+        | Expression::ClassExpression(_) => true,
         Expression::CallExpression(call) => {
             let wrapped_callee = match &call.callee {
-                Expression::Identifier(identifier) => WRAPPER_CALLEES.contains(&identifier.name.as_str()),
-                Expression::StaticMemberExpression(member) => WRAPPER_CALLEES.contains(&member.property.name.as_str()),
+                Expression::Identifier(identifier) => {
+                    WRAPPER_CALLEES.contains(&identifier.name.as_str())
+                }
+                Expression::StaticMemberExpression(member) => {
+                    WRAPPER_CALLEES.contains(&member.property.name.as_str())
+                }
                 _ => false,
             };
             wrapped_callee
                 || call.arguments.iter().any(|argument| {
                     matches!(
                         argument.as_expression(),
-                        Some(Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_) | Expression::ClassExpression(_))
+                        Some(
+                            Expression::FunctionExpression(_)
+                                | Expression::ArrowFunctionExpression(_)
+                                | Expression::ClassExpression(_)
+                        )
                     )
                 })
         }
@@ -99,7 +121,9 @@ fn is_component_like(expression: &Expression) -> bool {
 }
 
 fn is_class_factory_call(expression: &Expression, constants: &HashMap<&str, &str>) -> bool {
-    let Expression::CallExpression(call) = expression else { return false };
+    let Expression::CallExpression(call) = expression else {
+        return false;
+    };
     matches!(call.arguments.as_slice(), [argument] if matches!(argument.as_expression(), Some(Expression::Identifier(reference)) if constants.contains_key(reference.name.as_str())))
 }
 
@@ -107,7 +131,12 @@ fn has_candidate(text: &str) -> bool {
     if INTERNALS.iter().any(|def| text.contains(def.needle)) {
         return true;
     }
-    wrappers::has_candidate(text) || hash_literal_counter().find_iter(text).take(MIN_HASH_CONSTANTS).count() >= MIN_HASH_CONSTANTS
+    wrappers::has_candidate(text)
+        || hash_literal_counter()
+            .find_iter(text)
+            .take(MIN_HASH_CONSTANTS)
+            .count()
+            >= MIN_HASH_CONSTANTS
 }
 
 struct Found {
@@ -127,15 +156,30 @@ fn analyse(text: &str) -> Result<Analysis, String> {
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, text, SourceType::mjs()).parse();
     if parsed.panicked || !parsed.errors.is_empty() {
-        let first = parsed.errors.first().map(|error| error.to_string()).unwrap_or_else(|| "parser panicked".to_string());
-        return Err(format!("{} error(s), first: {}", parsed.errors.len(), first));
+        let first = parsed
+            .errors
+            .first()
+            .map(|error| error.to_string())
+            .unwrap_or_else(|| "parser panicked".to_string());
+        return Err(format!(
+            "{} error(s), first: {}",
+            parsed.errors.len(),
+            first
+        ));
     }
 
     let mut constants: HashMap<&str, &str> = HashMap::new();
     for statement in &parsed.program.body {
-        let Statement::VariableDeclaration(declaration) = statement else { continue };
+        let Statement::VariableDeclaration(declaration) = statement else {
+            continue;
+        };
         for declarator in &declaration.declarations {
-            let (Some(name), Some(init)) = (declarator.id.get_identifier_name(), declarator.init.as_ref()) else { continue };
+            let (Some(name), Some(init)) = (
+                declarator.id.get_identifier_name(),
+                declarator.init.as_ref(),
+            ) else {
+                continue;
+            };
             if let Some(hash) = string_value(init).and_then(first_class_token) {
                 constants.insert(name.as_str(), hash);
             }
@@ -158,14 +202,25 @@ fn analyse(text: &str) -> Result<Analysis, String> {
         match statement {
             Statement::FunctionDeclaration(function) => {
                 if let Some(id) = &function.id {
-                    consider(id.name.as_str(), &text[function.span.start as usize..function.span.end as usize]);
+                    consider(
+                        id.name.as_str(),
+                        &text[function.span.start as usize..function.span.end as usize],
+                    );
                 }
             }
             Statement::VariableDeclaration(declaration) => {
                 for declarator in &declaration.declarations {
-                    let (Some(name), Some(init)) = (declarator.id.get_identifier_name(), declarator.init.as_ref()) else { continue };
+                    let (Some(name), Some(init)) = (
+                        declarator.id.get_identifier_name(),
+                        declarator.init.as_ref(),
+                    ) else {
+                        continue;
+                    };
                     match init {
-                        Expression::FunctionExpression(_) | Expression::ArrowFunctionExpression(_) | Expression::ClassExpression(_) | Expression::CallExpression(_) => {
+                        Expression::FunctionExpression(_)
+                        | Expression::ArrowFunctionExpression(_)
+                        | Expression::ClassExpression(_)
+                        | Expression::CallExpression(_) => {
                             let span = init.span();
                             consider(name.as_str(), &text[span.start as usize..span.end as usize]);
                         }
@@ -173,13 +228,23 @@ fn analyse(text: &str) -> Result<Analysis, String> {
                             let mut total = 0usize;
                             let mut hashed = 0usize;
                             for property in &object.properties {
-                                let ObjectPropertyKind::ObjectProperty(property) = property else { continue };
-                                if property.computed || !matches!(property.key, PropertyKey::StaticIdentifier(_) | PropertyKey::StringLiteral(_)) {
+                                let ObjectPropertyKind::ObjectProperty(property) = property else {
+                                    continue;
+                                };
+                                if property.computed
+                                    || !matches!(
+                                        property.key,
+                                        PropertyKey::StaticIdentifier(_)
+                                            | PropertyKey::StringLiteral(_)
+                                    )
+                                {
                                     continue;
                                 }
                                 total += 1;
                                 let resolved = match &property.value {
-                                    Expression::Identifier(reference) => constants.get(reference.name.as_str()).copied(),
+                                    Expression::Identifier(reference) => {
+                                        constants.get(reference.name.as_str()).copied()
+                                    }
                                     other => string_value(other).and_then(first_class_token),
                                 };
                                 if resolved.is_some() {
@@ -202,8 +267,15 @@ fn analyse(text: &str) -> Result<Analysis, String> {
     for (index, bindings) in matches.into_iter().enumerate() {
         match bindings.len() {
             0 => {}
-            1 => found.push(Found { binding: bindings.into_iter().next().unwrap(), internal: index }),
-            count => log::warn!("internal '{}' matched {} bindings, not exporting", INTERNALS[index].name, count),
+            1 => found.push(Found {
+                binding: bindings.into_iter().next().unwrap(),
+                internal: index,
+            }),
+            count => log::warn!(
+                "internal '{}' matched {} bindings, not exporting",
+                INTERNALS[index].name,
+                count
+            ),
         }
     }
     let mut exported_locals: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -229,7 +301,9 @@ fn analyse(text: &str) -> Result<Analysis, String> {
                     _ => {}
                 }
             }
-            Statement::ExportDefaultDeclaration(_) | Statement::ExportAllDeclaration(_) => is_module = true,
+            Statement::ExportDefaultDeclaration(_) | Statement::ExportAllDeclaration(_) => {
+                is_module = true
+            }
             _ => {}
         }
     }
@@ -262,7 +336,12 @@ fn analyse(text: &str) -> Result<Analysis, String> {
                 }
                 Statement::VariableDeclaration(declaration) => {
                     for declarator in &declaration.declarations {
-                        let (Some(name), Some(init)) = (declarator.id.get_identifier_name(), declarator.init.as_ref()) else { continue };
+                        let (Some(name), Some(init)) = (
+                            declarator.id.get_identifier_name(),
+                            declarator.init.as_ref(),
+                        ) else {
+                            continue;
+                        };
                         if is_component_like(init) || is_class_factory_call(init, &constants) {
                             push(name.as_str());
                         }
@@ -274,11 +353,20 @@ fn analyse(text: &str) -> Result<Analysis, String> {
     }
 
     let (wrappers, react) = if wrappers::has_candidate(text) {
-        (wrappers::find(&parsed.program, text), wrappers::react_alias(&parsed.program, text))
+        (
+            wrappers::find(&parsed.program, text),
+            wrappers::react_alias(&parsed.program, text),
+        )
     } else {
         (Vec::new(), None)
     };
-    Ok(Analysis { found, class_maps, wrappers, react, all })
+    Ok(Analysis {
+        found,
+        class_maps,
+        wrappers,
+        react,
+        all,
+    })
 }
 
 pub fn patch(name: &str, content: &[u8]) -> (Vec<u8>, usize) {
@@ -294,49 +382,101 @@ pub fn patch(name: &str, content: &[u8]) -> (Vec<u8>, usize) {
     if !has_candidate(text) && !has_esm_exports(text) {
         return (content.to_vec(), 0);
     }
-    let Analysis { found, class_maps, wrappers: wrap_targets, react, all } = match analyse(text) {
+    let Analysis {
+        found,
+        class_maps,
+        wrappers: wrap_targets,
+        react,
+        all,
+    } = match analyse(text) {
         Ok(analysis) => analysis,
         Err(reason) => {
-            log::warn!("{}: not exporting internals or wrapping components, the file does not parse ({})", name, reason);
+            log::warn!(
+                "{}: not exporting internals or wrapping components, the file does not parse ({})",
+                name,
+                reason
+            );
             return (content.to_vec(), 0);
         }
     };
     let wrap_source = match (&react, wrap_targets.is_empty()) {
         (Some(alias), false) => Some(wrappers::apply(text, &wrap_targets, alias)),
         (None, false) => {
-            log::warn!("{}: found {} wrapper target(s) but no React alias, not wrapping", name, wrap_targets.len());
+            log::warn!(
+                "{}: found {} wrapper target(s) but no React alias, not wrapping",
+                name,
+                wrap_targets.len()
+            );
             None
         }
         _ => None,
     };
-    let wrapped = if wrap_source.is_some() { wrap_targets.len() } else { 0 };
+    let wrapped = if wrap_source.is_some() {
+        wrap_targets.len()
+    } else {
+        0
+    };
     if found.is_empty() && class_maps.is_empty() && all.is_empty() && wrapped == 0 {
         return (content.to_vec(), 0);
     }
 
-    let mut specifiers: Vec<String> = found.iter().map(|f| format!("{} as {}{}", f.binding, INTERNAL_PREFIX, INTERNALS[f.internal].name)).collect();
-    specifiers.extend(class_maps.iter().enumerate().map(|(index, binding)| format!("{} as {}{}", binding, CLASS_MAP_PREFIX, index)));
+    let mut specifiers: Vec<String> = found
+        .iter()
+        .map(|f| {
+            format!(
+                "{} as {}{}",
+                f.binding, INTERNAL_PREFIX, INTERNALS[f.internal].name
+            )
+        })
+        .collect();
+    specifiers.extend(
+        class_maps
+            .iter()
+            .enumerate()
+            .map(|(index, binding)| format!("{} as {}{}", binding, CLASS_MAP_PREFIX, index)),
+    );
 
-    specifiers.extend(all.iter().map(|binding| format!("{} as {}{}", binding, EXPORT_ALL_PREFIX, binding)));
+    specifiers.extend(
+        all.iter()
+            .map(|binding| format!("{} as {}{}", binding, EXPORT_ALL_PREFIX, binding)),
+    );
 
     let count = specifiers.len() + wrapped;
     if wrapped > 0 {
-        log::info!("{}: wrapping {} component(s) [{}]", name, wrapped, wrap_targets.iter().map(|w| format!("{}={}", w.key, w.binding)).collect::<Vec<_>>().join(", "));
+        log::info!(
+            "{}: wrapping {} component(s) [{}]",
+            name,
+            wrapped,
+            wrap_targets
+                .iter()
+                .map(|w| format!("{}={}", w.key, w.binding))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
     }
     log::info!(
         "{}: exporting {} internal(s) [{}] and {} class map(s)",
         name,
         found.len(),
-        found.iter().map(|f| INTERNALS[f.internal].name).collect::<Vec<_>>().join(", "),
+        found
+            .iter()
+            .map(|f| INTERNALS[f.internal].name)
+            .collect::<Vec<_>>()
+            .join(", "),
         class_maps.len()
     );
     if !all.is_empty() {
         log::info!("{}: exporting {} additional binding(s)", name, all.len());
     }
 
-    let exports_library_context_menu = found.iter().any(|f| INTERNALS[f.internal].name == LIBRARY_CONTEXT_MENU);
+    let exports_library_context_menu = found
+        .iter()
+        .any(|f| INTERNALS[f.internal].name == LIBRARY_CONTEXT_MENU);
     if exports_library_context_menu {
-        specifiers.push(format!("__millennium_library_context_menu_marker as {}{}", COMPAT_PREFIX, LIBRARY_CONTEXT_MENU));
+        specifiers.push(format!(
+            "__millennium_library_context_menu_marker as {}{}",
+            COMPAT_PREFIX, LIBRARY_CONTEXT_MENU
+        ));
     }
 
     let base = wrap_source.as_deref().unwrap_or(text);
@@ -375,7 +515,9 @@ mod tests {
         let (out, count) = patched(source);
         assert_eq!(count, 1);
         assert!(out.contains("kG as __millennium_internal_LibraryContextMenu"));
-        assert!(out.contains("__millennium_library_context_menu_marker as __millennium_compat_LibraryContextMenu"));
+        assert!(out.contains(
+            "__millennium_library_context_menu_marker as __millennium_compat_LibraryContextMenu"
+        ));
         assert!(out.contains("().LibraryContextMenu"));
         assert!(crate::syntax::check(&out).is_empty());
     }
@@ -405,10 +547,18 @@ mod tests {
         let source = "function a(e){return e}class b{}var c=class{},d=(e)=>e,f=U.forwardRef(function(e,t){return e}),g=memo(h),i=5,j={k:1},l=foo();export{a as keep};";
         let (out, _) = patched(source);
         for binding in ["b", "c", "d", "f", "g"] {
-            assert!(out.contains(&format!("{} as __millennium_x_{}", binding, binding)), "missing {}", binding);
+            assert!(
+                out.contains(&format!("{} as __millennium_x_{}", binding, binding)),
+                "missing {}",
+                binding
+            );
         }
         for binding in ["a", "i", "j", "l"] {
-            assert!(!out.contains(&format!("{} as __millennium_x_{}", binding, binding)), "unexpected {}", binding);
+            assert!(
+                !out.contains(&format!("{} as __millennium_x_{}", binding, binding)),
+                "unexpected {}",
+                binding
+            );
         }
         assert!(crate::syntax::check(&out).is_empty());
     }
@@ -450,7 +600,11 @@ mod tests {
     fn exports_class_maps_built_from_hash_constants() {
         let mut source = String::new();
         for i in 0..24 {
-            source.push_str(&format!("var h{}=`{}aaaaaaaaaa-`;", i, (b'a' + (i % 26) as u8) as char));
+            source.push_str(&format!(
+                "var h{}=`{}aaaaaaaaaa-`;",
+                i,
+                (b'a' + (i % 26) as u8) as char
+            ));
         }
         source.push_str("var M={Foo:h0,Bar:h1,Baz:h2,Qux:`bbbbbbbbbbb-`};");
         let (out, count) = patched(&source);
@@ -463,7 +617,11 @@ mod tests {
     fn exports_class_maps_whose_hashes_have_a_leading_underscore() {
         let mut source = String::new();
         for i in 0..24 {
-            source.push_str(&format!("var h{}=`{}aaaaaaaaaa-`;", i, (b'a' + (i % 26) as u8) as char));
+            source.push_str(&format!(
+                "var h{}=`{}aaaaaaaaaa-`;",
+                i,
+                (b'a' + (i % 26) as u8) as char
+            ));
         }
         source.push_str("var M={Foo:`_5TOP1rhjK9g-`,Bar:`_6e5Lw2oBEA8-`,Baz:`_7IQ7dO6JJsQ-`,Qux:`bbbbbbbbbbb-`};");
         let (out, count) = patched(&source);
@@ -507,7 +665,8 @@ mod tests {
 
     #[test]
     fn leaves_a_candidate_that_does_not_parse_untouched() {
-        let source = "function kG(e){let t=yA(),n=HN();return(0,Y.jsx)(AG,{navigator:t,instance:n,...e})}}}";
+        let source =
+            "function kG(e){let t=yA(),n=HN();return(0,Y.jsx)(AG,{navigator:t,instance:n,...e})}}}";
         let (out, count) = patched(source);
         assert_eq!(count, 0);
         assert_eq!(out, source);
@@ -532,7 +691,9 @@ mod tests {
 
     #[test]
     fn exports_from_a_real_steamui_directory() {
-        let Ok(dir) = std::env::var("MILLENNIUM_STEAMUI_DIR") else { return };
+        let Ok(dir) = std::env::var("MILLENNIUM_STEAMUI_DIR") else {
+            return;
+        };
         let mut internals: HashMap<String, usize> = HashMap::new();
         let mut class_maps = 0usize;
         let mut files = 0usize;
@@ -559,10 +720,21 @@ mod tests {
             }
             let additional = text.matches(EXPORT_ALL_PREFIX).count();
             if additional > 0 {
-                println!("  {} additional binding(s) in {} ({} ms)", additional, name, elapsed);
+                println!(
+                    "  {} additional binding(s) in {} ({} ms)",
+                    additional, name, elapsed
+                );
             }
-            let tail = text.rfind("\nexport{").map(|index| &text[index..]).unwrap_or("");
-            for specifier in tail.trim().trim_start_matches("export{").trim_end_matches("};").split(',') {
+            let tail = text
+                .rfind("\nexport{")
+                .map(|index| &text[index..])
+                .unwrap_or("");
+            for specifier in tail
+                .trim()
+                .trim_start_matches("export{")
+                .trim_end_matches("};")
+                .split(',')
+            {
                 if let Some((binding, alias)) = specifier.split_once(" as ") {
                     if let Some(internal) = alias.strip_prefix(INTERNAL_PREFIX) {
                         println!("  {} -> {} ({} ms) in {}", internal, binding, elapsed, name);
@@ -573,10 +745,21 @@ mod tests {
                 }
             }
         }
-        println!("files patched: {}, class maps: {}, total {} ms, invalid: {:?}", files, class_maps, started.elapsed().as_millis(), invalid);
+        println!(
+            "files patched: {}, class maps: {}, total {} ms, invalid: {:?}",
+            files,
+            class_maps,
+            started.elapsed().as_millis(),
+            invalid
+        );
         assert!(invalid.is_empty());
         for def in INTERNALS {
-            assert_eq!(internals.get(def.name).copied().unwrap_or(0), 1, "{} should be exported exactly once", def.name);
+            assert_eq!(
+                internals.get(def.name).copied().unwrap_or(0),
+                1,
+                "{} should be exported exactly once",
+                def.name
+            );
         }
     }
 
