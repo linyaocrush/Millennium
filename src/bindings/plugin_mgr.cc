@@ -34,6 +34,7 @@
 #include "millennium/filesystem.h"
 #include "millennium/millennium.h"
 #include "millennium/logger.h"
+#include "head/store_github.h"
 #include "millennium/http.h"
 #include "millennium/environment.h"
 #include "millennium/encoding.h"
@@ -42,19 +43,6 @@
 #include "millennium/target_url.h"
 #include "millennium/url_parser.h"
 #include "millennium/vfs_access.h"
-
-namespace
-{
-bool looks_like_zip(const std::filesystem::path& path)
-{
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
-
-    char magic[2] = {};
-    f.read(magic, sizeof(magic));
-    return f.gcount() == sizeof(magic) && magic[0] == 'P' && magic[1] == 'K';
-}
-} // namespace
 
 head::plugin_installer::plugin_installer(std::shared_ptr<::plugin_manager> plugin_mgr, installer_progress report)
     : m_plugin_manager(std::move(plugin_mgr)), m_report(std::move(report))
@@ -73,6 +61,7 @@ bool head::plugin_installer::is_plugin_installed(const std::string& pluginName)
 
 bool head::plugin_installer::uninstall_plugin(const std::string& pluginName)
 {
+    std::lock_guard lock(head::store::installer_mutex());
     try {
         auto pluginOpt = head::Plugins::GetPluginFromName(pluginName, m_plugin_manager);
         if (!pluginOpt) return false;
@@ -100,78 +89,17 @@ bool head::plugin_installer::uninstall_plugin(const std::string& pluginName)
 
 nlohmann::json head::plugin_installer::install_plugin(const std::string& downloadUrl, size_t totalSize)
 {
-    try {
-        logger.log("Requesting to install plugin -> " + downloadUrl);
+    return head::store::install_official_plugin_package(downloadUrl, totalSize, get_plugins_path(), m_report);
+}
 
-        const target_url source(downloadUrl);
-        if (!source.is_valid() || source.scheme() != "https" || source.host() != "steambrew.app") {
-            throw std::runtime_error("Plugins can only be installed from steambrew.app");
-        }
-
-        m_report("##strStartingPluginInstaller", 0, false);
-
-        const auto downloadPath = get_plugins_path();
-        std::filesystem::create_directories(downloadPath);
-        std::string uuidStr = GenerateUUID();
-        std::filesystem::path downloadedFile = downloadPath / uuidStr;
-
-        auto progressCallback = [&](size_t downloaded, size_t)
-        {
-            double percent = totalSize ? (double(downloaded) / totalSize) * 100.0 : 0.0;
-            m_report("##strDownloadingPluginArchive", 50.0 * (percent / 100.0), false);
-        };
-
-        Http::DownloadWithProgress({ downloadUrl, totalSize }, downloadedFile, progressCallback);
-        m_report("##strSettingUpPlugin", 50, false);
-
-        if (!looks_like_zip(downloadedFile)) {
-            auto plugin = parse_star_file(downloadedFile);
-            if (!plugin) {
-                std::filesystem::remove(downloadedFile);
-                throw std::runtime_error("Downloaded file is not a valid plugin archive");
-            }
-
-            const std::string pluginName = plugin->plugin_json.value("name", std::string{});
-            if (!vfs_access::is_single_name(pluginName)) {
-                std::filesystem::remove(downloadedFile);
-                throw std::runtime_error("The plugin has an invalid name");
-            }
-
-            std::filesystem::path starPath = downloadPath / (pluginName + ".star");
-            std::filesystem::rename(downloadedFile, starPath);
-
-            m_report("##strDone", 100, true);
-            return {
-                { "success", true }
-            };
-        }
-
-        const bool extracted = Util::ExtractZipArchive(downloadedFile.string(), downloadPath.string(), [&](int current, int total, const char*)
-        {
-            double percent = (double(current) / total) * 100.0;
-            m_report("##strExtractingPluginArchive", 50.0 + (45.0 * (percent / 100.0)), false);
-        });
-
-        if (!extracted) {
-            std::filesystem::remove(downloadedFile);
-            throw std::runtime_error("Failed to extract plugin archive");
-        }
-
-        m_report("##strCleaningUp", 95, false);
-        std::filesystem::remove(downloadedFile);
-        m_report("##strDone", 100, true);
-
+nlohmann::json head::plugin_installer::install_github_plugin(const nlohmann::json& resolved, bool update)
+{
+    if (resolved.value("kind", "") != "plugin" || resolved.value("official", false))
         return {
-            { "success", true }
+            { "success", false                          },
+            { "error",   "Invalid GitHub plugin source" }
         };
-    } catch (const std::exception& e) {
-        LOG_ERROR("Failed to install plugin: {}", e.what());
-
-        return {
-            { "success", false    },
-            { "error",   e.what() }
-        };
-    }
+    return head::store::install_github_package(resolved, get_plugins_path(), m_report, update);
 }
 
 std::optional<nlohmann::json> head::plugin_installer::read_plugin_metadata(const std::filesystem::path& pluginPath)
@@ -243,6 +171,7 @@ std::vector<nlohmann::json> head::plugin_installer::get_star_plugin_data()
 
 bool head::plugin_installer::update_star_plugin(const std::string& id, const std::string& name, [[maybe_unused]] const std::string& commit, const std::filesystem::path& starPath)
 {
+    std::lock_guard lock(head::store::installer_mutex());
     try {
         std::string url = "https://steambrew.app/api/v1/plugins/download?id=" + utils::url::encode_query_value(id) + "&n=" + utils::url::encode_query_value(name) + ".star";
         logger.log("Starting star plugin update for '{}'. Download URL: {}", name, url);
@@ -280,6 +209,7 @@ bool head::plugin_installer::update_star_plugin(const std::string& id, const std
 
 bool head::plugin_installer::update_plugin(const std::string& id, const std::string& name, const std::string& commit)
 {
+    std::lock_guard lock(head::store::installer_mutex());
     if (!vfs_access::is_single_name(name)) {
         LOG_ERROR("Cannot update plugin '{}': invalid folder name", name);
         return false;

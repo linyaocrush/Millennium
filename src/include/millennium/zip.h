@@ -29,12 +29,20 @@
  */
 
 #include <functional>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace Util
 {
 using ProgressCallback = std::function<void(int current, int total, const char* file)>;
-bool ExtractZipArchive(const std::string& zip_path, const std::string& dest_dir, ProgressCallback progress_cb = nullptr);
+struct ZipLimits
+{
+    std::uint64_t max_file_bytes = 256ULL * 1024 * 1024;
+    std::uint64_t max_total_bytes = 1024ULL * 1024 * 1024;
+    std::uint32_t max_entries = 20000;
+    std::uint32_t max_compression_ratio = 1000;
+};
+bool ExtractZipArchive(const std::string& zip_path, const std::string& dest_dir, ProgressCallback progress_cb = nullptr, const ZipLimits& limits = {});
 std::vector<std::string> GetLockedFiles(const std::string& zip_path, const std::string& dest_dir);
 } // namespace Util

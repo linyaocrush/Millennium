@@ -34,6 +34,7 @@
 #include "millennium/logger.h"
 #include "millennium/filesystem.h"
 #include "millennium/http.h"
+#include "head/store_github.h"
 #include "millennium/encoding.h"
 #include "millennium/zip.h"
 #include "millennium/update_release.h"
@@ -92,6 +93,7 @@ bool head::theme_installer::is_theme_installed(const std::string& repo, const st
 
 nlohmann::json head::theme_installer::uninstall_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& repo, const std::string& owner)
 {
+    std::lock_guard lock(head::store::installer_mutex());
     logger.log("uninstall_theme: {}/{}", owner, repo);
 
     auto themeOpt = get_theme_from_github(repo, owner);
@@ -280,134 +282,45 @@ void head::theme_installer::migrate_legacy_themes()
 
 nlohmann::json head::theme_installer::install_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& repo, const std::string& owner)
 {
-    std::filesystem::path tempDir;
+    std::lock_guard lock(head::store::installer_mutex());
     try {
-        if (repo.empty() || owner.empty()) {
-            return create_error_response("Repository name and owner cannot be empty");
+        if (!head::store::parse_github_repository(owner + "/" + repo)) throw std::runtime_error("Invalid theme repository");
+        const auto response = nlohmann::json::parse(Http::Post("https://steambrew.app/api/v2/update",
+                                                               nlohmann::json{
+                                                                   { "owner", owner },
+                                                                   { "repo",  repo  }
         }
-
-        if (!vfs_access::is_single_name(repo)) {
-            return create_error_response("Invalid repository name");
-        }
-
-        std::filesystem::path finalPath = get_themes_folder() / repo;
-
-        if (!std::filesystem::exists(finalPath.parent_path())) {
-            return create_error_response("Themes root directory does not exist: " + finalPath.parent_path().string());
-        }
-
-        if (std::filesystem::exists(finalPath)) {
-            if (!platform::remove_directory(finalPath)) {
-                return create_error_response("Failed to remove existing target path: " + finalPath.string());
-            }
-        }
-
-        m_report("##strStartingThemeInstaller", 5, false);
-
-        nlohmann::json postBody = {
+                                                                   .dump(),
+                                                               false));
+        const auto data = response.at("data");
+        const nlohmann::json resolved = {
+            { "kind", "theme" },
             { "owner", owner },
-            { "repo",  repo  }
+            { "repo", repo },
+            { "official", true },
+            { "downloadUrl", data.at("download") },
+            { "revision", data.value("latestHash", "") }
         };
-        auto response_str = Http::Post("https://steambrew.app/api/v2/update", postBody.dump(), false);
-        auto response = nlohmann::json::parse(response_str);
-
-        std::string downloadUrl = response.value("data", nlohmann::json::object()).value("download", "");
-        std::string commitHash = response.value("data", nlohmann::json::object()).value("latestHash", "");
-
-        if (downloadUrl.empty()) {
-            return create_error_response("Failed to resolve download URL for theme");
-        }
-
-        logger.log("Downloading theme from: {}", downloadUrl);
-        m_report("##strDownloadingTheme", 10, false);
-
-        tempDir = get_themes_folder() / ("__tmp_" + GenerateUUID());
-        std::filesystem::create_directories(tempDir);
-        std::filesystem::path zipPath = tempDir / (repo + ".zip");
-
-        Http::DownloadWithProgress({ downloadUrl, 0 }, zipPath, [&](size_t downloaded, size_t total)
-        {
-            if (total > 0) {
-                double percent = (double(downloaded) / total) * 100.0;
-                m_report("##strDownloadingTheme", 10.0 + (40.0 * (percent / 100.0)), false);
-            }
-        });
-
-        m_report("##strSettingUpTheme", 55, false);
-        logger.log("Extracting theme to: {}", tempDir.string());
-
-        const bool extracted = Util::ExtractZipArchive(zipPath.string(), tempDir.string(), [&](int current, int total, const char*)
-        {
-            double percent = (double(current) / total) * 100.0;
-            m_report("##strSettingUpTheme", 55.0 + (30.0 * (percent / 100.0)), false);
-        });
-
-        if (!extracted) {
-            std::filesystem::remove_all(tempDir);
-            return create_error_response("Failed to extract theme archive");
-        }
-
-        /* GitHub zips contain a single top-level directory named {repo}-{branch} */
-        std::filesystem::path extractedFolder;
-        for (const auto& entry : std::filesystem::directory_iterator(tempDir)) {
-            if (entry.is_directory()) {
-                extractedFolder = entry.path();
-                break;
-            }
-        }
-
-        if (extractedFolder.empty()) {
-            std::filesystem::remove_all(tempDir);
-            return create_error_response("No directory found in extracted theme archive");
-        }
-
-        m_report("##strInstallingTheme", 88, false);
-
-        std::error_code ec;
-        std::filesystem::rename(extractedFolder, finalPath, ec);
-
-        if (ec) {
-            logger.log("Rename failed ({}), attempting copy fallback", ec.message());
-            std::filesystem::create_directories(finalPath);
-            std::filesystem::copy(extractedFolder, finalPath, std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing, ec);
-
-            if (ec) {
-                std::filesystem::remove_all(tempDir);
-                if (std::filesystem::exists(finalPath)) {
-                    std::filesystem::remove_all(finalPath);
-                }
-                return create_error_response("Failed to install theme (copy failed): " + ec.message());
-            }
-        }
-
-        if (!write_metadata(finalPath, owner, repo, commitHash)) {
-            std::filesystem::remove_all(tempDir);
-            if (std::filesystem::exists(finalPath)) {
-                std::filesystem::remove_all(finalPath);
-            }
-            return create_error_response("Failed to write metadata after theme install");
-        }
-
-        m_report("##strCleaningUp", 96, false);
-        std::filesystem::remove_all(tempDir);
-        tempDir.clear();
-
-        /** trigger config update to regenerate config */
-        themeConfig->on_config_change_hdlr();
-
-        m_report("##strDone", 100, true);
-        return create_successful_response();
-    } catch (const std::exception& e) {
-        LOG_ERROR("Failed to install theme: {}", e.what());
-        if (!tempDir.empty() && std::filesystem::exists(tempDir)) {
-            std::filesystem::remove_all(tempDir);
-        }
-        return create_error_response(std::string("Failed to install theme: ") + e.what());
+        auto result = head::store::install_github_package(resolved, get_themes_folder(), m_report, false);
+        if (result.value("success", false)) themeConfig->on_config_change_hdlr();
+        return result;
+    } catch (const std::exception& error) {
+        return create_error_response(error.what());
     }
+}
+
+nlohmann::json head::theme_installer::install_github_theme(std::shared_ptr<theme_config_store> themeConfig, const nlohmann::json& resolved, bool update)
+{
+    std::lock_guard lock(head::store::installer_mutex());
+    if (resolved.value("kind", "") != "theme" || resolved.value("official", false)) return create_error_response("Invalid GitHub theme source");
+    auto result = head::store::install_github_package(resolved, get_themes_folder(), m_report, update);
+    if (result.value("success", false)) themeConfig->on_config_change_hdlr();
+    return result;
 }
 
 bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& native)
 {
+    std::lock_guard lock(head::store::installer_mutex());
     std::filesystem::path tempDir;
     try {
         if (!vfs_access::is_single_name(native)) {

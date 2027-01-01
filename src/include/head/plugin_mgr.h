@@ -48,6 +48,7 @@ class plugin_installer
     bool uninstall_plugin(const std::string& pluginName);
     bool update_plugin(const std::string& id, const std::string& name, const std::string& commit);
     nlohmann::json install_plugin(const std::string& downloadUrl, size_t totalSize);
+    nlohmann::json install_github_plugin(const nlohmann::json& resolved, bool update = false);
     nlohmann::json get_updater_request_body();
     nlohmann::json get_star_updater_request_body();
 
