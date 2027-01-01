@@ -10,6 +10,18 @@
 # Local agent work files (worktrees, artifacts, backups, scratch files, logs)
 .agent-work/
 
+# Diagnostic logs, traces and local results
+*.log
+*.log.*
+*.jsonl
+*.ndjson
+*.etl
+*.trx
+*.sarif
+/logs/
+/test-results/
+/scripts/benchmarks/results/
+
 # Node
 node_modules/
 

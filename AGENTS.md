@@ -1,5 +1,26 @@
 # AGENTS.md
 
+## 文件与提交纪律（硬性规则）
+- 禁止新建任何报告、审查、审计、总结类文档。
+  结论只在对话中汇报；有长期价值的沉淀进现有维护文档
+  （PERFORMANCE.md / FORK_DIFFERENCES.md），不新建文件。
+- 禁止把过程产物提交进 git：基准测试结果、A/B 采样数据、启动 trace、
+  构建/测试/运行日志、JSON/TXT/CSV 输出、临时脚本和中间结果，
+  无论扩展名、存放目录或是否曾被跟踪，一律不得提交，也不得用 git add -f 绕过忽略规则。
+  日志只放 .agent-work/logs/，采样与结果只放 .agent-work/artifacts/，
+  其他临时产物按下文分类放入 .agent-work/，任务结束清理。
+- 禁止重新建立 scripts/benchmarks/results/ 保存结果；发现其他目录中遗留的
+  日志和结果文件时直接清理，不迁入源码或维护文档。
+- 日志相关源码、正式配置和测试固定夹具属于源文件，
+  不得仅因文件名包含 log/result 或扩展名为 .json/.txt/.out 就删除或忽略。
+- 新建任何文件前先自问：这是源代码/维护文档/配置吗？
+  不是就不许建在仓库目录里。
+- 提交前必须 git status 自查：逐个文件说明为什么提交，
+  说不清的移出暂存区。禁止 git add . / git add -A，
+  只能逐文件 add。
+- 一次提交只含一个主题的源代码/文档变更，
+  过程文件混入即视为不合格，撤销重提。
+
 This is a personal fork of [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium), a C++/TypeScript mod framework injected into the Steam client. Fork-only changes (Chinese docs, split Windows build dirs, updater pointing at `linyaocrush/Millennium` releases, startup gating) are listed in `.github/docs/FORK_DIFFERENCES.md`.
 
 ## Architecture
@@ -51,17 +72,24 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
   - By tag or section, run the Catch2 binaries directly: `build/millennium_cpp_tests "[tag]"`, `build/millennium_lua_tests`.
   - FFI contract: `cd src/typescript && bun test --preload ./tests/harness/setup.ts ./tests/ffi` (needs the workspace `bun install`; explicit preload also works with Bun versions that resolve bare preload paths differently).
 - C++/Lua tests stub Steam and need no running client. The exception is the `sdk_health` binary, which launches a real Steam client; it is built but is not registered as a CTest test.
-- Documentation links: `bun scripts/check-external-links.mjs` saves an HTTP classification report under `.agent-work/artifacts/external-link-audit/`; see `.github/docs/EXTERNAL_LINKS.md` for inventory, resume and network settings. Run `bun test scripts/check-external-links.test.mjs` for offline checks. This diagnostic is not a CI gate.
+- Documentation links: `bun scripts/check-external-links.mjs` saves HTTP classification data under `.agent-work/artifacts/external-link-audit/`. Run `bun test scripts/check-external-links.test.mjs` for offline checks. This diagnostic is not a CI gate.
 
 ## Agent 工作文件存放规则
 
 - 所有 Agent 工作文件统一放在仓库根目录的 `.agent-work/` 下，按类型放入子目录，禁止在 `.agent-work/` 根下散放文件。
 - 子代理的 Git worktree 一律建在 `.agent-work/worktrees/<分支名>`（分支名中的 `/` 对应子目录），使用 `git worktree add/move/remove` 管理；禁止建在 `build-debug/`、`build-release/` 等构建目录下。迁移前检查未提交修改，迁移后逐个检查 `git status`。
-- 采样数据、性能报告和 A/B 原始数据放 `.agent-work/artifacts/`；临时备份、恢复脚本和原文件备份放 `.agent-work/backups/`；一次性脚本、临时输出和下载的中间文件放 `.agent-work/scratch/`；运行、构建和测试日志放 `.agent-work/logs/`。每类下可按任务细分目录。
-- 构建目录只放构建系统产生的文件；删除构建目录不应丢失任何工作文件。手工指定的日志、报告和诊断脚本输出必须写到上述对应目录。
+- 采样数据和 A/B 原始数据放 `.agent-work/artifacts/`；临时备份、恢复脚本和原文件备份放 `.agent-work/backups/`；一次性脚本、临时输出和下载的中间文件放 `.agent-work/scratch/`；运行、构建和测试日志放 `.agent-work/logs/`。每类下可按任务细分目录。
+- 构建目录只放构建系统产生的文件；删除构建目录不应丢失任何工作文件。手工指定的日志和诊断脚本输出必须写到上述对应目录。
 - `.agent-work/` 整体被 Git 忽略，不要把需要提交的源码、配置、文档或其他文件放进去；其中 worktree 自身需要提交的文件由各自的 Git 工作区管理。目录结构说明维护在本节，不提交占位文件。
 - 任务结束时清理自己创建的临时文件和已合并且不再使用的 worktree，不遗留垃圾；有保留价值的数据应注明日期和用途，清理他人的未完成工作前先确认。
 - 脚本、配置和文档的路径引用使用仓库相对路径或由脚本位置、参数、环境变量计算的路径，不硬编码本机绝对路径。
+
+## 文档维护规则
+
+- `.github/docs/` 只放长期维护的文档，禁止写入报告、审查、审计、阶段总结等一次性文件。
+- 过程性报告只在对话中汇报；确需落盘的原始数据放 `.agent-work/artifacts/`，任务结束后清理，不进仓库。
+- 清理报告时直接删除，不把报告结论、审查记录或阶段总结转写到维护文档。
+- 新建文档前先确认没有现有文档可承载所需维护内容，避免文档不断积累。
 
 ## Change-specific conventions
 

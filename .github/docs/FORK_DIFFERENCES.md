@@ -13,10 +13,10 @@
 
 ## 性能优化与 Rust 扩展
 
-- 第二轮将插件增量扫描、主题配置计算与颜色缓存、CSS 类文件扫描及共享 IPC 分帧迁入 Rust。内部插件读者使用不可变共享快照，MEP 直接发送编码结果，SDK 并行预取系统颜色与 Quick CSS；插件 API、配置格式和网络协议保持兼容。详细边界与验证见 [性能分析与 Rust 迁移](PERFORMANCE.md)。
+- 第二轮将插件增量扫描、主题配置计算与颜色缓存、CSS 类文件扫描及共享 IPC 分帧迁入 Rust。内部插件读者使用不可变共享快照，MEP 直接发送编码结果，SDK 并行预取系统颜色与 Quick CSS；插件 API、配置格式和网络协议保持兼容。
 - 插件运行时依赖判断、主题增量扫描与 MEP 路由注册表迁入 Rust；继续使用 C ABI 和现有聚合静态库，保留启动门控及依赖顺序。
 - 优化 MEP 借用解码、缓冲区与事件快照、URL 策略分析、版本和 ZIP 路径处理，以及前端列表、窗口匹配、DOM 与配置读取。修复线程池关闭时释放任务可能引起的重入死锁。
-- 删除构建配置中未使用的 RE2 下载。详细分析、兼容边界和可复现微基准见 [性能分析与 Rust 迁移](PERFORMANCE.md)。
+- 删除构建配置中未使用的 RE2 下载。
 - Windows LuaJIT 始终使用系统 SEH 异常展开，不再因找不到 POSIX libunwind 而开启内部展开；修复 Release 下捕获原生 Lua 模块错误后可能损坏寄存器、随后崩溃的问题。
 
 ## 同步上游 v3.10.0
@@ -30,7 +30,7 @@
 
 - 默认继续等待所有插件前端和启动窗口的主题。声明 `"startup": { "blocking": false }` 的插件前端可延后至窗口显示后再加载。核心插件及被其他插件声明为依赖的插件保留原有启动顺序。不同窗口独立等待各自的主题资源。
 - 控制台记录插件就绪时间、主题资源耗时和启动门控耗时；本地仅保存最近 10 次门控耗时，用于对比上次、均值与 P95。这段时间从 SDK 启动门控开启算起，不包含 Steam 进程启动前后的全部工作。
-- 本体更新检查移入后台，按版本与通道缓存无更新结果；更新任务恢复、进度订阅和验证方法见 [更新模块](UPDATE_ARCHITECTURE.md)。
+- 本体更新检查移入后台，按版本与通道缓存无更新结果。
 - `src/rust/` 新增 `engine-rs` 与 `mep-rs` crate，继续按 C ABI + C++ 薄封装的方式收拢引擎与 MEP 逻辑：
   - `engine-rs`：认证 token 生成与常量时间比较、平台命令行参数查询、线程池、WebKit 脚本存储（`auth.cc`、`cmdline_api.cc`、`thread_pool.cc`、`plugin_webkit_store.cc` 改为 FFI 调用）。
   - `mep-rs`：MEP socket 服务器（AF_UNIX 监听、连接线程、帧校验与 MessagePack 请求/响应编解码）、`ffi_recorder`、`patch_stream_recorder`、`crash_event_bus`、`sdk_ready_bus`、`log_normalize` 与 `mep_message` 请求/响应转换（`mep_server.cc` 等改为 FFI 调用），并附带 Rust 单元测试覆盖环形缓冲区、监听器过滤与重放行为。
