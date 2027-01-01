@@ -271,32 +271,14 @@ void head::theme_config_store::setup_colors()
 
 nlohmann::json head::theme_config_store::get_colors()
 {
-    std::string root = ":root {";
     std::string name;
     {
         std::lock_guard<std::mutex> lock(m_state_mutex);
         name = active_theme_name;
     }
 
-    if (!CONFIG.get({ "themes", "themeColors", name }).is_object()) return ":root {}";
-
     const auto themeColors = CONFIG.get({ "themes", "themeColors", name });
-
-    for (auto& [color, value] : themeColors.items()) {
-        if (!value.is_string()) {
-            continue;
-        }
-
-        const std::string colorValue = value.get<std::string>();
-        if (colorValue.empty()) {
-            continue;
-        }
-
-        root += std::format("{}: {};", color, colorValue);
-    }
-
-    root += "}";
-    return root;
+    return head::css_parser::generate_theme_colors_css(themeColors);
 }
 
 nlohmann::json head::theme_config_store::get_color_options(const std::string& theme_name)
