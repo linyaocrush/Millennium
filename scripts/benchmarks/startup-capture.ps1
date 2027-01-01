@@ -92,8 +92,11 @@ try {
             $observedSdk = $false
             $observedSdkReceived = $false
             $observedTheme = $false
-            # Native writes complete, flushed JSONL records. Parse only complete records.
-            foreach ($line in [IO.File]::ReadAllLines($tracePath)) {
+            # Share with the native writer; ReadAllLines denies its existing write handle on Windows.
+            $reader = [IO.StreamReader]::new([IO.File]::Open($tracePath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite))
+            try { $snapshot = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            # A write may be in flight. Invalid/partial lines are retried in the next snapshot.
+            foreach ($line in ($snapshot -split "`n")) {
                 try {
                     $row = $line | ConvertFrom-Json
                     if ($row.event -eq 'backends_settled') { $observedBackend = $true }
