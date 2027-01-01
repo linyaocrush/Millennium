@@ -47,6 +47,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <afunix.h>
+#include <windows.h>
 #include <process.h>
 #else
 #include <sys/socket.h>
@@ -141,17 +142,78 @@ nlohmann::json send_request(plugin_ipc::socket_fd fd, const std::string& id, con
     return response;
 }
 
-void send_raw_frame(plugin_ipc::socket_fd fd, const std::vector<uint8_t>& payload)
+std::vector<uint8_t> framed_payload(const std::vector<uint8_t>& payload)
 {
     const uint32_t length = static_cast<uint32_t>(payload.size());
-    uint8_t header[4] = {
+    std::vector<uint8_t> frame = {
         static_cast<uint8_t>(length & 0xFF),
         static_cast<uint8_t>((length >> 8) & 0xFF),
         static_cast<uint8_t>((length >> 16) & 0xFF),
         static_cast<uint8_t>((length >> 24) & 0xFF),
     };
-    plugin_ipc::send_all(fd, header, sizeof(header));
-    plugin_ipc::send_all(fd, payload.data(), payload.size());
+    frame.insert(frame.end(), payload.begin(), payload.end());
+    return frame;
+}
+
+void check_disconnect_after_frame(plugin_ipc::socket_fd fd, const std::vector<uint8_t>& frame, const nlohmann::json& expected_response = nullptr)
+{
+#ifdef _WIN32
+    // Windows AF_UNIX can lose EOF when a peer closes before recv is pending.
+    if (expected_response.is_null()) {
+        // Keep our send direction open: the server must reject the length header
+        // immediately, without relying on the client ending its request stream.
+        WSAOVERLAPPED receive{};
+        receive.hEvent = ::WSACreateEvent();
+        REQUIRE(receive.hEvent != WSA_INVALID_EVENT);
+        char byte = 0;
+        WSABUF buffer{ 1, &byte };
+        DWORD received = 0;
+        DWORD flags = 0;
+        const int started = ::WSARecv(fd, &buffer, 1, &received, &flags, &receive, nullptr);
+        const int start_error = started == SOCKET_ERROR ? ::WSAGetLastError() : 0;
+        if (started != SOCKET_ERROR || start_error != WSA_IO_PENDING) {
+            ::WSACloseEvent(receive.hEvent);
+            CAPTURE(started, start_error);
+            FAIL("EOF receive was not pending before the rejected frame");
+            return;
+        }
+        const bool sent = plugin_ipc::send_all(fd, frame.data(), frame.size());
+        const DWORD waited = ::WSAWaitForMultipleEvents(1, &receive.hEvent, TRUE, 2000, FALSE);
+        if (waited != WSA_WAIT_EVENT_0) {
+            ::CancelIoEx(reinterpret_cast<HANDLE>(fd), &receive);
+        }
+        // Finish cancellation before the stack-owned buffer/OVERLAPPED expire.
+        const BOOL completed = ::WSAGetOverlappedResult(fd, &receive, &received, TRUE, &flags);
+        const int completion_error = completed ? 0 : ::WSAGetLastError();
+        ::WSACloseEvent(receive.hEvent);
+        CAPTURE(waited, completion_error);
+        REQUIRE(sent);
+        REQUIRE(waited == WSA_WAIT_EVENT_0);
+        REQUIRE(completed);
+        CHECK(received == 0);
+        return;
+    }
+    // End this terminal request's send stream before waiting for its rejection.
+    // A deadline must fail the test; it must never count as an observed EOF.
+    const DWORD timeout = 2000;
+    REQUIRE(::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout)) == 0);
+#endif
+    REQUIRE(plugin_ipc::send_all(fd, frame.data(), frame.size()));
+#ifdef _WIN32
+    REQUIRE(::shutdown(fd, SD_SEND) == 0);
+#endif
+    nlohmann::json response;
+    if (!expected_response.is_null()) {
+        REQUIRE(plugin_ipc::read_msg(fd, response));
+        CHECK(response == expected_response);
+    }
+    char extra = 0;
+    const auto received = ::recv(fd, &extra, 1, 0);
+#ifdef _WIN32
+    const int receive_error = received == SOCKET_ERROR ? ::WSAGetLastError() : 0;
+    CAPTURE(receive_error);
+#endif
+    CHECK(received == 0);
 }
 } // namespace
 
@@ -195,11 +257,10 @@ TEST_CASE("mep_server: dispatches requests, rejects malformed frames and handles
         CHECK(thrown["error"] == "handler threw: handler failure");
 
         /* Valid msgpack but not a request object. */
-        plugin_ipc::write_msg(client.get(), { { "id", "4" } });
-        nlohmann::json malformed;
-        REQUIRE(plugin_ipc::read_msg(client.get(), malformed));
-        CHECK(malformed["error"] == "malformed request");
-        CHECK_FALSE(plugin_ipc::read_msg(client.get(), malformed));
+        const auto malformed = framed_payload(nlohmann::json::to_msgpack(nlohmann::json{
+            { "id", "4" }
+        }));
+        check_disconnect_after_frame(client.get(), malformed, mep::response_t::err("", "malformed request").to_json());
     }
 
     {
@@ -207,11 +268,7 @@ TEST_CASE("mep_server: dispatches requests, rejects malformed frames and handles
         REQUIRE(client.get() != plugin_ipc::INVALID_FD);
 
         /* Invalid msgpack payload. */
-        send_raw_frame(client.get(), { 0xC1, 0xC1 });
-        nlohmann::json invalid;
-        REQUIRE(plugin_ipc::read_msg(client.get(), invalid));
-        CHECK(invalid["error"] == "invalid msgpack");
-        CHECK_FALSE(plugin_ipc::read_msg(client.get(), invalid));
+        check_disconnect_after_frame(client.get(), framed_payload({ 0xC1, 0xC1 }), mep::response_t::err("", "invalid msgpack").to_json());
     }
 
     {
@@ -220,15 +277,13 @@ TEST_CASE("mep_server: dispatches requests, rejects malformed frames and handles
 
         /* Declared frame larger than MAX_MESSAGE_SIZE must close the connection. */
         const uint32_t oversized = 0xFFFFFFFFu;
-        uint8_t header[4] = {
+        const std::vector<uint8_t> header = {
             static_cast<uint8_t>(oversized & 0xFF),
             static_cast<uint8_t>((oversized >> 8) & 0xFF),
             static_cast<uint8_t>((oversized >> 16) & 0xFF),
             static_cast<uint8_t>((oversized >> 24) & 0xFF),
         };
-        REQUIRE(plugin_ipc::send_all(client.get(), header, sizeof(header)));
-        nlohmann::json response;
-        CHECK_FALSE(plugin_ipc::read_msg(client.get(), response));
+        check_disconnect_after_frame(client.get(), header);
     }
 
     server.stop();
