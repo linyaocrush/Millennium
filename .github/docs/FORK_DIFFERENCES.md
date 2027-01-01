@@ -1,10 +1,15 @@
 # 本仓库与原版 Millennium 的区别
 
-本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的个人修改版（Fork），已同步上游 `main` 至 `fe289a49`（v3.10.0）。本分支独立发布，版本号仍为 1.1.0。
+本仓库是 [SteamClientHomebrew/Millennium](https://github.com/SteamClientHomebrew/Millennium) 的个人修改版（Fork），已同步上游 `main` 至 `ec0c74e6`（v3.10.0 发布后的安装修复）。本分支独立发布，版本号仍为 1.1.0。
 
 - 本仓库**不是**官方仓库，问题和功能请求请优先向上游反馈。
 - README 中的[主页](https://steambrew.app/)、[Discord](https://steambrew.app/discord) 和[文档](https://docs.steambrew.app/) 均为**官方**链接，内容对应原版项目。
 - 除下列改动外，本仓库的功能、界面与上游基本保持一致。
+
+## 同步上游安装修复
+
+- 安装脚本使用 `mktemp -d` 创建独立临时目录，退出时清理；下载或解压失败立即停止，避免继续安装不完整的文件。保留本分支默认发布源及 `MILLENNIUM_REPO` 覆盖方式。
+- 上游删除的 `sdk-health.yml` 在本分支中已移除；现有测试与发布工作流保持不变。本次更新不涉及 Rust 模块。
 
 ## 同步上游 v3.10.0
 
