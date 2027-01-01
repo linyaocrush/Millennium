@@ -43,12 +43,14 @@ use uds_windows::UnixStream;
 
 pub fn default_socket() -> String {
     #[cfg(unix)]
-    return "/tmp/millennium-mep.sock".to_owned();
+    {
+        "/tmp/millennium-mep.sock".to_owned()
+    }
 
     #[cfg(windows)]
     {
         let tmp = std::env::var("TEMP").unwrap_or_else(|_| r"C:\Windows\Temp".to_owned());
-        return format!(r"{}\millennium-mep.sock", tmp);
+        format!(r"{}\millennium-mep.sock", tmp)
     }
 }
 
@@ -182,12 +184,7 @@ pub fn run_printer(rx: mpsc::Receiver<PrintMsg>, colors: Arc<Mutex<LogColors>>) 
     let mut sort_buf: Vec<PrintEntry> = Vec::new();
     let mut init_phase = true;
 
-    loop {
-        let first = match rx.recv() {
-            Ok(m) => m,
-            Err(_) => break,
-        };
-
+    while let Ok(first) = rx.recv() {
         match first {
             PrintMsg::Entry(e) => {
                 if init_phase {
@@ -511,9 +508,8 @@ fn await_frame(stream: &mut UnixStream, shutdown: &AtomicBool) -> anyhow::Result
         if shutdown.load(Ordering::Relaxed) {
             return Ok(None);
         }
-        match read_frame(stream)? {
-            Some(f) => return Ok(Some(f)),
-            None => {}
+        if let Some(f) = read_frame(stream)? {
+            return Ok(Some(f));
         }
     }
 }
@@ -566,45 +562,40 @@ fn try_crash_session(plugin_name: &str, socket: &str, shutdown: &AtomicBool) -> 
         if shutdown.load(Ordering::Relaxed) {
             return Ok(());
         }
-        match read_frame(&mut stream)? {
-            Some(frame) => {
-                if let Ok(val) = rmp_serde::from_slice::<serde_json::Value>(&frame) {
-                    if val.get("type").and_then(|t| t.as_str()) == Some("event") {
-                        if let Some(data) = val.get("data") {
-                            let crashed = data.get("plugin").and_then(|v| v.as_str()).unwrap_or("");
-                            if crashed != plugin_name {
-                                continue;
-                            }
-                            let exit_code =
-                                data.get("exit_code").and_then(|v| v.as_u64()).unwrap_or(0);
-                            let msg = if exit_code > 0 && exit_code < 32 {
-                                format!(
-                                    "Plugin '{}' crashed with signal {}, check crash dump for details",
-                                    plugin_name, exit_code
-                                )
-                            } else if exit_code != 0 {
-                                format!(
-                                    "Plugin '{}' exited with code 0x{:X}",
-                                    plugin_name, exit_code
-                                )
-                            } else {
-                                format!("Plugin '{}' exited unexpectedly", plugin_name)
-                            };
-                            crate::log::tag("CRASH", crate::log::Color::Red).error(&msg);
+        if let Some(frame) = read_frame(&mut stream)? {
+            if let Ok(val) = rmp_serde::from_slice::<serde_json::Value>(&frame) {
+                if val.get("type").and_then(|t| t.as_str()) == Some("event") {
+                    if let Some(data) = val.get("data") {
+                        let crashed = data.get("plugin").and_then(|v| v.as_str()).unwrap_or("");
+                        if crashed != plugin_name {
+                            continue;
                         }
+                        let exit_code = data.get("exit_code").and_then(|v| v.as_u64()).unwrap_or(0);
+                        let msg = if exit_code > 0 && exit_code < 32 {
+                            format!(
+                                "Plugin '{}' crashed with signal {}, check crash dump for details",
+                                plugin_name, exit_code
+                            )
+                        } else if exit_code != 0 {
+                            format!(
+                                "Plugin '{}' exited with code 0x{:X}",
+                                plugin_name, exit_code
+                            )
+                        } else {
+                            format!("Plugin '{}' exited unexpectedly", plugin_name)
+                        };
+                        crate::log::tag("CRASH", crate::log::Color::Red).error(&msg);
                     }
                 }
             }
-            None => {}
         }
     }
 }
 
 pub fn restart_plugin(plugin_name: &str, socket: &str, reload_steamui: bool) {
-    match try_restart(plugin_name, socket, reload_steamui) {
-        Ok(()) => crate::log::tag("HMR", crate::log::Color::BabyBlue)
-            .info(&format!("Restarted plugin '{}'", plugin_name)),
-        Err(_) => {}
+    if let Ok(()) = try_restart(plugin_name, socket, reload_steamui) {
+        crate::log::tag("HMR", crate::log::Color::BabyBlue)
+            .info(&format!("Restarted plugin '{}'", plugin_name));
     }
 }
 
@@ -763,56 +754,53 @@ fn run_unified_session(
             return Ok(true);
         }
 
-        match read_frame(&mut stream)? {
-            Some(frame) => {
-                if let Ok(val) = rmp_serde::from_slice::<serde_json::Value>(&frame) {
-                    if val.get("type").and_then(|t| t.as_str()) == Some("event") {
-                        if let Some(data) = val.get("data") {
-                            let source = data
-                                .get("source")
+        if let Some(frame) = read_frame(&mut stream)? {
+            if let Ok(val) = rmp_serde::from_slice::<serde_json::Value>(&frame) {
+                if val.get("type").and_then(|t| t.as_str()) == Some("event") {
+                    if let Some(data) = val.get("data") {
+                        let source = data
+                            .get("source")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("frontend")
+                            .to_owned();
+                        let is_hhx64 = source == "hhx64";
+
+                        let entry = if is_hhx64 {
+                            parse_hhx64_event(data)
+                        } else {
+                            let ts = data
+                                .get("timestamp_us")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0);
+                            let level = data
+                                .get("level")
                                 .and_then(|v| v.as_str())
-                                .unwrap_or("frontend")
+                                .unwrap_or("log")
                                 .to_owned();
-                            let is_hhx64 = source == "hhx64";
-
-                            let entry = if is_hhx64 {
-                                parse_hhx64_event(data)
-                            } else {
-                                let ts = data
-                                    .get("timestamp_us")
-                                    .and_then(|v| v.as_u64())
-                                    .unwrap_or(0);
-                                let level = data
-                                    .get("level")
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("log")
-                                    .to_owned();
-                                let message = data
-                                    .get("message")
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("")
-                                    .to_owned();
-                                let (file, line) = parse_src_loc(data);
-                                PrintEntry {
-                                    timestamp_us: ts,
-                                    source,
-                                    level,
-                                    message,
-                                    file,
-                                    line,
-                                }
-                            };
-
-                            let ts = entry.timestamp_us;
-                            let _ = tx.send(PrintMsg::Entry(entry));
-                            if ts > *last_seen_us {
-                                *last_seen_us = ts;
+                            let message = data
+                                .get("message")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_owned();
+                            let (file, line) = parse_src_loc(data);
+                            PrintEntry {
+                                timestamp_us: ts,
+                                source,
+                                level,
+                                message,
+                                file,
+                                line,
                             }
+                        };
+
+                        let ts = entry.timestamp_us;
+                        let _ = tx.send(PrintMsg::Entry(entry));
+                        if ts > *last_seen_us {
+                            *last_seen_us = ts;
                         }
                     }
                 }
             }
-            None => {}
         }
     }
 }

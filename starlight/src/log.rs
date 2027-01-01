@@ -49,7 +49,7 @@ fn is_tty() -> bool {
 
 pub fn colors_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| is_tty() && std::env::var_os("NO_COLOR").map_or(true, |v| v.is_empty()))
+    *ENABLED.get_or_init(|| is_tty() && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty()))
 }
 
 pub fn green(s: &str) -> String {

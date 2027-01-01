@@ -30,19 +30,29 @@
 const SHIM_JS: &str = include_str!("shim.js");
 const INSPECT_POLYFILL_JS: &str = include_str!("inspect_polyfill.js");
 
+pub struct WrapOptions<'a> {
+    pub plugin_name: &'a str,
+    pub is_client: bool,
+    pub source_map_url: Option<&'a str>,
+    pub inspect: &'a crate::config::InspectConfig,
+    pub lua_ffi_names: &'a [String],
+    pub locales_json: &'a str,
+    pub dependencies_json: &'a str,
+}
+
 /// Returns `(wrapped_js, iife_line_offset, iife_col_offset)`.
 /// Offsets describe where `__BUNDLE__` lands in the final output so the
 /// rolldown source map can be shifted to point at the right lines.
-pub fn wrap(
-    bundle_js: &str,
-    plugin_name: &str,
-    is_client: bool,
-    source_map_url: Option<&str>,
-    inspect: &crate::config::InspectConfig,
-    lua_ffi_names: &[String],
-    locales_json: &str,
-    dependencies_json: &str,
-) -> (String, u32, u32) {
+pub fn wrap(bundle_js: &str, options: WrapOptions<'_>) -> (String, u32, u32) {
+    let WrapOptions {
+        plugin_name,
+        is_client,
+        source_map_url,
+        inspect,
+        lua_ffi_names,
+        locales_json,
+        dependencies_json,
+    } = options;
     let iife_expr = extract_iife(strip_sourcemap(bundle_js).trim_end());
 
     let plugin_name_json = serde_json::to_string(plugin_name).expect("plugin name is valid JSON");
@@ -143,7 +153,7 @@ fn substitute_once(template: &str, replacements: &[(&str, &str)]) -> String {
 fn extract_iife(code: &str) -> &str {
     let code = code.strip_suffix(';').unwrap_or(code);
     if let Some(rest) = code.strip_prefix("var ") {
-        rest.splitn(2, " = ").nth(1).unwrap_or(code)
+        rest.split_once(" = ").map_or(code, |(_, expr)| expr)
     } else {
         code
     }
@@ -174,13 +184,15 @@ mod tests {
         let bundle = "(function() { return {}; })()";
         let (out, _, _) = wrap(
             bundle,
-            "test",
-            true,
-            Some("file:///test.map"),
-            &default_inspect(),
-            &[],
-            "{}",
-            "[]",
+            WrapOptions {
+                plugin_name: "test",
+                is_client: true,
+                source_map_url: Some("file:///test.map"),
+                inspect: &default_inspect(),
+                lua_ffi_names: &[],
+                locales_json: "{}",
+                dependencies_json: "[]",
+            },
         );
         assert!(
             out.contains("//# sourceMappingURL=file:///test.map"),
@@ -194,13 +206,15 @@ mod tests {
         let bundle = "(function() { return {}; })()";
         let (out, _, _) = wrap(
             bundle,
-            "test",
-            true,
-            None,
-            &default_inspect(),
-            &[],
-            r#"{"english":{"greeting":"Hello"}}"#,
-            r#"["some-plugin"]"#,
+            WrapOptions {
+                plugin_name: "test",
+                is_client: true,
+                source_map_url: None,
+                inspect: &default_inspect(),
+                lua_ffi_names: &[],
+                locales_json: r#"{"english":{"greeting":"Hello"}}"#,
+                dependencies_json: r#"["some-plugin"]"#,
+            },
         );
 
         assert!(
@@ -221,13 +235,15 @@ mod tests {
         let locales = r#"{"english":{"a":"__BUNDLE__","b":"__DEPENDENCIES__","c":"__FFI_STUBS__;","d":"__PLUGIN_NAME__"}}"#;
         let (out, line_offset, _) = wrap(
             bundle,
-            "test",
-            true,
-            None,
-            &default_inspect(),
-            &[],
-            locales,
-            r#"["__LOCALES__"]"#,
+            WrapOptions {
+                plugin_name: "test",
+                is_client: true,
+                source_map_url: None,
+                inspect: &default_inspect(),
+                lua_ffi_names: &[],
+                locales_json: locales,
+                dependencies_json: r#"["__LOCALES__"]"#,
+            },
         );
 
         assert!(out.contains(&format!("[pluginName] = {locales};")));
@@ -246,13 +262,15 @@ mod tests {
         let bundle = "(function() { return {}; })()";
         let (out, _, _) = wrap(
             bundle,
-            "test",
-            true,
-            None,
-            &default_inspect(),
-            &[],
-            "{}",
-            "[]",
+            WrapOptions {
+                plugin_name: "test",
+                is_client: true,
+                source_map_url: None,
+                inspect: &default_inspect(),
+                lua_ffi_names: &[],
+                locales_json: "{}",
+                dependencies_json: "[]",
+            },
         );
 
         assert!(out.contains("(window.MILLENNIUM_PLUGIN_LOCALES ||= {})[pluginName] = {};"));
@@ -264,13 +282,15 @@ mod tests {
         let bundle = "(function() { return {}; })()";
         let (out, _, _) = wrap(
             bundle,
-            "test",
-            true,
-            None,
-            &default_inspect(),
-            &[],
-            "{}",
-            "[]",
+            WrapOptions {
+                plugin_name: "test",
+                is_client: true,
+                source_map_url: None,
+                inspect: &default_inspect(),
+                lua_ffi_names: &[],
+                locales_json: "{}",
+                dependencies_json: "[]",
+            },
         );
         assert!(
             !out.contains("sourceMappingURL"),

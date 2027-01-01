@@ -104,7 +104,6 @@ impl StarHeader {
 ///   16–23  u64   length         (encoded on-disk byte count, LE)
 ///   24–27  u32   crc32          (of encoded data)
 ///   28–255 u8[]  reserved       (zeroed; future fields go here)
-
 pub struct SectionEntry {
     pub id: u8,
     pub encode_flags: u8,

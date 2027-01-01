@@ -193,10 +193,7 @@ fn detect_console_call<'a>(
 ) -> Option<(&'a str, Span)> {
     let inner: &Expression<'a> = match callee {
         Expression::ParenthesizedExpression(p) => &p.expression,
-        Expression::SequenceExpression(seq) => match seq.expressions.last() {
-            Some(e) => e,
-            None => return None,
-        },
+        Expression::SequenceExpression(seq) => seq.expressions.last()?,
         other => other,
     };
     if let Expression::StaticMemberExpression(m) = inner {

@@ -41,16 +41,14 @@ fn fnv1a_u32(state: u32, value: u32) -> u32 {
 pub fn weave_parity(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len() + (data.len() / PLG_STRIDE + 1) * 12);
     let mut rolling: u32 = PLG_PARITY_SEED;
-    let mut block_index: u32 = 0;
 
-    for chunk in data.chunks(PLG_STRIDE) {
+    for (block_index, chunk) in (0_u32..).zip(data.chunks(PLG_STRIDE)) {
         out.extend_from_slice(chunk);
         let xor_check = chunk.iter().fold(0u32, |acc, &b| acc ^ b as u32);
         rolling = fnv1a_u32(rolling, xor_check);
         out.extend_from_slice(&xor_check.to_le_bytes());
         out.extend_from_slice(&rolling.to_le_bytes());
         out.extend_from_slice(&block_index.to_le_bytes());
-        block_index += 1;
     }
     out
 }

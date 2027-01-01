@@ -53,7 +53,7 @@ use super::transforms::{
     apply_transforms, CONSOLE_HOOK, FRONTEND_INJECT_ARGS_SLICES, FRONTEND_RENAMES,
     WEBKIT_INJECT_ARGS_SLICES, WEBKIT_RENAMES,
 };
-use super::wrapper::wrap;
+use super::wrapper::{wrap, WrapOptions};
 
 static FRONTEND_DEFAULTS: &[(&str, &str)] = &[
     ("millennium", "window.MILLENNIUM_API"),
@@ -68,6 +68,20 @@ static WEBKIT_DEFAULTS: &[(&str, &str)] = &[("millennium", "window.MILLENNIUM_AP
 pub enum BundleTarget {
     Frontend,
     Webkit,
+}
+
+pub struct BundleOptions<'a> {
+    pub entry: &'a str,
+    pub config_dir: &'a Path,
+    pub user_globals: &'a HashMap<String, String>,
+    pub target: BundleTarget,
+    pub plugin_name: &'a str,
+    pub mode: BuildMode,
+    pub source_map_url: Option<&'a str>,
+    pub inspect: &'a crate::config::InspectConfig,
+    pub outro: Option<String>,
+    pub lua_ffi_names: &'a [String],
+    pub declared_dependencies: &'a [String],
 }
 
 /// Reads the plugin's `locales` folder, if it has one. Each file is named after the
@@ -102,22 +116,14 @@ fn read_locales(config_dir: &Path) -> String {
     serde_json::Value::Object(locales).to_string()
 }
 
-pub fn bundle(
-    entry: &str,
-    config_dir: &Path,
-    user_globals: &HashMap<String, String>,
-    target: BundleTarget,
-    plugin_name: &str,
-    mode: BuildMode,
-    source_map_url: Option<&str>,
-    inspect: &crate::config::InspectConfig,
-    outro: Option<String>,
-    lua_ffi_names: &[String],
-    declared_dependencies: &[String],
-) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+pub fn bundle(options: BundleOptions<'_>) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
     let rt = tokio::runtime::Runtime::new()
         .map_err(|e| anyhow::anyhow!("failed to create tokio runtime: {}", e))?;
-    rt.block_on(async_bundle(
+    rt.block_on(async_bundle(options))
+}
+
+async fn async_bundle(options: BundleOptions<'_>) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+    let BundleOptions {
         entry,
         config_dir,
         user_globals,
@@ -129,22 +135,7 @@ pub fn bundle(
         outro,
         lua_ffi_names,
         declared_dependencies,
-    ))
-}
-
-async fn async_bundle(
-    entry: &str,
-    config_dir: &Path,
-    user_globals: &HashMap<String, String>,
-    target: BundleTarget,
-    plugin_name: &str,
-    mode: BuildMode,
-    source_map_url: Option<&str>,
-    inspect: &crate::config::InspectConfig,
-    outro: Option<String>,
-    lua_ffi_names: &[String],
-    declared_dependencies: &[String],
-) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+    } = options;
     let entry_path = if Path::new(entry).is_absolute() {
         entry.to_string()
     } else {
@@ -256,13 +247,15 @@ async fn async_bundle(
         serde_json::to_string(declared_dependencies).unwrap_or_else(|_| "[]".to_string());
     let (wrapped, iife_line_offset, iife_col_offset) = wrap(
         &transformed,
-        plugin_name,
-        is_client,
-        source_map_url,
-        inspect,
-        lua_ffi_names,
-        &read_locales(config_dir),
-        &dependencies_json,
+        WrapOptions {
+            plugin_name,
+            is_client,
+            source_map_url,
+            inspect,
+            lua_ffi_names,
+            locales_json: &read_locales(config_dir),
+            dependencies_json: &dependencies_json,
+        },
     );
 
     let final_js = if mode == BuildMode::Release {

@@ -31,6 +31,8 @@ use crate::ffi_types::{parse_lua_type, FfiType};
 use crate::format::section::SubEntry;
 use std::collections::{HashMap, HashSet};
 
+type RawClassFields = Vec<(String, String, bool)>;
+
 #[derive(Debug)]
 pub struct LuaExportedFn {
     pub name: String,
@@ -60,7 +62,7 @@ pub struct LuaScanResult {
 }
 
 pub fn scan(entries: &[SubEntry]) -> anyhow::Result<LuaScanResult> {
-    let mut raw_classes: HashMap<String, Vec<(String, String, bool)>> = HashMap::new();
+    let mut raw_classes: HashMap<String, RawClassFields> = HashMap::new();
     for entry in entries {
         if let Ok(source) = std::str::from_utf8(&entry.data) {
             collect_raw_classes(source, &mut raw_classes);
@@ -107,8 +109,8 @@ pub fn scan(entries: &[SubEntry]) -> anyhow::Result<LuaScanResult> {
     })
 }
 
-fn collect_raw_classes(source: &str, out: &mut HashMap<String, Vec<(String, String, bool)>>) {
-    let mut current: Option<(String, Vec<(String, String, bool)>)> = None;
+fn collect_raw_classes(source: &str, out: &mut HashMap<String, RawClassFields>) {
+    let mut current: Option<(String, RawClassFields)> = None;
 
     for line in source.lines() {
         let trimmed = line.trim();

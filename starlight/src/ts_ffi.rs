@@ -34,6 +34,10 @@ use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType};
 use std::path::Path;
 
+type FfiParams = Vec<(String, FfiType)>;
+type RawParams = Vec<(String, String)>;
+type FnSignature = (FfiParams, FfiType, RawParams, String);
+
 #[derive(Debug)]
 pub struct TsFfiCall {
     pub fn_name: String,
@@ -47,10 +51,10 @@ pub struct TsFfiCall {
 #[allow(dead_code)]
 pub struct TsExposedFn {
     pub name: String,
-    pub params: Vec<(String, FfiType)>,
+    pub params: FfiParams,
     pub return_type: FfiType,
     /// Exact source text for each param's type annotation (parallel to `params`).
-    pub raw_params: Vec<(String, String)>,
+    pub raw_params: RawParams,
     /// Exact source text of the return type annotation.
     pub raw_return_type: String,
     pub file: String,
@@ -77,7 +81,7 @@ pub fn scan(config_dir: &Path, frontend_entry: Option<&str>) -> anyhow::Result<T
             .to_string_lossy()
             .to_string();
 
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+        let source_type = if path.extension().is_some_and(|e| e == "tsx") {
             SourceType::tsx()
         } else {
             SourceType::ts()
@@ -159,7 +163,6 @@ fn walk_stmt<'a>(stmt: &Statement<'a>, ctx: &mut ScanCtx<'_>) {
                 if has_ffi_comment(ctx.source, start) {
                     if let Some(exposed) = extract_fn_decl_ffi(fd, ctx.file, ctx.source) {
                         ctx.exposed_fns.push(exposed);
-                        return;
                     }
                 }
             }
@@ -375,16 +378,7 @@ fn extract_arrow_ffi<'a>(
     })
 }
 
-fn extract_fn_signature<'a>(
-    fd: &Function<'a>,
-    file: &str,
-    source: &str,
-) -> Option<(
-    Vec<(String, FfiType)>,
-    FfiType,
-    Vec<(String, String)>,
-    String,
-)> {
+fn extract_fn_signature<'a>(fd: &Function<'a>, file: &str, source: &str) -> Option<FnSignature> {
     let name = fd
         .id
         .as_ref()
@@ -419,9 +413,9 @@ fn extract_params<'a>(
     params: &FormalParameters<'a>,
     file: &str,
     source: &str,
-) -> Option<(Vec<(String, FfiType)>, Vec<(String, String)>)> {
-    let mut result: Vec<(String, FfiType)> = Vec::new();
-    let mut raw: Vec<(String, String)> = Vec::new();
+) -> Option<(FfiParams, RawParams)> {
+    let mut result: FfiParams = Vec::new();
+    let mut raw: RawParams = Vec::new();
     for param in &params.items {
         let name = binding_name(&param.pattern).unwrap_or_else(|| "_".to_string());
         let ty = param
@@ -503,7 +497,7 @@ pub fn scan_backend_calls(
             .unwrap_or(&path)
             .to_string_lossy()
             .to_string();
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+        let source_type = if path.extension().is_some_and(|e| e == "tsx") {
             SourceType::tsx()
         } else {
             SourceType::ts()
@@ -560,7 +554,7 @@ fn collect_backend_calls_stmt<'a>(
         }
         Statement::BlockStatement(b) => collect_backend_calls(&b.body, source, file, out),
         Statement::FunctionDeclaration(fd) => collect_backend_calls(
-            &fd.body
+            fd.body
                 .as_ref()
                 .map_or([].as_slice(), |b| b.statements.as_slice()),
             source,
@@ -636,7 +630,7 @@ pub fn scan_webkit_imports(
             .unwrap_or(&path)
             .to_string_lossy()
             .to_string();
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+        let source_type = if path.extension().is_some_and(|e| e == "tsx") {
             SourceType::tsx()
         } else {
             SourceType::ts()
@@ -698,7 +692,7 @@ pub fn scan_banned_package_imports(
             .unwrap_or(&path)
             .to_string_lossy()
             .to_string();
-        let source_type = if path.extension().map_or(false, |e| e == "tsx") {
+        let source_type = if path.extension().is_some_and(|e| e == "tsx") {
             SourceType::tsx()
         } else {
             SourceType::ts()

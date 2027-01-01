@@ -304,6 +304,12 @@ cmake --build build-release --parallel 8
 ctest --test-dir build-release --output-on-failure --timeout 30
 ```
 
+### Starlight Clippy 后续清理（2027-01-01）
+
+在第三轮验收提交后单独处理 Starlight 的历史告警，同一 Windows 工具链下，`cargo clippy --all-targets --locked --offline -- -D warnings` 由 25 条告警导致失败变为零告警通过。将 JS 打包和包装参数归入借用数据的选项结构体，为 Lua/TS 扫描的复杂类型添加别名，按 Clippy 建议简化循环、模式匹配、可选值判断和多余借用；没有新增 lint 豁免，也没有修改依赖、构建 profile、插件 API 或产物格式。Starlight 的 CI Clippy 步骤同步启用 `-D warnings`。
+
+`cargo fmt --check`、`cargo test --all-targets --locked --offline`（19/19）及 `git diff --check` 均通过。继续仅在验证进程中使用上述 `CC` 短名设置。前后 Clippy、格式检查和测试日志位于 `build-debug/perf-artifacts/starlight-clippy-cleanup/`；Linux/macOS 未在本机复验。本次为等价重构，没有新增性能测量或改变正式 A/B 仍受阻塞的结论。
+
 ### 剩余热点与验收边界
 
 - 首先应在另行允许调整门控的任务中修复 breadcrumb 被误当作主题完成的问题，再按固定插件、主题、配置和 Steam build 重新采集完整 A/B；当前不能宣称 Steam 整体启动加速。

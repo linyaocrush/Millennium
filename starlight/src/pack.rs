@@ -150,19 +150,19 @@ pub fn pack(
             ))
         };
 
-        let (js_bytes, map_bytes) = js::bundle(
-            &frontend_cfg.entry,
+        let (js_bytes, map_bytes) = js::bundle(js::BundleOptions {
+            entry: &frontend_cfg.entry,
             config_dir,
-            &frontend_cfg.globals,
-            BundleTarget::Frontend,
-            &cfg.plugin.id,
+            user_globals: &frontend_cfg.globals,
+            target: BundleTarget::Frontend,
+            plugin_name: &cfg.plugin.id,
             mode,
-            map_url.as_deref(),
-            &cfg.inspect,
+            source_map_url: map_url.as_deref(),
+            inspect: &cfg.inspect,
             outro,
-            &lua_ffi_names,
-            &declared_dependencies,
-        )?;
+            lua_ffi_names: &lua_ffi_names,
+            declared_dependencies: &declared_dependencies,
+        })?;
 
         if !ffi_exposed.is_empty() {
             let js_text = std::str::from_utf8(&js_bytes).unwrap_or("");
@@ -214,19 +214,19 @@ pub fn pack(
             (None, None)
         };
 
-        let (js_bytes, map_bytes) = js::bundle(
-            &webkit_cfg.entry,
+        let (js_bytes, map_bytes) = js::bundle(js::BundleOptions {
+            entry: &webkit_cfg.entry,
             config_dir,
-            &webkit_cfg.globals,
-            BundleTarget::Webkit,
-            &cfg.plugin.id,
+            user_globals: &webkit_cfg.globals,
+            target: BundleTarget::Webkit,
+            plugin_name: &cfg.plugin.id,
             mode,
-            map_url.as_deref(),
-            &cfg.inspect,
-            None,
-            &lua_ffi_names,
-            &declared_dependencies,
-        )?;
+            source_map_url: map_url.as_deref(),
+            inspect: &cfg.inspect,
+            outro: None,
+            lua_ffi_names: &lua_ffi_names,
+            declared_dependencies: &declared_dependencies,
+        })?;
 
         if let (Some(path), false) = (&map_disk_path, map_bytes.is_empty()) {
             std::fs::write(path, &map_bytes).map_err(|e| {
@@ -436,7 +436,7 @@ fn resolve_auto_output(plugin_id: &str) -> anyhow::Result<PathBuf> {
                 )
             })?;
         }
-        return Ok(path);
+        Ok(path)
     }
 
     #[cfg(target_os = "windows")]
@@ -466,7 +466,7 @@ fn resolve_auto_output(plugin_id: &str) -> anyhow::Result<PathBuf> {
                 )
             })?;
         }
-        return Ok(path);
+        Ok(path)
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]

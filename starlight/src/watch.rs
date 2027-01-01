@@ -144,7 +144,7 @@ pub fn watch(
         // ignore changes starlight itself writes
         let millennium_dir = config_dir.join(".millennium");
         changed.retain(|p| {
-            !p.starts_with(&millennium_dir) && p.extension().map_or(true, |e| e != "star")
+            !p.starts_with(&millennium_dir) && p.extension().is_none_or(|e| e != "star")
         });
         if changed.is_empty() {
             continue;
