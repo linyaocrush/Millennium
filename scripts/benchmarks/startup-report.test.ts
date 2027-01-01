@@ -20,7 +20,8 @@ test('startup report uses OS start and the owning clock for independent stages',
 	expect(run.stages.backends_ready_ms).toBe(15);
 	expect(run.stages.gate_ms).toBe(80);
 	expect(run.stages.process_to_gate_released_ms).toBe(160);
-	expect(run.theme_windows[0].injection_ms).toBe(30);
+	expect(run.theme_windows[0].injection_span_ms).toBe(30);
+	expect(run.theme_windows[0].attempts).toBe(1);
 });
 
 test('CDP delivery delay does not inflate frontend stage durations or endpoints', () => {
@@ -54,6 +55,58 @@ test('native SDK receipt from another context cannot complete the first gate', (
 	const run = analyzeRun(metadata, rows);
 	expect(run.valid).toBe(false);
 	expect(run.issues).toContain('missing:sdk_ready_received');
+});
+
+test('frontend clock orders overlapping window attempts despite reversed CDP receipt order', () => {
+	const rows = complete();
+	const later = front('theme_injection_started', 130, { window_name: 'main' });
+	const earlier = rows.find((row) => row.data?.event === 'theme_injection_started')!;
+	earlier.monotonic_ms += 20;
+	earlier.epoch_ms += 20;
+	rows.push(later, front('theme_injection_finished', 151, { window_name: 'main' }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(true);
+	expect(run.theme_windows).toHaveLength(1);
+	expect(run.theme_windows[0]).toMatchObject({ attempts: 2, completions: 2, injection_span_ms: 31 });
+	expect(run.frontend_delivery.filter((event) => event.event === 'theme_injection_started').map((event) => event.frontend_epoch_ms)).toEqual([1120, 1130]);
+});
+
+test('later window errors and injections remain raw but cannot change first-gate startup status', () => {
+	const rows = complete();
+	rows.push(front('theme_injection_started', 180, { window_name: 'later_menu' }));
+	rows.push(front('theme_resource_settled', 190, { status: 'timeout' }));
+	rows.push(front('frontend_failed', 195, { plugin: 'later_plugin' }));
+	rows.push(front('theme_injection_finished', 200, { window_name: 'later_menu' }));
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(true);
+	expect(run.theme_windows).toHaveLength(1);
+	expect(run.theme_windows[0].window_name).toBe('main');
+	expect(run.post_gate_event_count).toBe(4);
+	expect(run.raw_event_count).toBe(rows.length);
+	expect(run.frontend_delivery.some((event) => event.event === 'frontend_failed')).toBe(true);
+});
+
+test('first frontend gate is chosen by frontend epoch instead of delayed delivery', () => {
+	const rows = complete();
+	const firstGate = front('gate_armed', 70, {}, 49);
+	firstGate.monotonic_ms += 200;
+	firstGate.epoch_ms += 200;
+	rows.push(firstGate);
+	const run = analyzeRun(metadata, rows);
+	expect(run.valid).toBe(false);
+	expect(run.issues).toContain('missing:gate_released');
+});
+
+test('metadata process ID rejects foreign and missing PIDs without mixing endpoints', () => {
+	const rows = complete().map((row) => ({ ...row, pid: 42 }));
+	expect(analyzeRun({ ...metadata, process_id: 42 }, rows).valid).toBe(true);
+	const receipt = rows.find((row) => row.event === 'sdk_ready_received')!;
+	receipt.pid = 99;
+	const mismatch = analyzeRun({ ...metadata, process_id: 42 }, rows);
+	expect(mismatch.issues).toContain('trace_pid_mismatch');
+	expect(mismatch.issues).toContain('missing:sdk_ready_received');
+	delete (receipt as TraceRow).pid;
+	expect(analyzeRun({ ...metadata, process_id: 42 }, rows).issues).toContain('missing_trace_pid');
 });
 
 test('dispatch completion and previous frontend contexts cannot substitute missing readiness', () => {
