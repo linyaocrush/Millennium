@@ -58,7 +58,7 @@ export function StoreViewModal() {
 			setOperations(response.operations);
 			setStatusError(response.error ? `${locale.storeStatusError} ${response.error}` : '');
 			for (const operation of response.operations) {
-				if (!operation.isComplete) monitorStoreOperation(operation.opId, operation.id, !!operation.update, () => { void syncStatus(); });
+				if (!operation.isComplete) monitorStoreOperation(operation.opId, operation.id, !!operation.update, syncStatus);
 			}
 		} catch (failure) {
 			if (mounted.current) setStatusError(`${locale.storeStatusError} ${String(failure)}`);
@@ -94,7 +94,9 @@ export function StoreViewModal() {
 	}, [syncStatus]);
 
 	useEffect(() => {
+		++detailRequest.current;
 		setDetail(null);
+		setDetailLoading(false);
 		setCatalog([]);
 		setSources([]);
 		setTag('');
@@ -191,7 +193,8 @@ export function StoreViewModal() {
 			<div className="MillenniumStore_Meta"><span>{detail.author}</span><span>{formatString(locale.storeDownloads, detail.downloads.toLocaleString())}</span>{!detail.official && <strong>{locale.storeUnreviewed}</strong>}</div>
 			{actions(selected)}
 			<p className="MillenniumStore_Actions"><StoreLink href={detail.webUrl}>{locale.storeWebsite}</StoreLink><StoreLink href={detail.githubUrl}>{locale.storeGithubRepository}</StoreLink></p>
-			{detail.readme ? <StoreReadme markdown={detail.readme} baseUrl={detail.readmeBaseUrl} /> : <p>{locale.storeNoReadme}</p>}
+			{detail.readmeError && <div className="MillenniumStore_Error" role="alert">{locale.storeDetailError} {detail.readmeError}</div>}
+			{detail.readme ? <StoreReadme markdown={detail.readme} baseUrl={detail.readmeBaseUrl} /> : !detail.readmeError && <p>{locale.storeNoReadme}</p>}
 		</> : <>
 			<div className="MillenniumStore_Github"><label htmlFor="millennium-store-github">{locale.storeGithubRepository}</label><input id="millennium-store-github" value={github} onChange={(event) => setGithub(event.target.value)} placeholder={locale.storeGithubPlaceholder} maxLength={250} />
 				<DialogButton className={buttonClass} disabled={busy || !github.trim()} onClick={() => { void run(() => backend.store.addGithub(github.trim()), github.trim()); }}>{locale.storeAddGithub}</DialogButton></div>

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseReadmeBlocks, safeExternalUrl, safeImageUrl } from '../../frontend/settings/store/readme-policy';
+import { normalizeReadmeImages, parseReadmeBlocks, safeExternalUrl, safeImageUrl } from '../../frontend/settings/store/readme-policy';
 
 test('README links resolve relative HTTPS paths and reject active or local protocols', () => {
 	expect(safeExternalUrl('../docs/guide.md', 'https://github.com/owner/repo/blob/main/README.md')).toBe('https://github.com/owner/repo/blob/docs/guide.md');
@@ -29,4 +29,26 @@ test('HTML inside code fences stays code and does not create folding controls', 
 test('unbalanced folding tags are bounded and do not drop content', () => {
 	const result = parseReadmeBlocks('<details>\n<summary>Open</summary>\ntext');
 	expect(result).toEqual([{ type: 'details', summary: 'Open', open: false, children: [{ type: 'markdown', text: 'text\n' }] }]);
+});
+
+test('raw README image tokens become safe Markdown images without carrying HTML attributes', () => {
+	const source = '<img src="https://raw.githubusercontent.com/owner/repo/main/preview.png" width="711px" height="200" style="position:fixed" onerror="alert(1)" alt="Preview" />';
+	expect(normalizeReadmeImages(source)).toBe('![Preview](https://raw.githubusercontent.com/owner/repo/main/preview.png)');
+	expect(normalizeReadmeImages("<img alt='A [preview]' src='./preview.png?x=1&amp;y=2'>", 'https://raw.githubusercontent.com/owner/repo/main/README.md')).toBe('![A \\[preview\\]](https://raw.githubusercontent.com/owner/repo/main/preview.png?x=1&y=2)');
+});
+
+test('raw image conversion respects fenced and inline code, including code spans across lines', () => {
+	const image = '<img src="https://raw.githubusercontent.com/o/r/main/a.png">';
+	const input = `\`${image}\`\n\`\`\`html\n${image}\n\`\`\`\n\`code\n${image}\n\``;
+	expect(normalizeReadmeImages(input)).toBe(input);
+	expect(normalizeReadmeImages(`\`\`code \` ${image}\`\` ${image}`)).toEndWith(' ![](https://raw.githubusercontent.com/o/r/main/a.png)');
+});
+
+test('unsafe or ambiguous raw image sources remain inert text', () => {
+	for (const image of [
+		'<img src="javascript:alert(1)">',
+		'<img src="https://attacker.example/pixel.png">',
+		'<img src="https://raw.githubusercontent.com/o/r/main/a.svg">',
+		'<img src="https://raw.githubusercontent.com/o/r/main/a.png" src="https://attacker.example/a.png">',
+	]) expect(normalizeReadmeImages(image)).toBe(image);
 });

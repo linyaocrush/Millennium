@@ -20,6 +20,47 @@ export function safeImageUrl(input: unknown, base?: string): string | undefined 
 	return safe;
 }
 
+function imageTokenToMarkdown(token: string, base?: string): string {
+	const attributes = token.slice(4).replace(/\/?>(?:\s*)$/, '');
+	const values = new Map<string, string>();
+	const attribute = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+	for (const match of attributes.matchAll(attribute)) {
+		const name = match[1].toLowerCase();
+		if (name !== 'src' && name !== 'alt') continue;
+		// Duplicate source attributes are ambiguous; leave the entire token inert.
+		if (values.has(name)) return token;
+		values.set(name, (match[2] ?? match[3] ?? match[4] ?? '').replace(/&amp;/gi, '&'));
+	}
+	const src = safeImageUrl(values.get('src'), base);
+	const alt = (values.get('alt') ?? '').replace(/([\\[\]])/g, '\\$1');
+	if (!src) return token;
+	return `![${alt}](${src.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
+}
+
+/** Convert only inert image tokens into Markdown, retaining the same safe image renderer. */
+export function normalizeReadmeImages(markdown: string, base?: string): string {
+	let fence = '';
+	let inlineLength = 0;
+	return markdown.split(/\r?\n/).map((line) => {
+		const delimiter = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+		if (delimiter) {
+			if (!fence) fence = delimiter;
+			else if (delimiter[0] === fence[0] && delimiter.length >= fence.length) fence = '';
+			inlineLength = 0;
+			return line;
+		}
+		if (fence) return line;
+		return line.replace(/(`+)|<img\b(?:[^"'<>]|"[^"]*"|'[^']*')*\/?>/gi, (token: string, ticks: string | undefined) => {
+			if (ticks) {
+				if (!inlineLength) inlineLength = ticks.length;
+				else if (ticks.length === inlineLength) inlineLength = 0;
+				return token;
+			}
+			return inlineLength ? token : imageTokenToMarkdown(token, base);
+		});
+	}).join('\n');
+}
+
 export interface ReadmeMarkdown {
 	type: 'markdown';
 	text: string;
@@ -33,7 +74,7 @@ export interface ReadmeDetails {
 export type ReadmeBlock = ReadmeMarkdown | ReadmeDetails;
 
 /** Recognize only inert folding delimiters outside code fences; raw HTML remains Markdown text. */
-export function parseReadmeBlocks(markdown: string): ReadmeBlock[] {
+export function parseReadmeBlocks(markdown: string, base?: string): ReadmeBlock[] {
 	const root: ReadmeBlock[] = [];
 	const stack: { children: ReadmeBlock[]; detail?: ReadmeDetails }[] = [{ children: root }];
 	let fence = '';
@@ -43,7 +84,7 @@ export function parseReadmeBlocks(markdown: string): ReadmeBlock[] {
 		if (last?.type === 'markdown') last.text += `${line}\n`;
 		else children.push({ type: 'markdown', text: `${line}\n` });
 	};
-	for (const line of markdown.split(/\r?\n/)) {
+	for (const line of normalizeReadmeImages(markdown, base).split(/\r?\n/)) {
 		const delimiter = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
 		if (delimiter) {
 			if (!fence) fence = delimiter;

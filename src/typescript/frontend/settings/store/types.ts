@@ -55,6 +55,7 @@ export interface StoreListResponse {
 export interface StoreDetailResponse extends StoreItem {
 	readme: string;
 	readmeBaseUrl: string;
+	readmeError?: string;
 }
 export interface StoreStatusResponse {
 	items: StoreInstalled[];
