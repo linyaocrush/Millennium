@@ -83,8 +83,11 @@ json normalize(const std::string& kind, const json& raw, const std::string& supp
     check_error(raw);
     const auto& skin = object_field(raw, "skin_data");
     const auto& plugin = object_field(raw, "pluginJson");
+    const auto& statistics = object_field(raw, "data");
+    const auto& commit_data = object_field(raw, "commit_data");
     const auto& metadata = kind == "plugin" ? plugin : skin;
     auto id = text(raw, { "id", "_id", "uuid", "themeId", "pluginId" }, 128);
+    if (id.empty()) id = text(statistics, { "id" }, 128);
     if (id.empty()) id = supplied_id;
     if (!valid_catalog_id(id) || (!supplied_id.empty() && id != supplied_id)) throw std::runtime_error("Invalid store identifier");
     auto name = text(raw, { "name", "common_name", "title" });
@@ -95,7 +98,9 @@ json normalize(const std::string& kind, const json& raw, const std::string& supp
     if (author.empty()) author = text(object_field(raw, "author"), { "name", "username", "login" });
     auto description = text(raw, { "description", "short_description", "shortDescription" });
     if (description.empty()) description = text(metadata, { "description" });
-    const auto& github = metadata.contains("github") ? object_field(metadata, "github") : object_field(raw, "github");
+    const auto& github = metadata.contains("github") ? object_field(metadata, "github")
+                         : raw.contains("github")  ? object_field(raw, "github")
+                                                    : object_field(statistics, "github");
     auto owner = text(github, { "owner" }, 100);
     auto repo = text(github, { "repo_name", "repo", "name" }, 100);
     if (owner.empty()) owner = text(raw, { "repoOwner", "github_owner", "githubOwner" }, 100);
@@ -105,8 +110,9 @@ json normalize(const std::string& kind, const json& raw, const std::string& supp
         repo.clear();
     }
     json tags = json::array();
-    const auto raw_tags = raw.find("tags");
-    if (raw_tags != raw.end() && raw_tags->is_array()) {
+    const auto& tag_source = raw.contains("tags") ? raw : metadata;
+    const auto raw_tags = tag_source.find("tags");
+    if (raw_tags != tag_source.end() && raw_tags->is_array()) {
         if (raw_tags->size() > 100) throw std::runtime_error("Too many store tags");
         for (const auto& tag : *raw_tags) {
             const auto label = tag.is_string() ? tag.get<std::string>() : text(tag, { "name", "label" }, 256);
@@ -116,18 +122,24 @@ json normalize(const std::string& kind, const json& raw, const std::string& supp
     auto plugin_name = text(plugin, { "name" }, 100);
     if (plugin_name.empty() && kind == "plugin") plugin_name = text(raw, { "pluginName", "plugin_name" }, 100);
     if (!plugin_name.empty() && !safe_plugin_name(plugin_name)) throw std::runtime_error("Invalid plugin name in store entry");
+    auto image = text(raw, { "header_image", "splash_image", "image", "image_url", "thumbnail", "cover", "cover_image" });
+    if (image.empty()) image = text(metadata, { "header_image", "splash_image" });
+    auto updated_at = text(raw, { "commitDate", "updatedAt", "updated_at", "date", "created_at" });
+    if (updated_at.empty()) updated_at = text(commit_data, { "committedDate" });
+    auto downloads = positive_number(raw, { "downloads", "download_count", "downloadCount" });
+    if (downloads == 0) downloads = positive_number(statistics, { "download" });
     return { { "id", id },
              { "kind", kind },
              { "name", name },
              { "author", author },
              { "description", description },
-             { "downloads", positive_number(raw, { "downloads", "download_count", "downloadCount" }) },
+             { "downloads", downloads },
              { "tags", tags },
-             { "image", text(raw, { "image", "image_url", "thumbnail", "cover", "cover_image" }) },
+             { "image", image },
              { "owner", owner },
              { "repo", repo },
              { "pluginName", plugin_name },
-             { "updatedAt", text(raw, { "commitDate", "updatedAt", "updated_at", "date", "created_at" }) },
+             { "updatedAt", updated_at },
              { "initCommitId", text(raw, { "initCommitId" }, 128) },
              { "official", true },
              { "webUrl", kOrigin + (kind == "theme" ? "/themes?theme=" : "/plugins?plugin=") + id },
@@ -138,7 +150,10 @@ json read_json(const catalog::transport& get, const std::string& url)
 {
     const auto body = get(url);
     if (body.size() > kMaxResponse) throw std::runtime_error("Store response exceeds size limit");
-    return json::parse(body);
+    return json::parse(body, [](int depth, json::parse_event_t, json&) {
+        if (depth > 64) throw std::runtime_error("Store response nesting exceeds limit");
+        return true;
+    });
 }
 
 std::string decode_base64(const std::string& value)
@@ -148,10 +163,14 @@ std::string decode_base64(const std::string& value)
     unsigned int bits = 0;
     int count = 0;
     bool padding = false;
+    std::size_t encoded_size = 0;
+    std::size_t padding_size = 0;
     for (const unsigned char c : value) {
         if (std::isspace(c)) continue;
+        ++encoded_size;
         if (c == '=') {
             padding = true;
+            if (++padding_size > 2) throw std::runtime_error("Invalid README encoding");
             continue;
         }
         const auto* at = std::find(alphabet, alphabet + 64, static_cast<char>(c));
@@ -163,6 +182,9 @@ std::string decode_base64(const std::string& value)
             result.push_back(static_cast<char>((bits >> count) & 255));
             if (result.size() > kMaxReadme) throw std::runtime_error("README exceeds size limit");
         }
+    }
+    if (encoded_size % 4 != 0 || count != static_cast<int>(padding_size * 2) || (count != 0 && (bits & ((1U << count) - 1)) != 0)) {
+        throw std::runtime_error("Invalid README encoding");
     }
     return result;
 }
@@ -209,7 +231,8 @@ json parse_detail(const std::string& kind, const std::string& id, const json& re
     if (!valid_catalog_id(id)) throw std::invalid_argument("Invalid store identifier");
     check_error(response);
     const auto& body = object_field(response, "data");
-    const auto& entry = body.empty() ? response : body;
+    const bool wrapped = !body.empty() && (body.contains("name") || body.contains("pluginJson") || body.contains("skin_data"));
+    const auto& entry = wrapped ? body : response;
     auto result = normalize(kind, entry, id);
     result["readme"] = text(entry, { "readme", "readme_content", "readmeContent", "README" }, kMaxReadme);
     result["readmeBaseUrl"] = result["owner"].get<std::string>().empty()
@@ -219,6 +242,7 @@ json parse_detail(const std::string& kind, const std::string& id, const json& re
     result["size"] = positive_number(entry, { "fileSize", "size" });
     result["hasValidBuild"] = entry.value("hasValidBuild", false);
     result["commit"] = text(entry, { "commitId", "commit", "sourceCommit", "latestHash" });
+    if (result["commit"] == "") result["commit"] = text(object_field(entry, "commit_data"), { "oid" });
     return result;
 }
 
@@ -270,6 +294,10 @@ json catalog::detail(const std::string& kind, const std::string& id, bool force)
         } catch (const std::exception& error) {
             result["readmeError"] = error.what();
         }
+    }
+    if (m_cache.size() >= 34 && cached == m_cache.end()) {
+        const auto oldest = std::min_element(m_cache.begin(), m_cache.end(), [](const auto& left, const auto& right) { return left.second.fetched < right.second.fetched; });
+        m_cache.erase(oldest);
     }
     m_cache[key] = { result, std::chrono::steady_clock::now() };
     return result;
