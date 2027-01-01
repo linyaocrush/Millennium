@@ -31,8 +31,10 @@
 #include "head/css_parser.h"
 
 #include "rust/css_parser_rs.h"
+#include "rust/engine_rs.h"
 
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -188,6 +190,29 @@ nlohmann::json parse_json_output(const css_rust_buffer& buffer)
     return nlohmann::json::parse(buffer.copy_string());
 }
 } // namespace
+
+std::string head::css_parser::generate_theme_colors_css(const nlohmann::json& saved_colors)
+{
+    if (!saved_colors.is_object()) return ":root {}";
+
+    std::vector<MThemeColorEntry> entries;
+    entries.reserve(saved_colors.size());
+    for (const auto& [name, value] : saved_colors.items()) {
+        if (!value.is_string()) continue;
+        const auto& text = value.get_ref<const std::string&>();
+        if (text.empty()) continue;
+        entries.push_back({ reinterpret_cast<const uint8_t*>(name.data()), name.size(), reinterpret_cast<const uint8_t*>(text.data()), text.size() });
+    }
+
+    uint8_t* output = nullptr;
+    size_t length = 0;
+    char error[CSS_ERR_BUF_SIZE]{};
+    const auto status = m_theme_colors_css(entries.data(), entries.size(), &output, &length, error, sizeof(error));
+    const auto free_output = [length](uint8_t* data) { m_engine_free(data, length); };
+    const std::unique_ptr<uint8_t, decltype(free_output)> owned(output, free_output);
+    if (status != 0) throw_css_internal_error(status, error, "theme color rendering failed");
+    return std::string(reinterpret_cast<const char*>(output), length);
+}
 
 std::string head::css_parser::trim(const std::string& str)
 {

@@ -30,6 +30,7 @@ json head::get_default_config() { return { { "themes", { { "activeTheme", "defau
 json head::system_accent_color::plat_get_accent_color(const std::string&) { return {}; }
 std::optional<std::string> head::css_parser::convert_from_hex(const std::string& color, color_type) { return color; }
 std::optional<std::string> head::css_parser::convert_to_hex(const std::string& color, color_type) { return color; }
+std::string head::css_parser::generate_theme_colors_css(const json&) { return ":root {}"; }
 bool head::Themes::IsValid(const std::string&) { return true; }
 nlohmann::ordered_json head::Themes::GetThemeFromName(const std::string& name) { return { { "native", name }, { "data", nlohmann::ordered_json::object() } }; }
 head::Themes::ThemePlan head::Themes::BuildThemePlan(const json& settings, const std::string& active, uint64_t known)

@@ -64,5 +64,6 @@ void parse_properties(const std::string& block, std::map<std::string, std::strin
 std::string trim(const std::string& str);
 
 json generate_color_metadata(const std::map<std::string, std::string>& properties, const std::map<std::string, std::pair<std::string, std::string>>& propertyMap);
+std::string generate_theme_colors_css(const nlohmann::json& saved_colors);
 }; // namespace css_parser
 } // namespace head
