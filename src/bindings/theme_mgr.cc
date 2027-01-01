@@ -35,10 +35,7 @@
 #include "millennium/filesystem.h"
 #include "millennium/http.h"
 #include "head/store_github.h"
-#include "millennium/encoding.h"
-#include "millennium/zip.h"
 #include "millennium/update_release.h"
-#include "millennium/vfs_access.h"
 
 #include <fstream>
 
@@ -321,139 +318,42 @@ nlohmann::json head::theme_installer::install_github_theme(std::shared_ptr<theme
 bool head::theme_installer::update_theme(std::shared_ptr<theme_config_store> themeConfig, const std::string& native)
 {
     std::lock_guard lock(head::store::installer_mutex());
-    std::filesystem::path tempDir;
     try {
-        if (!vfs_access::is_single_name(native)) {
-            LOG_ERROR("Cannot update theme '{}': invalid folder name", native);
-            return false;
+        if (!head::store::valid_package_name(native, "theme")) throw std::runtime_error("Invalid theme installation name");
+        const auto metadata = read_metadata(get_themes_folder() / platform::path_from_utf8(native));
+        if (!metadata) throw std::runtime_error("Installed theme metadata is missing");
+        const auto owner = metadata->value("owner", std::string{});
+        const auto repo = metadata->value("repo", std::string{});
+        if (!head::store::parse_github_repository(owner + "/" + repo)) throw std::runtime_error("Invalid theme repository");
+        const auto response = nlohmann::json::parse(Http::Post("https://steambrew.app/api/v2/update",
+                                                               nlohmann::json{
+                                                                   { "owner", owner },
+                                                                   { "repo",  repo  }
         }
-
-        std::filesystem::path themePath = get_themes_folder() / platform::path_from_utf8(native);
-        logger.log("Updating theme '{}'", native);
-
-        auto metadata = read_metadata(themePath);
-        if (!metadata) {
-            LOG_ERROR("Cannot update theme '{}': no metadata.json found", native);
-            return false;
-        }
-
-        std::string owner = metadata->value("owner", "");
-        std::string repo = metadata->value("repo", "");
-        if (owner.empty() || repo.empty()) {
-            LOG_ERROR("Cannot update theme '{}': metadata.json missing owner/repo", native);
-            return false;
-        }
-        if (!vfs_access::is_single_name(repo)) {
-            LOG_ERROR("Cannot update theme '{}': metadata.json has an invalid repo name", native);
-            return false;
-        }
-
-        nlohmann::json postBody = {
+                                                                   .dump(),
+                                                               false));
+        const auto data = response.at("data");
+        const nlohmann::json resolved = {
+            { "kind", "theme" },
             { "owner", owner },
-            { "repo",  repo  }
+            { "repo", repo },
+            { "official", true },
+            { "localName", native },
+            { "preserveLocal", true },
+            { "format", "zip" },
+            { "downloadUrl", data.at("download") },
+            { "revision", data.value("latestHash", "") }
         };
-        auto response_str = Http::Post("https://steambrew.app/api/v2/update", postBody.dump(), false);
-        auto response = nlohmann::json::parse(response_str);
-
-        std::string downloadUrl = response.value("data", nlohmann::json::object()).value("download", "");
-        std::string latestCommit = response.value("data", nlohmann::json::object()).value("latestHash", "");
-
-        logger.log("[update-download] theme='{}' latestHash='{}' downloadUrl='{}'", native, latestCommit, downloadUrl);
-
-        if (latestCommit.empty()) {
-            logger.warn("[update-download] theme='{}': API returned empty latestHash — metadata will be written with blank commit", native);
-        }
-
-        if (downloadUrl.empty()) {
-            LOG_ERROR("Cannot update theme '{}': API did not return a download URL", native);
+        const auto result = head::store::install_github_package(resolved, get_themes_folder(), m_report, true);
+        if (!result.value("success", false)) {
+            LOG_ERROR("Failed to update theme '{}': {}", native, result.value("error", "Unknown installer error"));
             return false;
         }
-
-        logger.log("Downloading theme update from: {}", downloadUrl);
-        m_report("##strDownloadingThemeUpdate", 5, false);
-
-        tempDir = get_themes_folder() / ("__tmp_" + GenerateUUID());
-        std::filesystem::create_directories(tempDir);
-        std::filesystem::path zipPath = tempDir / (repo + ".zip");
-
-        Http::DownloadWithProgress({ downloadUrl, 0 }, zipPath, [&](size_t downloaded, size_t total)
-        {
-            if (total > 0) {
-                double percent = (double(downloaded) / total) * 100.0;
-                m_report("##strDownloadingThemeUpdate", 5.0 + (45.0 * (percent / 100.0)), false);
-            }
-        });
-        logger.log("Download complete. Extracting...");
-
-        const bool extracted = Util::ExtractZipArchive(zipPath.string(), tempDir.string(), [&](int current, int total, const char*)
-        {
-            double percent = (double(current) / total) * 100.0;
-            m_report("##strExtractingThemeArchive", 50.0 + (40.0 * (percent / 100.0)), false);
-        });
-
-        if (!extracted) {
-            std::filesystem::remove_all(tempDir);
-            LOG_ERROR("Failed to extract theme update for '{}'", native);
-            return false;
-        }
-
-        std::filesystem::path extractedFolder;
-        for (const auto& entry : std::filesystem::directory_iterator(tempDir)) {
-            if (entry.is_directory()) {
-                extractedFolder = entry.path();
-                break;
-            }
-        }
-
-        if (extractedFolder.empty()) {
-            std::filesystem::remove_all(tempDir);
-            LOG_ERROR("No directory found in extracted theme archive for '{}'", native);
-            return false;
-        }
-
-        m_report("##strCopyingThemeFiles", 92, false);
-        logger.log("Copying updated theme files to: {}", platform::path_to_utf8(themePath));
-        for (const auto& p : std::filesystem::recursive_directory_iterator(extractedFolder)) {
-            auto rel = std::filesystem::relative(p.path(), extractedFolder);
-            std::filesystem::path dest = themePath / rel;
-            if (std::filesystem::is_directory(p)) {
-                std::filesystem::create_directories(dest);
-            } else {
-                std::filesystem::copy_file(p, dest, std::filesystem::copy_options::overwrite_existing);
-            }
-        }
-
-        if (!write_metadata(themePath, owner, repo, latestCommit)) {
-            std::filesystem::remove_all(tempDir);
-            LOG_ERROR("[update-download] theme='{}': write_metadata FAILED — this will cause a repeated update loop", native);
-            return false;
-        }
-
-        /* Verify the write round-trips correctly */
-        {
-            std::string verify = get_commit_hash(themePath);
-            logger.log("[update-download] theme='{}' metadata written, verify read-back='{}'", native, verify);
-            if (verify != latestCommit) {
-                LOG_ERROR("[update-download] theme='{}': metadata read-back mismatch! wrote='{}' read='{}'", native, latestCommit, verify);
-            }
-        }
-
-        m_report("##strCleaningUp", 96, false);
-        logger.log("Cleaning up temporary files...");
-        std::filesystem::remove_all(tempDir);
-        tempDir.clear();
-
-        /** trigger config update to regenerate config */
         themeConfig->on_config_change_hdlr();
-
-        m_report("##strDone", 100, true);
         logger.log("Theme '{}' updated successfully.", native);
         return true;
-    } catch (const std::exception& e) {
-        LOG_ERROR("Failed to update theme '{}': {}", native, e.what());
-        if (!tempDir.empty() && std::filesystem::exists(tempDir)) {
-            std::filesystem::remove_all(tempDir);
-        }
+    } catch (const std::exception& error) {
+        LOG_ERROR("Failed to update theme '{}': {}", native, error.what());
         return false;
     }
 }
