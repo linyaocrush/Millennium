@@ -117,3 +117,42 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
 - `.github/workflows/test.yml` runs on PRs, pushes to `main`/`next`/`staging`, and manually: Windows and Linux C++ tests (`ctest`, with `MILLENNIUM_RUN_TESTS_ON_BUILD=OFF`), Linux ASan/UBSan runs, the TypeScript build + typecheck + FFI contract suite, and Starlight fmt/clippy/test.
 - `.github/workflows/ci.yml` is the manual (`workflow_dispatch`) release build (`windows-release` into `build-release`, Linux x86/x64, and macOS arm64/x86_64 Release with CTest) using `GITHUB_ACTION_BUILD=ON`. The macOS jobs use `continue-on-error: true`; inspect their actual build/test steps instead of relying on the workflow's overall conclusion. It signs via SignPath only when `SIGNPATH_API_TOKEN` is set.
 - `i18n-coverage.yml` regenerates the README coverage SVGs on push to `main` (`node scripts/i18n-coverage.ts`).
+
+## GitHub 发行版打包规则
+
+当我要求打包 GitHub 发行版时，流程固定如下，不要自作主张扩大范围：
+
+1. 版本号读 `scripts/version`，不改版本号、不改任何源代码和配置文件。
+2. 编译 Release（用现有 `build-release` 增量构建即可，不新建构建目录、不干净重编，除非构建失败）。
+3. 在仓库根目录生成且只生成这 3 个文件：
+   - `millennium-v<版本号>-windows-x86_64.zip`
+   - `millennium-v<版本号>-windows-x86_64.sha256`
+   - `millennium-v<版本号>-windows-x86_64.installsize`
+
+   zip 内容固定为 6 个文件，路径不变：
+
+   ```text
+   wsock32.dll
+   millennium/lib/millennium.dll
+   millennium/lib/millennium.hhx64.dll
+   millennium/bin/millennium.luavm64.exe
+   millennium/bin/millennium.crashhandler64.exe
+   millennium/LICENSE.md
+   ```
+
+   `.sha256` 和 `.installsize` 的格式照上一版同名文件。
+4. 在对话中给出发布标题和说明，格式照上一版 Release：
+
+   标题：Millennium v<版本号> 正式版｜<本版主题概括>
+
+   说明含主要更新/架构优化/安全性与稳定性/安装方法/版本信息/致谢，内容来自上一版本 tag 以来的真实提交。标题和说明只在对话中输出，不写成文件。
+5. 打包全程禁止：
+   - 跑任何测试（ctest、Rust、前端、FFI 等一律不跑，我发布前已自行测试完毕）
+   - 修改任何文件（源代码、配置、`.gitignore` 都不许动）
+   - 提交 git、推送、创建 tag、发布 GitHub Release
+   - 启动/重启 Steam、改 Steam 安装文件
+   - 弹 UAC、改系统设置
+   - 新建报告/总结/验证类文档或脚本
+   - 额外的完整性审计、逐文件校验、更新器模拟验证
+6. 完成后只在对话中报告：3 个文件的路径和大小、标题、完整说明。不要汇报其他内容。
+7. 构建失败或缺文件时停下在对话中说明原因，不要自行改代码修复，等我指示。
