@@ -97,7 +97,7 @@ void add_readme(json& item, const std::string& api, const std::string& ref)
     try {
         const auto response = github_json(api + "/readme?ref=" + ref, true);
         if (response && response->is_object() && response->value("encoding", "") == "base64" && response->contains("content") && (*response)["content"].is_string()) {
-            const auto readme = Base64Decode((*response)["content"].get<std::string>());
+            const auto readme = decode_github_content((*response)["content"].get<std::string>());
             if (readme.size() <= 1024 * 1024) item["readme"] = readme;
             const auto path = response->value("path", std::string{});
             const auto slash = path.find_last_of('/');
@@ -259,6 +259,37 @@ bool valid_package_name(const std::string& name, const std::string& kind)
     return true;
 }
 
+std::string decode_github_content(const std::string& encoded)
+{
+    if (encoded.size() > kMetadataLimit) throw std::runtime_error("GitHub content exceeds size limit");
+    constexpr std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string decoded;
+    std::uint32_t accumulator = 0;
+    unsigned bits = 0;
+    std::size_t symbols = 0;
+    unsigned padding = 0;
+    for (unsigned char byte : encoded) {
+        if (byte == ' ' || byte == '\t' || byte == '\r' || byte == '\n') continue;
+        if (byte == '=') {
+            if (++padding > 2) throw std::runtime_error("Invalid GitHub base64 padding");
+            continue;
+        }
+        const auto value = alphabet.find(static_cast<char>(byte));
+        if (padding || value == std::string_view::npos) throw std::runtime_error("Invalid GitHub base64 content");
+        accumulator = (accumulator << 6) | static_cast<std::uint32_t>(value);
+        bits += 6;
+        ++symbols;
+        if (bits >= 8) {
+            bits -= 8;
+            decoded.push_back(static_cast<char>((accumulator >> bits) & 255));
+            if (decoded.size() > 1024 * 1024) throw std::runtime_error("Decoded GitHub content exceeds size limit");
+        }
+    }
+    if (symbols % 4 == 1 || (padding && (symbols + padding) % 4 != 0) || (bits && (accumulator & ((1u << bits) - 1)) != 0))
+        throw std::runtime_error("Invalid GitHub base64 length");
+    return decoded;
+}
+
 json resolve_github(const std::string& input, bool include_prerelease)
 {
     const auto parsed = parse_github_repository(input);
@@ -294,7 +325,7 @@ json resolve_github(const std::string& input, bool include_prerelease)
     const auto skin = github_json(canonical_api + "/contents/skin.json?ref=" + sha, true);
     if (skin) {
         if (!skin->is_object() || skin->value("type", "") != "file" || skin->value("encoding", "") != "base64") throw std::runtime_error("Theme must contain a regular skin.json");
-        const auto manifest = json::parse(Base64Decode(skin->at("content").get<std::string>()));
+        const auto manifest = json::parse(decode_github_content(skin->at("content").get<std::string>()));
         if (!manifest.is_object()) throw std::runtime_error("Invalid skin.json");
         item["kind"] = "theme";
         item["name"] = manifest.value("name", repo);
