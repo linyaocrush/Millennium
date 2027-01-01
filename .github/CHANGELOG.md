@@ -490,7 +490,7 @@
 
 -   更好的错误堆栈跟踪 ([e3518c3](https://github.com/SteamClientHomebrew/Millennium/commit/e3518c3cb32bcde50089ab449b80babc5f513b09))
 
-## [2.23.1-beta.1](https://github.com/SteamClientHomebrew/Millennium/compare/v2.23.0...v2.23.1-beta.1) (2025-04-08)
+## 2.23.1-beta.1 (2025-04-08)
 
 ### 问题修复
 
@@ -755,7 +755,7 @@
 -   修复系统强调色在某些启动过程中不生效的问题 ([2eb7a94](https://github.com/SteamClientHomebrew/Millennium/commit/2eb7a943a951fe965d5e749c6b04b0573918d1d8))
 -   修复产物 CI ([3faf711](https://github.com/SteamClientHomebrew/Millennium/commit/3faf7111cbecab18d6351abc9a8d55746c88085e))
 -   修复 install.sh 中的拼写错误 ([#178](https://github.com/SteamClientHomebrew/Millennium/issues/178)) ([76349b3](https://github.com/SteamClientHomebrew/Millennium/commit/76349b3aa7374a67b408fad9583b0073164abb8d))，关闭 [#4](https://github.com/SteamClientHomebrew/Millennium/issues/4)
--   修复主题页面上的拼写错误 [#168](https://github.com/SteamClientHomebrew/Millennium/issues/168) ([e05ec19](https://github.com/SteamClientHomebrew/Millennium/commit/e05ec1962999e57a4662b8391a0b379e3a2c82ee))
+-   修复主题页面上的拼写错误 #168 ([e05ec19](https://github.com/SteamClientHomebrew/Millennium/commit/e05ec1962999e57a4662b8391a0b379e3a2c82ee))
 -   防止调试信息变得异常庞大 [#176](https://github.com/SteamClientHomebrew/Millennium/issues/176) ([d23bec9](https://github.com/SteamClientHomebrew/Millennium/commit/d23bec9832d8dbe9888a95d765f36d0cf9e6a5b4))
 -   **Unix：** 修复 LD_PRELOAD 变量干扰 Steam 游戏的问题。 ([cbfd653](https://github.com/SteamClientHomebrew/Millennium/commit/cbfd653b3980d42dd529fc4c84028271e0c6d4e2))
 -   为 Field 使用正确的类 ([#189](https://github.com/SteamClientHomebrew/Millennium/issues/189)) ([4ce6b5d](https://github.com/SteamClientHomebrew/Millennium/commit/4ce6b5d084eb5dfce022e5a4bcc7e68833f3a902))
@@ -921,14 +921,14 @@
 -   提高 Linux 上的关闭速度 ([b0a026f](https://github.com/SteamClientHomebrew/Millennium/commit/b0a026fd388cb8a706a8971312583e80c50ec072))
 -   启动性能改进 ([6a138d3](https://github.com/SteamClientHomebrew/Millennium/commit/6a138d39b44e37e16a81c8b8a0be89591885e8aa))
 
-## [2.9.5](https://github.com/SteamClientHomebrew/Millennium/compare/v2.9.4...v2.9.5) (2024-08-09)
+## 2.9.5 (2024-08-09)
 
 ### 问题修复
 
 -   修复 Linux 启动问题 [#75](https://github.com/SteamClientHomebrew/Millennium/issues/75) ([dad87ba](https://github.com/SteamClientHomebrew/Millennium/commit/dad87ba8ba76f4df4ff033f14f68d2c53651a85f))
 -   修复 Windows 上的启动 bug [#76](https://github.com/SteamClientHomebrew/Millennium/issues/76) ([b86c537](https://github.com/SteamClientHomebrew/Millennium/commit/b86c537b42ae5e11bf9793b2d7ab696e9fedcd96))
 
-## [2.9.5](https://github.com/SteamClientHomebrew/Millennium/compare/v2.9.4...v2.9.5) (2024-08-09)
+## 2.9.5 (2024-08-09)
 
 ### 问题修复
 

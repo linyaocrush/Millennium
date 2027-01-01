@@ -39,7 +39,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/linyaocrush/Millennium/stargazers"><img src="https://img.shields.io/github/stars/linyaocrush/Millennium?style=for-the-badge&color=2df6d0&labelColor=0d1117" alt="Stars" /></a>
+  <a href="https://github.com/linyaocrush/Millennium"><img src="https://img.shields.io/github/stars/linyaocrush/Millennium?style=for-the-badge&color=2df6d0&labelColor=0d1117" alt="Stars" /></a>
   <a href="https://github.com/linyaocrush/Millennium/forks"><img src="https://img.shields.io/github/forks/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Forks" /></a>
   <a href="https://github.com/linyaocrush/Millennium/issues"><img src="https://img.shields.io/github/issues/linyaocrush/Millennium?style=for-the-badge&color=2df6d0&labelColor=0d1117" alt="Issues" /></a>
   <a href="https://github.com/linyaocrush/Millennium/graphs/contributors"><img src="https://img.shields.io/github/contributors/linyaocrush/Millennium?style=for-the-badge&color=1a9fff&labelColor=0d1117" alt="Contributors" /></a>

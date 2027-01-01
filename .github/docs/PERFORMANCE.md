@@ -354,3 +354,9 @@ Windows Debug / Release 完整构建通过，全量 CTest 分别 177/177（8.70 
 两套 Windows 配置均关闭 Steam 输出与自动测试，以各 4 路编译并行完成完整构建。Debug / Release 全量 CTest 分别 177/177（8.81 s）和 177/177（5.11 s）。随后按 Debug→Release→Debug 交替增量构建，295 个 virtfs、RC、TTC、SDK/chunks 与前端产物的 SHA-256 和修改时间全部不变；路径检查确认两侧不交叉引用。另有 34 项轻量 CMake/Ninja 检查覆盖输入新增/删除、locale 删除、最高 class map 删除、缺失 BYPRODUCT 重建、无变化 manifest mtime 和 Nix 预构建输入。真实构建和轻量检查分别记录，未把合成检查当作平台构建。
 
 原生 Rust 191 项通过、两个基准忽略；Starlight 19/19；两者 fmt / 严格 Clippy 及 loopback fmt / Clippy 通过。前端 typecheck、FFI 36 项 / 757 断言、启动报告 21 项 / 72 断言及 `git diff --check` 通过。验证日志位于 `.agent-work/logs/followup-20270101/build-isolation/`，隔离指纹及轻量检查记录位于 `.agent-work/artifacts/generated-build-isolation-20270101/`。构建未再改写 vendored LuaJIT 文件。既有 CDP 偶发超时在本项两套完整 CTest 中未复现，原因仍未确认；Linux/macOS/sanitizer 继续等待最终集成后的远端验证。本项未启停 Steam，未修改安装文件。
+
+## 第四轮接续：完整外链复核（2027-01-01）
+
+接续独立 worktree 的检查脚本，对原始 666 个去重 URL 完成限流 HTTP 分类：662 个可达、4 个确认 404，其余分类为零。四个失效目标均经多次 GET 和独立客户端复核；修复后 663 个去重 URL 全部可达。初始直连超时保留为网络诊断，复用已有进程代理后完成检查，未因超时或反爬误删链接。工具用法、修复上下文、网络抽查与证据目录见 [外链检查报告](EXTERNAL_LINKS.md)。脚本保留在仓库，没有添加 CI 门禁。
+
+集成后 Windows Debug / Release 完整构建及 CTest 分别 177/177（8.39 s）和 177/177（5.79 s）。原生 Rust 191 项通过、两个基准忽略，Starlight 19/19；Rust fmt / 严格 Clippy、loopback fmt / Clippy、前端 typecheck、FFI 36 项 / 757 断言、启动报告 21 项 / 72 断言通过。外链工具离线回归 8 项 / 23 断言，Prettier 3.4.2 和 `git diff --check` 通过。日志为 `.agent-work/logs/followup-20270101/link-audit/`。本项未启停 Steam；既有 CDP 偶发超时未复现，原因仍未确认。跨平台结果仍待最终代码 SHA 的远端验证。

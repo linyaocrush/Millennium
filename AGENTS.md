@@ -51,6 +51,7 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
   - By tag or section, run the Catch2 binaries directly: `build/millennium_cpp_tests "[tag]"`, `build/millennium_lua_tests`.
   - FFI contract: `cd src/typescript && bun test --preload ./tests/harness/setup.ts ./tests/ffi` (needs the workspace `bun install`; explicit preload also works with Bun versions that resolve bare preload paths differently).
 - C++/Lua tests stub Steam and need no running client. The exception is the `sdk_health` binary, which launches a real Steam client; it is built but is not registered as a CTest test.
+- Documentation links: `bun scripts/check-external-links.mjs` saves an HTTP classification report under `.agent-work/artifacts/external-link-audit/`; see `.github/docs/EXTERNAL_LINKS.md` for inventory, resume and network settings. Run `bun test scripts/check-external-links.test.mjs` for offline checks. This diagnostic is not a CI gate.
 
 ## Agent 工作文件存放规则
 
