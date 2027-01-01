@@ -24,6 +24,7 @@ export interface RunMetadata {
 interface Event extends TraceRow { context?: number; frontend_monotonic_ms?: number; native_received_epoch_ms?: number; delivery_delay_ms?: number; }
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isStartupWindowName = (name: unknown): name is string => typeof name === 'string' && (name.startsWith('SP Desktop_uid') || name.startsWith('SP DesktopLoginWindow'));
 
 export function analyzeRun(metadata: RunMetadata, rows: TraceRow[]) {
 	const issues: string[] = [];
@@ -110,6 +111,14 @@ export function analyzeRun(metadata: RunMetadata, rows: TraceRow[]) {
 	const themeWindows = [...windowEvents.values()].map((list) => {
 		const starts = list.filter((event) => event.event === 'theme_injection_started');
 		const ends = list.filter((event) => event.event === 'theme_injection_finished');
+		if (released && starts.length && isStartupWindowName(list[0].data?.window_name)) {
+			let pending = 0;
+			for (const event of list) {
+				if (event.event === 'theme_injection_started') pending++;
+				else if (pending) pending--;
+			}
+			if (pending) issues.push(`startup_theme_incomplete:${list[0].data.window_name}:${list[0].data.window_id ?? 'unknown'}`);
+		}
 		const start = starts[0];
 		const end = ends.at(-1);
 		return { window_id: list[0].data?.window_id, window_name: list[0].data?.window_name, attempts: starts.length, completions: ends.length, injection_span_ms: duration(start, end), process_to_finished_ms: sinceProcess(end) };
