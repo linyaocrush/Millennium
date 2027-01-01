@@ -1,11 +1,13 @@
 export const storeStyles = `
 .MillenniumStore { color: inherit; }
-.MillenniumStore_Toolbar, .MillenniumStore_Actions, .MillenniumStore_Meta, .MillenniumStore_Github { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.MillenniumStore_Toolbar { margin: 0 0 20px; }
+.MillenniumStore_Actions, .MillenniumStore_Meta, .MillenniumStore_Github { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.MillenniumStore_Toolbar { margin: 0 0 20px; flex-wrap: nowrap; }
+.MillenniumStore_Toolbar .DialogButton { flex: 1 1 0; min-width: 0; }
 .MillenniumStore_Controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; margin: 16px 0; }
-.MillenniumStore_Controls label { display: flex; flex-direction: column; gap: 8px; }
-.MillenniumStore input, .MillenniumStore select { box-sizing: border-box; padding: 10px; border: 1px solid var(--gpSystemLightGrey,currentColor); border-radius: 3px; background: var(--gpSystemDarkGrey,inherit); color: inherit; font: inherit; min-width: 0; }
-.MillenniumStore_Github input { flex: 1; min-width: 200px; }
+.MillenniumStore_Controls > * { min-width: 0; }
+.MillenniumStore_Filter { display: flex; flex-direction: column; gap: 8px; }
+.MillenniumStore_Github { align-items: flex-end; }
+.MillenniumStore_RepositoryInput { flex: 1; min-width: 200px; }
 .MillenniumStore_Grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(250px,1fr)); gap: 16px; margin: 20px 0; }
 .MillenniumStore_Card { border: 1px solid var(--gpSystemDarkGrey,currentColor); border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--gpBackground-LightSoft,inherit); }
 .MillenniumStore_Card img { width: 100%; max-height: 150px; object-fit: cover; border-radius: 3px; }

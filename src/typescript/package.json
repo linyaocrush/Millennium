@@ -1,9 +1,13 @@
 {
-  "workspaces": [
-    "ttc",
-    "sdk",
-    "frontend",
-    "tests/harness",
-    "tests/ffi"
-  ]
+	"workspaces": [
+		"ttc",
+		"sdk",
+		"frontend",
+		"tests/harness",
+		"tests/ffi"
+	],
+	"devDependencies": {
+		"react": "19.1.1",
+		"react-dom": "19.1.1"
+	}
 }

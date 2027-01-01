@@ -148,7 +148,7 @@ json service::installed()
         std::lock_guard lock(m->mutex);
         sources = m->sources;
     }
-    auto snapshot = installed_snapshot(Plugins::FindAllPlugins(m->plugins), Themes::FindAllThemes(), sources);
+    auto snapshot = installed_snapshot(Plugins::FindAllPlugins(m->plugins), Themes::FindAllThemes(), sources, CONFIG.get_string({ "themes", "activeTheme" }, "default"));
     {
         std::lock_guard lock(m->mutex);
         if (snapshot != m->last_installed) {

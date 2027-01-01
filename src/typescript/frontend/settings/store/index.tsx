@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ConfirmModal, DialogButton, Field, pluginSelf, showModal, Toggle } from '@steambrew/sdk';
-import { FaStore } from 'react-icons/fa';
+import { ConfirmModal, DialogButton, DialogControlsSection, Dropdown, Field, pluginSelf, showModal, TextField, Toggle } from '@steambrew/sdk';
+import { FaPaintRoller, FaPlug, FaSyncAlt } from 'react-icons/fa';
 import { backend } from '../../utils/ffi';
 import { formatString, locale, tryResolveLocale } from '../../utils/localization-manager';
 import { useMillenniumState, useUpdateConfig } from '../../utils/config-provider';
@@ -13,26 +13,9 @@ import { filterStoreItems, operationForItem, reconcileStoreItems, unlistedInstal
 import { StoreImage, StoreLink, StoreReadme } from './Readme';
 import { monitorStoreOperation } from './operations';
 import { storeStyles } from './styles';
+import { showAssociateRepository } from './AssociateRepository';
 
 const buttonClass = `MillenniumButton ${settingsClasses.SettingsDialogButton}`;
-
-function AssociateRepository({ installed, onSave }: { installed: StoreInstalled; onSave: (input: string) => void }) {
-	const [input, setInput] = useState(installed.owner && installed.repo ? `${installed.owner}/${installed.repo}` : '');
-	return (
-		<ConfirmModal
-			strTitle={locale.storeAssociate}
-			strDescription={locale.storeAssociateDescription}
-			strOKButtonText={locale.storeAssociate}
-			strCancelButtonText={locale.strNeverMind}
-			onOK={() => onSave(input)}
-		>
-			<label>
-				{locale.storeGithubRepository}
-				<input autoFocus value={input} onChange={(event) => setInput(event.target.value)} maxLength={250} />
-			</label>
-		</ConfirmModal>
-	);
-}
 
 export function StoreViewModal() {
 	const [kind, setKind] = useState<StoreKind>('theme');
@@ -173,12 +156,18 @@ export function StoreViewModal() {
 				if (plugin.data.useBackend !== false && plugin.data.backendType !== 'lua') throw new Error(locale.storeLegacyPlugin);
 				const unmet = GetUnmetRequirements(plugin.data.requires, plugins);
 				if (unmet.length) throw new Error(formatString(locale.pluginRequirementsTooltip, unmet.join(', ')));
-				showModal(
+				let modal: ReturnType<typeof showModal>;
+				const closeModal = () => modal?.Close();
+				modal = showModal(
 					<ConfirmModal
 						strTitle={locale.optionReloadRequired}
 						strDescription={locale.optionPluginNeedsReload}
 						strOKButtonText={locale.optionReloadNow}
+						onCancel={closeModal}
+						closeModal={closeModal}
+						onEscKeypress={closeModal}
 						onOK={() => {
+							closeModal();
 							void backend.plugins
 								.togglePlugin(JSON.stringify([{ plugin_name: plugin.data.name, enabled: true }]))
 								.catch((failure) => setError(String(failure)));
@@ -195,29 +184,33 @@ export function StoreViewModal() {
 	};
 
 	const associate = (entry: StoreInstalled) => {
-		showModal(
-			<AssociateRepository
-				installed={entry}
-				onSave={(input) => {
-					void backend.store
-						.associate(entry.kind, entry.localName, input)
-						.then((result) => {
-							if (!result.success) throw new Error(result.error || result.message || locale.storeOperationFailed);
-							void refresh(true);
-							void syncStatus();
-						})
-						.catch((failure) => setError(String(failure)));
-				}}
-			/>,
-			pluginSelf.mainWindow,
-			{ bNeverPopOut: true },
-		);
+		showAssociateRepository(entry, (input) => {
+			void backend.store
+				.associate(entry.kind, entry.localName, input)
+				.then((result) => {
+					if (!result.success) throw new Error(result.error || result.message || locale.storeOperationFailed);
+					void refresh(true);
+					void syncStatus();
+				})
+				.catch((failure) => setError(String(failure)));
+		});
 	};
 
 	const items = reconcileStoreItems(catalog, sources, installed, kind);
 	const displayed = filterStoreItems(items, query, filter, tag, sort);
 	const unlisted = kind === 'plugin' ? unlistedInstalledPlugins(catalog, installed) : [];
 	const tags = [...new Set(items.flatMap((item) => item.tags))].sort((left, right) => left.localeCompare(right));
+	const sortOptions = [
+		{ label: locale.storePopular, data: 'popular' },
+		{ label: locale.storeNewest, data: 'newest' },
+		{ label: locale.sortOrderName, data: 'name' },
+	];
+	const filterOptions = [
+		{ label: locale.storeAll, data: 'all' },
+		{ label: locale.storeInstalled, data: 'installed' },
+		{ label: locale.storeNotInstalled, data: 'uninstalled' },
+	];
+	const tagOptions = [{ label: locale.storeAllTags, data: '' }, ...tags.map((value) => ({ label: value, data: value }))];
 	const selected = detail ? (items.find((item) => item.id === detail.id) ?? detail) : null;
 
 	const actions = (item: StoreItem) => {
@@ -251,12 +244,12 @@ export function StoreViewModal() {
 					{item.installed && (
 						<DialogButton
 							className={buttonClass}
-							disabled={installing || (item.kind === 'plugin' && item.enabled)}
+							disabled={installing || item.enabled}
 							onClick={() => {
 								void activate(item);
 							}}
 						>
-							{item.kind === 'theme' ? locale.storeUseTheme : item.enabled ? locale.storeEnabled : locale.storeEnable}
+							{item.enabled ? locale.storeEnabled : item.kind === 'theme' ? locale.storeUseTheme : locale.storeEnable}
 						</DialogButton>
 					)}
 				</div>
@@ -278,12 +271,13 @@ export function StoreViewModal() {
 	return (
 		<section className="MillenniumStore" aria-label={locale.settingsPanelStore}>
 			<style>{storeStyles}</style>
-			<div className="MillenniumStore_Toolbar">
-				<FaStore aria-hidden="true" />
+			<DialogControlsSection className="MillenniumButtonsSection MillenniumStore_Toolbar">
 				<DialogButton className={buttonClass} aria-pressed={kind === 'theme'} onClick={() => setKind('theme')}>
+					<FaPaintRoller aria-hidden="true" />
 					{locale.storeThemes}
 				</DialogButton>
 				<DialogButton className={buttonClass} aria-pressed={kind === 'plugin'} onClick={() => setKind('plugin')}>
+					<FaPlug aria-hidden="true" />
 					{locale.storePlugins}
 				</DialogButton>
 				<DialogButton
@@ -293,9 +287,10 @@ export function StoreViewModal() {
 						void refresh(true);
 					}}
 				>
+					<FaSyncAlt aria-hidden="true" />
 					{locale.storeRefresh}
 				</DialogButton>
-			</div>
+			</DialogControlsSection>
 			{(error || statusError) && (
 				<div className="MillenniumStore_Error" role="alert">
 					{error}
@@ -337,14 +332,15 @@ export function StoreViewModal() {
 			) : (
 				<>
 					<div className="MillenniumStore_Github">
-						<label htmlFor="millennium-store-github">{locale.storeGithubRepository}</label>
-						<input
-							id="millennium-store-github"
-							value={github}
-							onChange={(event) => setGithub(event.target.value)}
-							placeholder={locale.storeGithubPlaceholder}
-							maxLength={250}
-						/>
+						<div className="MillenniumStore_RepositoryInput">
+							<TextField
+								label={locale.storeGithubRepository}
+								value={github}
+								onChange={(event) => setGithub(event.target.value)}
+								placeholder={locale.storeGithubPlaceholder}
+								maxLength={250}
+							/>
+						</div>
 						<DialogButton
 							className={buttonClass}
 							disabled={busy || !github.trim()}
@@ -357,37 +353,43 @@ export function StoreViewModal() {
 					</div>
 					<p className="MillenniumStore_Description">{locale.storeGithubWarning}</p>
 					<div className="MillenniumStore_Controls">
-						<label>
-							{locale.storeSearch}
-							<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={locale.storeSearchPlaceholder} />
-						</label>
-						<label>
-							{locale.strSortBy}
-							<select value={sort} onChange={(event) => setSort(event.target.value as StoreSort)}>
-								<option value="popular">{locale.storePopular}</option>
-								<option value="newest">{locale.storeNewest}</option>
-								<option value="name">{locale.sortOrderName}</option>
-							</select>
-						</label>
-						<label>
-							{locale.storeFilter}
-							<select value={filter} onChange={(event) => setFilter(event.target.value as StoreFilter)}>
-								<option value="all">{locale.storeAll}</option>
-								<option value="installed">{locale.storeInstalled}</option>
-								<option value="uninstalled">{locale.storeNotInstalled}</option>
-							</select>
-						</label>
-						<label>
-							{locale.storeTags}
-							<select value={tag} onChange={(event) => setTag(event.target.value)}>
-								<option value="">{locale.storeAllTags}</option>
-								{tags.map((value) => (
-									<option key={value} value={value}>
-										{value}
-									</option>
-								))}
-							</select>
-						</label>
+						<TextField
+							label={locale.storeSearch}
+							value={query}
+							onChange={(event) => setQuery(event.target.value)}
+							placeholder={locale.storeSearchPlaceholder}
+							bShowClearAction
+						/>
+						<div className="MillenniumStore_Filter">
+							<span>{locale.strSortBy}</span>
+							<Dropdown
+								rgOptions={sortOptions}
+								selectedOption={sort}
+								onChange={(option) => setSort(option.data)}
+								menuLabel={locale.strSortBy}
+								strDefaultLabel={sortOptions.find((option) => option.data === sort)?.label}
+							/>
+						</div>
+						<div className="MillenniumStore_Filter">
+							<span>{locale.storeFilter}</span>
+							<Dropdown
+								rgOptions={filterOptions}
+								selectedOption={filter}
+								onChange={(option) => setFilter(option.data)}
+								menuLabel={locale.storeFilter}
+								strDefaultLabel={filterOptions.find((option) => option.data === filter)?.label}
+							/>
+						</div>
+						<div className="MillenniumStore_Filter">
+							<span>{locale.storeTags}</span>
+							<Dropdown
+								rgOptions={tagOptions}
+								selectedOption={tag}
+								onChange={(option) => setTag(option.data)}
+								menuLabel={locale.storeTags}
+								strDefaultLabel={tagOptions.find((option) => option.data === tag)?.label}
+							/>
+						</div>
 					</div>
 					{loading && <p role="status">{locale.storeLoading}</p>}
 					{!loading && displayed.length === 0 && <p>{locale.storeNoResults}</p>}

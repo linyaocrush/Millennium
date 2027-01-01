@@ -45,6 +45,17 @@ test('a previously unreviewed repository moves to its official catalog entry wit
 	expect(unlistedInstalledPlugins([item()], [installed])).toEqual([]);
 });
 
+test('theme cards and details follow fresh activation snapshots instead of cached flags', () => {
+	const theme = item({ kind: 'theme', pluginName: '', installed: true, enabled: false });
+	const local: StoreInstalled = { ...installed, kind: 'theme', pluginName: '', enabled: true };
+	expect(reconcileStoreItems([theme], [], [local], 'theme')[0]).toMatchObject({ installed: true, enabled: true, localName: 'example' });
+	expect(reconcileStoreItems([{ ...theme, enabled: true }], [], [{ ...local, enabled: false }], 'theme')[0]).toMatchObject({
+		installed: true,
+		enabled: false,
+	});
+	expect(reconcileStoreItems([{ ...theme, enabled: true }], [], [], 'theme')[0]).toMatchObject({ installed: false, enabled: undefined });
+});
+
 test('matching never crosses package types or uses an ambiguous display name', () => {
 	expect(reconcileStoreItems([item({ kind: 'theme' })], [], [installed], 'theme')[0].installed).toBe(false);
 	expect(reconcileStoreItems([item({ owner: '', repo: '', pluginName: 'different' })], [], [installed], 'plugin')[0].installed).toBe(false);

@@ -37,7 +37,7 @@ nlohmann::json public_source(const nlohmann::json& source)
     return result;
 }
 
-nlohmann::json installed_snapshot(const nlohmann::json& plugins, const nlohmann::json& themes, const nlohmann::json& sources)
+nlohmann::json installed_snapshot(const nlohmann::json& plugins, const nlohmann::json& themes, const nlohmann::json& sources, const std::string& active_theme)
 {
     auto result = nlohmann::json::array();
     const auto append = [&](const std::string& kind, const std::string& local, const nlohmann::json& manifest, bool enabled)
@@ -82,7 +82,7 @@ nlohmann::json installed_snapshot(const nlohmann::json& plugins, const nlohmann:
     if (themes.is_array())
         for (const auto& theme : themes) {
             if (!theme.is_object() || !theme.contains("data") || !theme["data"].is_object() || !theme.contains("native") || !theme["native"].is_string()) continue;
-            append("theme", theme["native"], theme["data"], false);
+            append("theme", theme["native"], theme["data"], active_theme != "default" && theme["native"] == active_theme);
         }
     return result;
 }

@@ -1,8 +1,8 @@
-import { ChangeEventHandler, HTMLAttributes, ReactNode, FC } from 'react';
+import { ChangeEventHandler, InputHTMLAttributes, ReactNode, FC } from 'react';
 
 import { CommonUIModule, Module } from '../module-registry';
 
-export interface TextFieldProps extends HTMLAttributes<HTMLInputElement> {
+export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 	label?: ReactNode;
 	requiredLabel?: ReactNode;
 	description?: ReactNode;
