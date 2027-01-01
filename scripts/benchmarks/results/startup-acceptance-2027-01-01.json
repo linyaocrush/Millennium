@@ -11,7 +11,7 @@
   "configuration_sha256": "7f364dab067b1ff255336df67ab6618da7a02c81f105e2ad0667b5ba20246e90",
   "plugin_directories": 5,
   "theme_directories": 2,
-  "raw_data_root": "build-debug/perf-artifacts/acceptance-20270101",
+  "raw_data_root": ".agent-work/artifacts/perf-artifacts/acceptance-20270101",
   "variants": [
     {
       "label": "baseline-fixed",

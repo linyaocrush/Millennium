@@ -51,6 +51,16 @@ Prerequisites: CMake >= 3.21, Ninja, Bun, Rust, and the platform C++ toolchain.
   - FFI contract: `cd src/typescript && bun test --preload ./tests/harness/setup.ts ./tests/ffi` (needs the workspace `bun install`; explicit preload also works with Bun versions that resolve bare preload paths differently).
 - C++/Lua tests stub Steam and need no running client. The exception is the `sdk_health` binary, which launches a real Steam client; it is built but is not registered as a CTest test.
 
+## Agent 工作文件存放规则
+
+- 所有 Agent 工作文件统一放在仓库根目录的 `.agent-work/` 下，按类型放入子目录，禁止在 `.agent-work/` 根下散放文件。
+- 子代理的 Git worktree 一律建在 `.agent-work/worktrees/<分支名>`（分支名中的 `/` 对应子目录），使用 `git worktree add/move/remove` 管理；禁止建在 `build-debug/`、`build-release/` 等构建目录下。迁移前检查未提交修改，迁移后逐个检查 `git status`。
+- 采样数据、性能报告和 A/B 原始数据放 `.agent-work/artifacts/`；临时备份、恢复脚本和原文件备份放 `.agent-work/backups/`；一次性脚本、临时输出和下载的中间文件放 `.agent-work/scratch/`；运行、构建和测试日志放 `.agent-work/logs/`。每类下可按任务细分目录。
+- 构建目录只放构建系统产生的文件；删除构建目录不应丢失任何工作文件。手工指定的日志、报告和诊断脚本输出必须写到上述对应目录。
+- `.agent-work/` 整体被 Git 忽略，不要把需要提交的源码、配置、文档或其他文件放进去；其中 worktree 自身需要提交的文件由各自的 Git 工作区管理。目录结构说明维护在本节，不提交占位文件。
+- 任务结束时清理自己创建的临时文件和已合并且不再使用的 worktree，不遗留垃圾；有保留价值的数据应注明日期和用途，清理他人的未完成工作前先确认。
+- 脚本、配置和文档的路径引用使用仓库相对路径或由脚本位置、参数、环境变量计算的路径，不硬编码本机绝对路径。
+
 ## Change-specific conventions
 
 - New C++ test files must be added to `TEST_SOURCES` in `tests/cpp/CMakeLists.txt`; tests compile the engine sources they cover directly rather than linking `Millennium`, so add any newly required `.cc` there too. The only exception is `tests/cpp/rust_parity_*_test.cc`, which is globbed automatically. Test-only stubs live in `tests/cpp/stubs/`, which is put ahead of `src/include` on the include path.

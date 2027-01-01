@@ -7,6 +7,9 @@
 **/build32
 **/build32-*
 
+# Local agent work files (worktrees, artifacts, backups, scratch files, logs)
+.agent-work/
+
 # Node
 node_modules/
 

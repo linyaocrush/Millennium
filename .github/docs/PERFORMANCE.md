@@ -216,7 +216,7 @@ ctest --test-dir build-release --output-on-failure --timeout 30
 
 ## 第三轮：真实采样与局部优化验收（2027-01-01）
 
-本轮接续第二轮结果，以带相同启动埋点的 `2cde3440` 为 A/B 基线，已集成的优化截至 `ce068beb`。没有调整 IPC 协议、启动门控、构建 profile、插件 API 或配置格式。原始构建、测试和采样数据保存在本机 `build-debug/perf-artifacts/`，本轮复核结果集中在其 `acceptance-20270101/` 子目录。
+本轮接续第二轮结果，以带相同启动埋点的 `2cde3440` 为 A/B 基线，已集成的优化截至 `ce068beb`。没有调整 IPC 协议、启动门控、构建 profile、插件 API 或配置格式。原始采样数据和报告保存在本机 `.agent-work/artifacts/perf-artifacts/`，构建与测试日志保存在 `.agent-work/logs/perf-artifacts/`，本轮复核结果分别集中在其 `acceptance-20270101/` 子目录。
 
 ### 已集成的三项局部改动
 
@@ -233,7 +233,7 @@ ctest --test-dir build-release --output-on-failure --timeout 30
 | 128 | 46.456 / 47.011 | 16.442 / 17.632 |
 | 1024 | 371.156 / 380.767 | 125.702 / 128.986 |
 
-源码与首轮完整数据见 `scripts/benchmarks/theme-colors.cc` 和 `scripts/benchmarks/results/theme-colors-2027-01-01.txt`；上述集成复核原始值为 `build-debug/perf-artifacts/theme-colors-integrated.txt`。在 Release 构建后运行：
+源码与首轮完整数据见 `scripts/benchmarks/theme-colors.cc` 和 `scripts/benchmarks/results/theme-colors-2027-01-01.txt`；上述集成复核原始值为 `.agent-work/artifacts/perf-artifacts/theme-colors-integrated.txt`。在 Release 构建后运行：
 
 ```powershell
 cmake --build build-release --target millennium_theme_colors_benchmark
@@ -241,7 +241,7 @@ cmake --build build-release --target millennium_theme_colors_benchmark
 bun src/typescript/tests/harness/benchmarks/class-lookup.ts
 ```
 
-SDK 使用仓库的 581 个类模块和 30 个真实启动查询，检查返回对象相同后预热 10 次、交替测量 101 轮。独立车道的中位数/P95 为 0.2990 / 1.0458 → 0.1919 / 0.2333 ms；集成复核为 0.4742 / 1.2324 → 0.2348 / 0.3631 ms。两组原始数据分别为 `build-debug/perf-worktrees/frontend/build-debug/class-lookup-samples.txt` 和 `build-debug/perf-artifacts/class-lookup-integrated.txt`。它们是不同运行，不能混合取改前/改后；都排除 CSSOM、类映射初始化和真实 Steam 启动。
+SDK 使用仓库的 581 个类模块和 30 个真实启动查询，检查返回对象相同后预热 10 次、交替测量 101 轮。独立车道的中位数/P95 为 0.2990 / 1.0458 → 0.1919 / 0.2333 ms；集成复核为 0.4742 / 1.2324 → 0.2348 / 0.3631 ms。两组原始数据分别为 `.agent-work/artifacts/cleanup-audit-20270101/retained-data/class-lookup-samples.txt` 和 `.agent-work/artifacts/perf-artifacts/class-lookup-integrated.txt`。它们是不同运行，不能混合取改前/改后；都排除 CSSOM、类映射初始化和真实 Steam 启动。
 
 ### 默认配置合并：评估后不迁移
 
@@ -282,7 +282,7 @@ A 侧为 `8b8d08c3`（原基线加相同 SDK 兼容修复），B 侧为 `596b515
 
 SDK 集成前 `1ed853f1` 与集成后 `ce068beb` 的 MEP C++、Rust 及该测试 Git blob 完全相同。独立、不链接 Rust 或 SDK 的 AF_UNIX WinSock 最小程序也复现：每种 10,000 个连接，服务端 `SD_BOTH + close` 为 61 次接收超时，`SD_SEND + close` 为 58 次，仅 `close` 为 20 次。客户端先排入接收再发送，或发送后先结束发送方向，均为 10,000/10,000 正常 EOF。结合挂起堆栈，根因是本机 Windows AF_UNIX 在对端快速关闭、客户端稍后进入接收时的 EOF 通知竞态，与 SDK 集成没有原生代码回归关系。
 
-修正限于测试客户端：malformed 与 invalid-msgpack 终止请求结束发送方向后，仍严格核对完整错误响应及最终 `recv == 0`；oversized 保持发送方向开放，在发送非法长度头之前预排单字节 overlapped 接收，要求 2 秒内以零字节完成，继续验证服务端不必等客户端 EOF 就立即拒绝。超时必须使测试失败，取消的接收完成后才释放事件与栈缓冲区。生产服务端、协议、shutdown 逻辑和线程模型均未改动。原始超时、堆栈与最小复现保存在 `build-debug/perf-artifacts/mep-timeout/`。
+修正限于测试客户端：malformed 与 invalid-msgpack 终止请求结束发送方向后，仍严格核对完整错误响应及最终 `recv == 0`；oversized 保持发送方向开放，在发送非法长度头之前预排单字节 overlapped 接收，要求 2 秒内以零字节完成，继续验证服务端不必等客户端 EOF 就立即拒绝。超时必须使测试失败，取消的接收完成后才释放事件与栈缓冲区。生产服务端、协议、shutdown 逻辑和线程模型均未改动。原始超时日志保存在 `.agent-work/logs/perf-artifacts/mep-timeout/`，堆栈和报告在 `.agent-work/artifacts/perf-artifacts/mep-timeout/`，最小复现源码在 `.agent-work/scratch/perf-artifacts/mep-timeout/`。
 
 测试修正提交为 `1636833b`。格式化后的 Release 定向测试连续 10,000/10,000 次通过（135.81 秒，每次仍保留 5 秒测试上限），完整 MEP 的 3 个 case、55 个断言重复 100/100 次通过。1,000 轮资源探针的进程句柄为 112 → 112；故意不发送 body 的负面探针在 2354 ms 按预期失败，状态为 `WSA_WAIT_TIMEOUT` / `ERROR_OPERATION_ABORTED`，证明确实执行 deadline 而未把取消或超时计作 EOF。
 
@@ -308,7 +308,7 @@ ctest --test-dir build-release --output-on-failure --timeout 30
 
 在第三轮验收提交后单独处理 Starlight 的历史告警，同一 Windows 工具链下，`cargo clippy --all-targets --locked --offline -- -D warnings` 由 25 条告警导致失败变为零告警通过。将 JS 打包和包装参数归入借用数据的选项结构体，为 Lua/TS 扫描的复杂类型添加别名，按 Clippy 建议简化循环、模式匹配、可选值判断和多余借用；没有新增 lint 豁免，也没有修改依赖、构建 profile、插件 API 或产物格式。Starlight 的 CI Clippy 步骤同步启用 `-D warnings`。
 
-`cargo fmt --check`、`cargo test --all-targets --locked --offline`（19/19）及 `git diff --check` 均通过。继续仅在验证进程中使用上述 `CC` 短名设置。前后 Clippy、格式检查和测试日志位于 `build-debug/perf-artifacts/starlight-clippy-cleanup/`；Linux/macOS 未在本机复验。本次为等价重构，没有新增性能测量或改变正式 A/B 仍受阻塞的结论。
+`cargo fmt --check`、`cargo test --all-targets --locked --offline`（19/19）及 `git diff --check` 均通过。继续仅在验证进程中使用上述 `CC` 短名设置。前后 Clippy、格式检查和测试日志位于 `.agent-work/logs/perf-artifacts/starlight-clippy-cleanup/`；Linux/macOS 未在本机复验。本次为等价重构，没有新增性能测量或改变正式 A/B 仍受阻塞的结论。
 
 ### 剩余热点与验收边界
 

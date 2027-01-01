@@ -7,8 +7,8 @@
 
    ```powershell
    ./scripts/benchmarks/startup-capture.ps1 `
-     -SteamExecutable 'D:/Games/steam/steam.exe' `
-     -OutputDirectory './build-debug/perf-artifacts/startup-baseline' `
+     -SteamExecutable '<Steam目录>/steam.exe' `
+     -OutputDirectory './.agent-work/artifacts/startup-baseline' `
      -Label baseline -Revision '<git-commit>' -CacheState warm -Warmup
    ```
 
@@ -16,7 +16,7 @@
 4. 生成包含中位数/P95 和所有失败样本的报告：
 
    ```powershell
-   bun scripts/benchmarks/startup-report.ts ./build-debug/perf-artifacts/startup-baseline
+   bun scripts/benchmarks/startup-report.ts ./.agent-work/artifacts/startup-baseline
    bun test scripts/benchmarks/startup-report.test.ts
    ```
 
