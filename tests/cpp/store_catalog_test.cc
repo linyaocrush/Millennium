@@ -63,6 +63,7 @@ TEST_CASE("Store parses the public v2 theme statistics and commit envelope", "[s
     const json response = {
         { "name", "BlueArchive" },
         { "description", "BlueArchive Steam theme" },
+        { "read_me", "# Theme\n<img src=\"https://raw.githubusercontent.com/author/theme/main/cover.png\" width=\"711px\">" },
         { "header_image", "https://raw.githubusercontent.com/author/theme/main/cover.png" },
         { "commit_data", { { "oid", "7255a0e4da66cab3845adec6bc1fab999e06afe7" }, { "committedDate", "2026-12-20T19:18:14Z" } } },
         { "data", { { "id", "1wwKwvHrFuzMs7Kb1Uzu" }, { "download", 39188 }, { "github", { { "owner", "author" }, { "repo", "theme" } } } } },
@@ -78,6 +79,7 @@ TEST_CASE("Store parses the public v2 theme statistics and commit envelope", "[s
     const auto detail = head::store::parse_detail("theme", "1wwKwvHrFuzMs7Kb1Uzu", response);
     CHECK(detail["name"] == "BlueArchive");
     CHECK(detail["owner"] == "author");
+    CHECK(detail["readme"] == response["read_me"]);
     CHECK(detail["commit"] == response["commit_data"]["oid"]);
     CHECK(detail["updatedAt"] == response["commit_data"]["committedDate"]);
 }
