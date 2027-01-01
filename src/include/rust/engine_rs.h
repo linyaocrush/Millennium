@@ -33,6 +33,14 @@ typedef void (*MThreadPoolTaskFn)(void *userdata);
 // Release callback that destroys the task holder (possibly without running it).
 typedef void (*MThreadPoolReleaseFn)(void *userdata);
 
+// A borrowed saved color. Entries are emitted in caller order.
+typedef struct MThemeColorEntry {
+  const uint8_t *name_data;
+  size_t name_len;
+  const uint8_t *value_data;
+  size_t value_len;
+} MThemeColorEntry;
+
 // Borrowed theme data, valid until the next refresh or destruction of its scanner.
 typedef struct MThemeScanEntry {
   const uint8_t *native_data;
@@ -168,6 +176,21 @@ void m_thread_pool_shutdown(void *handle);
 //
 // `handle` must be null or an unfreed pointer from m_thread_pool_create.
 void m_thread_pool_destroy(void *handle);
+
+// Render the RootColors CSS from borrowed string entries. Empty values are
+// ignored; names and values are copied verbatim, including embedded NULs.
+// Release the returned buffer with `m_engine_free`.
+//
+// # Safety
+// `entries` is readable for `count` entries, and each nonempty text slice is
+// readable for its stated length until return. Outputs and the optional error
+// buffer are writable. No input pointers are retained.
+int32_t m_theme_colors_css(const struct MThemeColorEntry *entries,
+                           size_t count,
+                           uint8_t **out_data,
+                           size_t *out_len,
+                           char *err_buf,
+                           size_t err_cap);
 
 // Build a theme configuration plan from the scanner's current snapshot.
 // No skin files are reread; only changed RootColors files are read/parsed.
