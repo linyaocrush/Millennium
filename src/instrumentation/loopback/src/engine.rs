@@ -96,70 +96,6 @@ fn re2_to_rust_rep(s: &str) -> String {
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use super::re2_to_rust_rep;
-
-    #[test]
-    fn passes_through_plain_text() {
-        assert_eq!(re2_to_rust_rep("hello world"), "hello world");
-    }
-
-    #[test]
-    fn converts_backreferences() {
-        assert_eq!(re2_to_rust_rep(r"wrap(\1, \2)"), "wrap($1, $2)");
-    }
-
-    #[test]
-    fn converts_whole_match_backreference() {
-        assert_eq!(re2_to_rust_rep(r"wrap(\0)"), "wrap($0)");
-    }
-
-    #[test]
-    fn escapes_literal_dollar_signs() {
-        assert_eq!(re2_to_rust_rep("price: $5 total"), "price: $$5 total");
-        assert_eq!(re2_to_rust_rep("template ${foo}bar"), "template $${foo}bar");
-    }
-
-    #[test]
-    fn escapes_dollar_and_converts_backreference_together() {
-        assert_eq!(re2_to_rust_rep(r"$5 -> \1"), "$$5 -> $1");
-    }
-
-    #[test]
-    fn skipped_patch_does_not_shift_file_matches() {
-        use super::{apply_patches, PatchDef, PatchSet};
-
-        let rule = |file: &str, find: &str| PatchDef {
-            plugin: "theme".into(),
-            file: file.into(),
-            find: find.into(),
-            transforms: vec![("red".into(), "blue".into())],
-        };
-        let set = PatchSet::build(vec![rule("old.css", "("), rule("new.css", "red")]).unwrap();
-
-        assert!(apply_patches(&set, b"red", "old.css").is_none());
-        assert!(apply_patches(&set, b"red", "new.css").is_some());
-    }
-
-    #[test]
-    fn invalid_file_pattern_only_skips_its_own_patch() {
-        use super::{apply_patches, PatchDef, PatchSet};
-
-        let rule = |file: &str| PatchDef {
-            plugin: "theme".into(),
-            file: file.into(),
-            find: "red".into(),
-            transforms: vec![("red".into(), "blue".into())],
-        };
-        let set = PatchSet::build(vec![rule("("), rule("new.css")]).unwrap();
-
-        assert_eq!(set.patches.len(), 1);
-        let (patched, _) = apply_patches(&set, b"red", "new.css").unwrap();
-        assert_eq!(patched, b"blue");
-    }
-}
-
 fn cap_text(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out: Vec<u8> = bytes[..bytes.len().min(TEXT_CAP)]
@@ -353,5 +289,69 @@ fn detect_conflicts(patches: &[&CompiledPatch], content: &str, filename: &str) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::re2_to_rust_rep;
+
+    #[test]
+    fn passes_through_plain_text() {
+        assert_eq!(re2_to_rust_rep("hello world"), "hello world");
+    }
+
+    #[test]
+    fn converts_backreferences() {
+        assert_eq!(re2_to_rust_rep(r"wrap(\1, \2)"), "wrap($1, $2)");
+    }
+
+    #[test]
+    fn converts_whole_match_backreference() {
+        assert_eq!(re2_to_rust_rep(r"wrap(\0)"), "wrap($0)");
+    }
+
+    #[test]
+    fn escapes_literal_dollar_signs() {
+        assert_eq!(re2_to_rust_rep("price: $5 total"), "price: $$5 total");
+        assert_eq!(re2_to_rust_rep("template ${foo}bar"), "template $${foo}bar");
+    }
+
+    #[test]
+    fn escapes_dollar_and_converts_backreference_together() {
+        assert_eq!(re2_to_rust_rep(r"$5 -> \1"), "$$5 -> $1");
+    }
+
+    #[test]
+    fn skipped_patch_does_not_shift_file_matches() {
+        use super::{apply_patches, PatchDef, PatchSet};
+
+        let rule = |file: &str, find: &str| PatchDef {
+            plugin: "theme".into(),
+            file: file.into(),
+            find: find.into(),
+            transforms: vec![("red".into(), "blue".into())],
+        };
+        let set = PatchSet::build(vec![rule("old.css", "("), rule("new.css", "red")]).unwrap();
+
+        assert!(apply_patches(&set, b"red", "old.css").is_none());
+        assert!(apply_patches(&set, b"red", "new.css").is_some());
+    }
+
+    #[test]
+    fn invalid_file_pattern_only_skips_its_own_patch() {
+        use super::{apply_patches, PatchDef, PatchSet};
+
+        let rule = |file: &str| PatchDef {
+            plugin: "theme".into(),
+            file: file.into(),
+            find: "red".into(),
+            transforms: vec![("red".into(), "blue".into())],
+        };
+        let set = PatchSet::build(vec![rule("("), rule("new.css")]).unwrap();
+
+        assert_eq!(set.patches.len(), 1);
+        let (patched, _) = apply_patches(&set, b"red", "new.css").unwrap();
+        assert_eq!(patched, b"blue");
     }
 }

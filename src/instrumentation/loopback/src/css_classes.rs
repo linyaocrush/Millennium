@@ -109,7 +109,7 @@ fn keyframe_names_for(script: &Path) -> Arc<HashSet<String>> {
 
 fn is_css_hash(hash: &[u8]) -> bool {
     let len = hash.len();
-    if len < 18 || len > 30 {
+    if !(18..=30).contains(&len) {
         return false;
     }
     if !hash
@@ -259,7 +259,7 @@ fn patch_css_classes(src: &[u8], keyframes: &HashSet<String>) -> (Vec<u8>, usize
         }
         let hash_len = p - hash_start;
 
-        if hash_len < 18 || hash_len > 30 || p >= n || src[p] != b'"' {
+        if !(18..=30).contains(&hash_len) || p >= n || src[p] != b'"' {
             continue;
         }
         p += 1;

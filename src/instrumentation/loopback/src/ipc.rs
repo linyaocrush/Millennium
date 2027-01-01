@@ -151,7 +151,7 @@ pub fn init<F: Fn(Vec<PatchDef>) + Send + 'static>(
 fn send_frame(payload: &[u8]) {
     if let Some(mu) = WRITE_CH.get() {
         if let Ok(mut file) = mu.lock() {
-            let _ = write_frame(&mut *file, payload);
+            let _ = write_frame(&mut file, payload);
         }
     }
 }
@@ -163,6 +163,8 @@ pub fn send_log(level: &str, message: &str) {
     }
 }
 
+// Keep the upstream helper aligned with the existing patch-event payload fields.
+#[allow(clippy::too_many_arguments)]
 pub fn send_patch_event(
     plugin_name: &str,
     other_plugin: &str,

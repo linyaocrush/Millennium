@@ -81,6 +81,11 @@ where
     }
 }
 
+/// Checks whether the loopback URL resolves to an existing local file.
+///
+/// # Safety
+/// If `url` is non-null, it must point to a readable, NUL-terminated C string
+/// that remains valid and unmodified for the duration of this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lb_url_has_local_file(url: *const libc::c_char) -> libc::c_int {
     if url.is_null() {
@@ -97,6 +102,11 @@ pub unsafe extern "C" fn lb_url_has_local_file(url: *const libc::c_char) -> libc
     )
 }
 
+/// Checks whether the loopback URL has a patchable resource type.
+///
+/// # Safety
+/// If `url` is non-null, it must point to a readable, NUL-terminated C string
+/// that remains valid and unmodified for the duration of this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lb_url_is_patchable(url: *const libc::c_char) -> libc::c_int {
     if url.is_null() {
@@ -271,6 +281,16 @@ unsafe fn write_output(
     0
 }
 
+/// Reads and patches a local resource for a loopback URL.
+///
+/// # Safety
+/// A non-null `url` must point to a readable, NUL-terminated C string that
+/// remains valid and unmodified for this call. Non-null output pointers must
+/// be properly aligned and writable for their respective types;
+/// `out_mime_type` may be null. On success, `*out_data` contains `*out_size`
+/// bytes allocated with `libc::malloc`, which the caller must release with
+/// the matching C allocator. The MIME pointer refers to static storage and
+/// must not be freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lb_handle_request(
     url: *const libc::c_char,
@@ -321,6 +341,17 @@ pub unsafe extern "C" fn lb_handle_request(
     unsafe { write_output(final_content, out_data, out_size) }
 }
 
+/// Patches the supplied resource bytes for a loopback URL.
+///
+/// # Safety
+/// A non-null `url` must point to a readable, NUL-terminated C string that
+/// remains valid and unmodified for this call. Non-null `in_data` must point
+/// to `in_size` initialized bytes within one readable allocation, valid and
+/// unmodified for this call. Non-null output pointers must be properly
+/// aligned and writable for their respective types; `out_mime_type` may be
+/// null. On success, `*out_data` contains `*out_size` bytes allocated with
+/// `libc::malloc`, which the caller must release with the matching C
+/// allocator. The MIME pointer refers to static storage and must not be freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lb_patch_content(
     url: *const libc::c_char,
