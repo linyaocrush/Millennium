@@ -80,7 +80,7 @@ TEST_CASE("store: update comparison rejects downgrade, unchanged and different r
     CHECK(github_update_available(associated, installed));
 }
 
-TEST_CASE("store: non-semantic release and theme updates compare published revisions", "[store][github]")
+TEST_CASE("store: non-semantic releases use publication dates and themes follow branch heads", "[store][github]")
 {
     using head::store::github_update_available;
     auto installed = source("old", "nightly", "2026-01-01");
@@ -89,5 +89,33 @@ TEST_CASE("store: non-semantic release and theme updates compare published revis
     CHECK_FALSE(github_update_available(newer, installed));
     installed["kind"] = newer["kind"] = "theme";
     CHECK(github_update_available(installed, newer));
-    CHECK_FALSE(github_update_available(newer, installed));
+    CHECK(github_update_available(newer, installed));
+    newer["publishedAt"] = installed["publishedAt"];
+    CHECK(github_update_available(installed, newer));
+}
+
+TEST_CASE("store: package identities cannot replace internal components or use special paths", "[store][github]")
+{
+    using head::store::valid_package_name;
+    CHECK(valid_package_name("example-plugin", "plugin"));
+    CHECK(valid_package_name("repo", "theme"));
+    for (const auto* name : { "core", "CORE", "__internal__", "__tmp_example", "../escape", "NUL", "con.txt", "COM1", "LPT9.zip" }) {
+        INFO(name);
+        CHECK_FALSE(valid_package_name(name, "plugin"));
+    }
+}
+
+TEST_CASE("store: replacing a release asset with the same version is an update", "[store][github]")
+{
+    auto installed = source("release:1:asset:10", "1.0.0", "2026-01-01");
+    installed["releaseId"] = 1;
+    auto replacement = installed;
+    replacement["revision"] = "release:1:asset:11";
+    CHECK(head::store::github_update_available(installed, replacement));
+    replacement["publishedAt"] = "2025-12-01";
+    CHECK_FALSE(head::store::github_update_available(installed, replacement));
+    replacement["publishedAt"] = "2026-02-01";
+    replacement["releaseId"] = 0;
+    replacement["version"] = "0.9.0";
+    CHECK_FALSE(head::store::github_update_available(installed, replacement));
 }
